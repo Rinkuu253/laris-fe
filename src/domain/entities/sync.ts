@@ -1,0 +1,36 @@
+import type { Category, MenuItem } from './menu'
+import type { Employee } from './employee'
+import type { ReceiptSettings } from './receipt-settings'
+import type { Tenant } from './auth'
+
+export type OutboxType = 'order.paid' | 'order.voided' | 'order.refunded' | 'shift.opened' | 'shift.closed'
+export type OutboxStatus = 'pending' | 'sent' | 'failed'
+
+export interface OutboxEntry {
+  id: string
+  type: OutboxType
+  entityId: string
+  payload: unknown
+  createdAt: string
+  attempts: number
+  nextAttemptAt: number
+  status: OutboxStatus
+  lastError?: string
+}
+
+export type PushResultStatus = 'ok' | 'duplicate' | 'conflict' | 'rejected'
+export interface PushResult {
+  id: string
+  status: PushResultStatus
+  reason?: string
+}
+
+export interface PullResult {
+  cursor: string
+  serverTime: string
+  tenant: Tenant
+  categories: Category[]
+  menuItems: MenuItem[]
+  employees: Employee[]
+  receiptSettings: ReceiptSettings
+}

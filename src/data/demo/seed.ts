@@ -1,0 +1,82 @@
+import type { Category, MenuItem } from '@/domain/entities/menu'
+import type { Employee } from '@/domain/entities/employee'
+import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
+import { hashPin } from '@/core/lib/crypto'
+
+/** Data contoh untuk mode demo (tanpa backend). Bukan data asli. */
+export const demoTenant = { id: 'demo-tenant', name: 'Kopi Mat' }
+export const demoOwner = { id: 'demo-owner', name: 'Mat', email: 'pemilik@kafe-anda.id' }
+
+export const demoCategories: Category[] = [
+  { id: 'kopi', name: 'Kopi', sort: 1, deleted: false },
+  { id: 'nonkopi', name: 'Non kopi', sort: 2, deleted: false },
+  { id: 'makanan', name: 'Makanan', sort: 3, deleted: false },
+  { id: 'snack', name: 'Snack', sort: 4, deleted: false },
+]
+
+const shot = { id: 'a-shot', name: 'Extra shot', price: 5000 }
+const oat = { id: 'a-oat', name: 'Oat milk', price: 6000 }
+const cheese = { id: 'a-keju', name: 'Extra keju', price: 5000 }
+const egg = { id: 'a-telur', name: 'Telur ceplok', price: 5000 }
+
+const m = (id: string, name: string, price: number, categoryId: string, addons = [] as MenuItem['addons'], available = true): MenuItem => ({
+  id,
+  name,
+  price,
+  categoryId,
+  addons,
+  available,
+  deleted: false,
+})
+
+export const demoMenu: MenuItem[] = [
+  m('m1', 'Kopi Susu Gula Aren', 22000, 'kopi', [shot, oat]),
+  m('m2', 'Americano', 20000, 'kopi', [shot]),
+  m('m3', 'Cafe Latte', 25000, 'kopi', [shot, oat]),
+  m('m4', 'Matcha Latte', 28000, 'nonkopi', [oat]),
+  m('m5', 'Es Teh Manis', 10000, 'nonkopi'),
+  m('m6', 'Croissant Butter', 22000, 'snack', [cheese]),
+  m('m7', 'Roti Bakar Cokelat', 20000, 'snack', [cheese]),
+  m('m8', 'Nasi Goreng Kampung', 32000, 'makanan', [egg]),
+  m('m9', 'Mie Goreng Telur', 28000, 'makanan', [egg]),
+  m('m10', 'Kentang Goreng', 22000, 'snack', [], false),
+]
+
+/** PIN demo. Ditampilkan di layar PIN saat mode demo. */
+export const demoPins: Record<string, string> = { Rina: '2468', Budi: '1357', Sari: '8642', Mat: '9753' }
+
+export async function demoEmployees(): Promise<Employee[]> {
+  const people: Array<[string, Employee['role']]> = [
+    ['Rina', 'kasir'],
+    ['Budi', 'kasir'],
+    ['Sari', 'supervisor'],
+    ['Mat', 'pemilik'],
+  ]
+  return Promise.all(
+    people.map(async ([name, role], i) => {
+      const salt = `0a1b2c3d4e5f60718293a4b5c6d7e8f${i}`
+      return { id: `e${i + 1}`, name, role, pinSalt: salt, pinHash: await hashPin(demoPins[name], salt), active: true }
+    }),
+  )
+}
+
+export const demoReceiptSettings: ReceiptSettings = {
+  logoUrl: null,
+  printLogo: true,
+  name: 'Kopi Mat',
+  address: 'Jl. Contoh No. 12, Bandung',
+  contact: 'IG @kopimat · 0812-0000-0000',
+  npwp: '',
+  header: 'Buka setiap hari 08.00-23.00',
+  footer: 'Terima kasih sudah mampir!\nWi-Fi: KopiMat / ngopidulu',
+  serviceOn: true,
+  servicePct: 5,
+  taxOn: true,
+  taxType: 'PB1',
+  taxPct: 10,
+  priceIncludesTax: false,
+  roundTo100: true,
+  showCashier: true,
+  showOrderType: true,
+  showAddons: true,
+}

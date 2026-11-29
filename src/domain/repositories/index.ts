@@ -1,0 +1,70 @@
+/**
+ * Port (antarmuka) yang dipakai use case. Implementasinya di src/data,
+ * dirangkai di src/di/container.ts. Lapisan domain tidak tahu Axios atau Dexie.
+ */
+import type { AuthSession, LoginInput, RegisterInput } from '../entities/auth'
+import type { Device, DeviceRegistration, RegisterDeviceInput } from '../entities/device'
+import type { Employee, EmployeeInput } from '../entities/employee'
+import type { Category, MenuItem } from '../entities/menu'
+import type { PaidOrder } from '../entities/order'
+import type { ReceiptSettings } from '../entities/receipt-settings'
+import type { Shift } from '../entities/shift'
+import type { OutboxEntry, PullResult, PushResult } from '../entities/sync'
+import type { DashboardSummary } from '../entities/dashboard'
+
+export interface AuthRepository {
+  login(input: LoginInput): Promise<AuthSession>
+  register(input: RegisterInput): Promise<AuthSession>
+  logout(refreshToken: string): Promise<void>
+}
+
+export interface DeviceRepository {
+  register(input: RegisterDeviceInput): Promise<DeviceRegistration>
+  list(): Promise<Device[]>
+}
+
+/** Data master yang dibaca kasir dari salinan lokal. */
+export interface CatalogRepository {
+  categories(): Promise<Category[]>
+  menuItems(): Promise<MenuItem[]>
+  employees(): Promise<Employee[]>
+  receiptSettings(): Promise<ReceiptSettings>
+  /** Menimpa salinan lokal dengan hasil tarik dari server. */
+  applyPull(result: PullResult): Promise<void>
+}
+
+export interface OrderRepository {
+  /** Satu transaksi atomik: order paid + entri outbox. Gagal satu, gagal semua. */
+  savePaid(order: PaidOrder, outbox: OutboxEntry): Promise<void>
+  recent(limit: number): Promise<PaidOrder[]>
+  byShift(shiftId: string): Promise<PaidOrder[]>
+  nextSequence(deviceCode: string, date: string): Promise<number>
+  markSynced(orderIds: string[]): Promise<void>
+}
+
+export interface ShiftRepository {
+  current(deviceId: string): Promise<Shift | null>
+  open(shift: Shift, outbox: OutboxEntry): Promise<void>
+  close(shift: Shift, outbox: OutboxEntry): Promise<void>
+}
+
+export interface OutboxRepository {
+  due(now: number, limit: number): Promise<OutboxEntry[]>
+  pendingCount(): Promise<number>
+  oldestPendingAt(): Promise<string | null>
+  update(entries: OutboxEntry[]): Promise<void>
+}
+
+export interface SyncGateway {
+  pull(since: string | null): Promise<PullResult>
+  push(entries: OutboxEntry[]): Promise<PushResult[]>
+}
+
+export interface AdminRepository {
+  dashboard(from: string, to: string): Promise<DashboardSummary>
+  employees(): Promise<Employee[]>
+  createEmployee(input: EmployeeInput): Promise<Employee>
+  updateEmployee(id: string, patch: Partial<EmployeeInput> & { active?: boolean }): Promise<Employee>
+  receiptSettings(): Promise<ReceiptSettings>
+  saveReceiptSettings(s: ReceiptSettings): Promise<ReceiptSettings>
+}

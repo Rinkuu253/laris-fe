@@ -1,0 +1,95 @@
+import { formatPlain } from '@/core/lib/money'
+import { receiptDateTime } from '@/core/lib/date'
+import type { PaidOrder } from '../entities/order'
+import { orderTypeLabel, paymentMethodLabel } from '../entities/order'
+import type { ReceiptSettings } from '../entities/receipt-settings'
+import type { ReceiptLine } from '../services/printer'
+
+/** Satu baris struk 58mm muat 32 karakter (80mm: 48). */
+export const COLS_58 = 32
+
+/** Potong teks panjang ke beberapa baris tanpa memotong kata bila bisa. */
+export function wrapText(text: string, width: number): string[] {
+  const out: string[] = []
+  for (const para of text.split('\n')) {
+    let line = ''
+    for (const word of para.split(/\s+/).filter(Boolean)) {
+      if (word.length > width) {
+        if (line) out.push(line)
+        for (let i = 0; i < word.length; i += width) out.push(word.slice(i, i + width))
+        line = out.pop() ?? ''
+        if (line.length === width) {
+          out.push(line)
+          line = ''
+        }
+        continue
+      }
+      const next = line ? `${line} ${word}` : word
+      if (next.length > width) {
+        out.push(line)
+        line = word
+      } else line = next
+    }
+    out.push(line)
+  }
+  return out
+}
+
+/** Kiri dan kanan dalam satu baris; kiri dipotong bila tidak muat. */
+export function pairLine(left: string, right: string, width: number): string {
+  const space = width - right.length - 1
+  const l = left.length > space ? left.slice(0, Math.max(0, space)) : left
+  return l + ' '.repeat(Math.max(1, width - l.length - right.length)) + right
+}
+
+/** Menyusun struk sebagai daftar baris; dipakai untuk pratinjau layar dan printer ESC/POS. */
+export function buildReceipt(order: PaidOrder, s: ReceiptSettings, width = COLS_58): ReceiptLine[] {
+  const L: ReceiptLine[] = []
+  const center = (t: string, bold = false, big = false) =>
+    wrapText(t, width).forEach((x) => L.push({ kind: 'text', text: x, align: 'center', bold, big }))
+
+  center(s.name.toUpperCase(), true, true)
+  if (s.address) center(s.address)
+  if (s.contact) center(s.contact)
+  if (s.npwp) center(`NPWP ${s.npwp}`)
+  if (s.header) center(s.header)
+  L.push({ kind: 'divider' })
+
+  const paid = new Date(order.paidAt)
+  L.push({ kind: 'pair', left: 'No', right: order.number })
+  L.push({ kind: 'pair', left: receiptDateTime(paid), right: s.showCashier ? `Kasir: ${order.employeeName}` : '' })
+  if (s.showOrderType) L.push({ kind: 'pair', left: orderTypeLabel[order.orderType], right: order.table ? `Meja ${order.table}` : '' })
+  L.push({ kind: 'divider' })
+
+  for (const line of order.lines) {
+    wrapText(line.name, width).forEach((t) => L.push({ kind: 'text', text: t }))
+    L.push({ kind: 'pair', left: `  ${line.qty} x ${formatPlain(line.unitPrice)}`, right: formatPlain(line.qty * line.unitPrice) })
+    if (s.showAddons) {
+      for (const a of line.addons) L.push({ kind: 'pair', left: `  + ${a.name}`, right: formatPlain(a.price * line.qty) })
+    }
+    if (line.note) wrapText(`  * ${line.note}`, width).forEach((t) => L.push({ kind: 'text', text: t }))
+  }
+  if (!s.showAddons) {
+    const addonSum = order.lines.reduce((sum, l) => sum + l.addons.reduce((x, a) => x + a.price, 0) * l.qty, 0)
+    if (addonSum) L.push({ kind: 'pair', left: '  Tambahan', right: formatPlain(addonSum) })
+  }
+  L.push({ kind: 'divider' })
+
+  L.push({ kind: 'pair', left: 'Subtotal', right: formatPlain(order.subtotal) })
+  if (order.serviceCharge) L.push({ kind: 'pair', left: `Service ${s.servicePct}%`, right: formatPlain(order.serviceCharge) })
+  if (order.tax && !order.taxIncluded) L.push({ kind: 'pair', left: `${s.taxType} ${s.taxPct}%`, right: formatPlain(order.tax) })
+  if (order.rounding) L.push({ kind: 'pair', left: 'Pembulatan', right: formatPlain(order.rounding) })
+  L.push({ kind: 'pair', left: 'TOTAL', right: formatPlain(order.total), bold: true })
+  for (const p of order.payments) {
+    L.push({ kind: 'pair', left: paymentMethodLabel[p.method], right: formatPlain(p.received ?? p.amount) })
+    if (p.method === 'cash' && p.change !== null) L.push({ kind: 'pair', left: 'Kembali', right: formatPlain(p.change) })
+    if (p.reference) L.push({ kind: 'pair', left: '  Ref', right: p.reference })
+  }
+  if (order.taxIncluded) center(`Termasuk ${s.taxType} ${s.taxPct}% ${formatPlain(order.tax)}`)
+  if (s.footer) {
+    L.push({ kind: 'divider' })
+    center(s.footer)
+  }
+  L.push({ kind: 'feed', lines: 3 })
+  return L
+}

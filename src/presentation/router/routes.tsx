@@ -1,0 +1,30 @@
+import { createBrowserRouter } from 'react-router-dom'
+import { HomeRedirect, RequireCashier, RequireDevice, RequireOwner } from './guards'
+import { LoginPage } from '../features/auth/LoginPage'
+import { PinPage } from '../features/pin/PinPage'
+import { PosPage } from '../features/pos/PosPage'
+import { PaymentPage } from '../features/payment/PaymentPage'
+import { LegalPage } from '../features/legal/LegalPage'
+import { OwnerLayout } from '../components/layout/OwnerLayout'
+import { NotFound } from './NotFound'
+
+export const router = createBrowserRouter([
+  { path: '/', element: <HomeRedirect /> },
+  { path: '/masuk', element: <LoginPage /> },
+  { path: '/legal/syarat', element: <LegalPage tab="syarat" /> },
+  { path: '/legal/privasi', element: <LegalPage tab="privasi" /> },
+  { path: '/pin', element: <RequireDevice><PinPage /></RequireDevice> },
+  { path: '/kasir', element: <RequireCashier><PosPage /></RequireCashier> },
+  { path: '/kasir/bayar', element: <RequireCashier><PaymentPage /></RequireCashier> },
+  {
+    path: '/admin',
+    element: <RequireOwner><OwnerLayout /></RequireOwner>,
+    children: [
+      // Halaman pemilik dimuat terpisah agar layar kasir tetap ringan.
+      { index: true, lazy: () => import('../features/dashboard/DashboardPage').then((m) => ({ Component: m.DashboardPage })) },
+      { path: 'karyawan', lazy: () => import('../features/settings/EmployeesPage').then((m) => ({ Component: m.EmployeesPage })) },
+      { path: 'struk', lazy: () => import('../features/settings/ReceiptSettingsPage').then((m) => ({ Component: m.ReceiptSettingsPage })) },
+    ],
+  },
+  { path: '*', element: <NotFound /> },
+])

@@ -1,1 +1,73 @@
-# laris-fe
+# Laris FE
+
+Frontend aplikasi kasir **Laris** untuk kafe dan restoran: PWA, offline first, dengan dashboard penjualan.
+Backend ada di repo [`lairs-be`](https://github.com/Rinkuu253/lairs-be) (ElysiaJS + Bun). Kontrak API: [`docs/api-contract.md`](docs/api-contract.md).
+
+## Tech stack
+
+| Kebutuhan | Pilihan |
+|---|---|
+| UI | React 19, Vite 8, Tailwind CSS 4 |
+| State | Zustand 5 (persist ke IndexedDB untuk keranjang) |
+| Validasi | Zod 4 (form dan respons server) |
+| HTTP | Axios (satu instance, interceptor token dan error) |
+| Penyimpanan lokal | Dexie (IndexedDB) |
+| PWA | vite-plugin-pwa (Workbox, precache, pembaruan saat keranjang kosong) |
+| Test | Vitest + fake-indexeddb |
+
+## Menjalankan
+
+```bash
+npm install
+cp .env.example .env      # atur VITE_API_PROXY ke backend (bawaan http://localhost:3000)
+npm run dev               # http://localhost:5173
+npm test                  # unit test domain
+npm run build             # build produksi + service worker
+npm run preview           # coba PWA hasil build
+```
+
+Belum ada backend? Di layar masuk pilih **Coba mode demo tanpa server**. Semua data contoh tersimpan di perangkat. PIN demo tampil di layar PIN.
+
+## Arsitektur (clean architecture)
+
+```
+src/
+  core/            utilitas murni: uang (rupiah bulat), UUIDv7, tanggal, PBKDF2, AppError
+  domain/          aturan bisnis, tidak tahu React/Axios/Dexie
+    entities/      tipe + skema Zod (order, menu, karyawan, struk, sync, dashboard)
+    repositories/  port (antarmuka) yang dipakai use case
+    services/      port printer
+    usecases/      hitung total, keranjang, bayar, struk 32 kolom, verifikasi PIN, sinkron outbox, ringkasan dashboard
+  data/            implementasi port
+    api/           Axios + parse respons dengan Zod
+    db/            skema Dexie, storage Zustand di IndexedDB
+    repositories/  *-api (server) dan *-local (IndexedDB)
+    printer/       ESC/POS + Web Bluetooth, cadangan dialog cetak browser
+    demo/          implementasi mode demo
+  di/              container: satu-satunya tempat yang merangkai implementasi konkret
+  presentation/    React
+    components/    ui (Button, Field, Card, Dialog, ...), layout, brand (logo)
+    features/      auth, pin, pos, payment, receipt, dashboard, settings, legal
+    stores/        Zustand: sesi, kasir, keranjang, sinkron, printer
+    router/        rute dan guard
+```
+
+Arah ketergantungan: `presentation → domain ← data`, dirangkai di `di/`. Use case menerima port, jadi bisa dites tanpa browser.
+
+## Alur offline first
+
+1. Pemilik masuk (tenant) lalu mendaftarkan perangkat (`KSR1`). Perangkat menyimpan `deviceToken`.
+2. `GET /sync/pull` menyalin menu, karyawan (hash PIN), dan pengaturan struk ke IndexedDB.
+3. Karyawan masuk dengan PIN 4 digit, dicek di perangkat (PBKDF2), lalu buka shift.
+4. Bayar: order `paid` dan entri outbox ditulis dalam satu transaksi IndexedDB, struk dicetak, lalu outbox dikirim ke `POST /sync/push` saat online (jeda 5 dtk, 15 dtk, 1 mnt, 5 mnt; Web Locks agar satu tab saja).
+
+## Desain
+
+Mengikuti Satu Inti UI: biru brand `#2F5EA2` untuk aksi, ungu core `#5E2F80` hanya identitas (nav aktif, logo, badge peran), sidebar `#17142B`, tanpa gradient, Plus Jakarta Sans, radius badge 6 / kontrol 10 / card 14 / dialog 20 (card dalam lebih tajam dari card luar). Token ada di `src/index.css`.
+
+## Belum dikerjakan
+
+- Tutup shift dan laporan shift, void/refund dengan PIN supervisor, riwayat dan cetak ulang transaksi lama.
+- Kelola menu dan kategori dari dashboard, unggah logo struk (`POST /settings/receipt/logo`) dan cetak logo raster.
+- Split payment, diskon, nomor meja.
+- Teks Syarat dan Ketentuan serta Kebijakan Privasi masih draf, perlu ditinjau ahli hukum.

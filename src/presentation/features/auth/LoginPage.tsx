@@ -1,0 +1,222 @@
+import { useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Logo } from '../../components/brand/Logo'
+import { Button, Icon, TextField } from '../../components/ui'
+import { useZodForm } from '../../hooks/useZodForm'
+import { useSessionStore } from '../../stores/session-store'
+import { container } from '@/di/container'
+import { loginInputSchema, registerInputSchema } from '@/domain/entities/auth'
+import { registerDeviceInputSchema } from '@/domain/entities/device'
+import { errorMessage } from '@/core/lib/result'
+import { useSyncStore } from '../../stores/sync-store'
+
+type Step = 'login' | 'register' | 'device'
+
+/** Langkah 1: masuk ke akun kafe (tenant). Langkah 2: daftarkan perangkat ini. */
+export function LoginPage() {
+  const session = useSessionStore()
+  const [params] = useSearchParams()
+  const navigate = useNavigate()
+  const [step, setStep] = useState<Step>(session.auth && !session.device ? 'device' : 'login')
+  const [busy, setBusy] = useState(false)
+  const [serverError, setServerError] = useState<string | null>(null)
+
+  const login = useZodForm(loginInputSchema, { email: '', password: '' })
+  const reg = useZodForm(registerInputSchema, { cafeName: '', ownerName: '', email: '', password: '' })
+  const dev = useZodForm(registerDeviceInputSchema, { name: 'Tablet depan', code: 'KSR1' })
+
+  const afterAuth = () => {
+    const next = params.get('ke')
+    if (useSessionStore.getState().device) navigate(next ?? '/admin', { replace: true })
+    else setStep('device')
+  }
+
+  const run = async (fn: () => Promise<void>) => {
+    setBusy(true)
+    setServerError(null)
+    try {
+      await fn()
+    } catch (e) {
+      setServerError(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const onLogin = login.handleSubmit((data) =>
+    run(async () => {
+      session.setMode('api')
+      session.setAuth(await container().auth.login(data))
+      afterAuth()
+    }),
+  )
+  const onRegister = reg.handleSubmit((data) =>
+    run(async () => {
+      session.setMode('api')
+      session.setAuth(await container().auth.register(data))
+      afterAuth()
+    }),
+  )
+  const onDemo = () =>
+    run(async () => {
+      session.setMode('demo')
+      session.setAuth(await container().auth.login({ email: 'demo@laris.id', password: 'demo-demo' }))
+      afterAuth()
+    })
+  const onDevice = dev.handleSubmit((data) =>
+    run(async () => {
+      const r = await container().devices.register(data)
+      session.setDevice(r.device, r.deviceToken)
+      await useSyncStore.getState().syncNow({ pull: true })
+      navigate('/pin', { replace: true })
+    }),
+  )
+
+  return (
+    <div className="flex min-h-dvh flex-wrap bg-page">
+      <section className="flex min-w-0 flex-[1_1_420px] flex-col justify-between gap-10 bg-brand-surface p-8 text-on-brand-surface md:p-14">
+        <Logo tone="dark" size={38} />
+        <div className="flex max-w-[460px] flex-col gap-5">
+          <h1 className="m-0 text-[34px] leading-tight font-extrabold tracking-tight md:text-[40px]">Kelola kafe Anda dengan lebih tenang.</h1>
+          <p className="m-0 text-base leading-relaxed text-on-brand-surface-muted">
+            Catat pesanan, terima pembayaran, dan lihat perkembangan usaha Anda dari satu tempat.
+          </p>
+        </div>
+        <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm text-on-brand-surface-muted">
+          {['Pesanan tercatat cepat dan rapi', 'Tetap jalan tanpa internet', 'Penjualan harian mudah dipantau'].map((t) => (
+            <li key={t} className="flex items-center gap-2.5">
+              <Icon name="check" className="text-brand-on-surface" />
+              {t}
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="flex min-w-0 flex-[1_1_480px] items-center justify-center px-4 py-14">
+        <div className="flex w-full max-w-[420px] flex-col gap-6 rounded-dialog border border-line bg-card p-7 md:p-9">
+          {step === 'login' && (
+            <>
+              <Header step="Langkah 1 dari 2" title="Masuk ke akun kafe" sub="Masuk untuk mengelola kafe Anda." />
+              <form onSubmit={onLogin} className="flex flex-col gap-4" noValidate>
+                <TextField label="Email" type="email" autoComplete="email" value={login.values.email} onChange={(e) => login.set('email', e.target.value)} error={login.errors.email} />
+                <TextField
+                  label="Kata sandi"
+                  type="password"
+                  autoComplete="current-password"
+                  value={login.values.password}
+                  onChange={(e) => login.set('password', e.target.value)}
+                  error={login.errors.password}
+                />
+                {serverError && <ErrorBox text={serverError} />}
+                <Button type="submit" size="lg" block loading={busy}>
+                  Masuk
+                </Button>
+              </form>
+              <Button variant="soft" block onClick={onDemo} disabled={busy}>
+                Coba mode demo tanpa server
+              </Button>
+              <p className="m-0 text-center text-sm text-ink-muted">
+                Belum punya akun?{' '}
+                <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline" onClick={() => setStep('register')}>
+                  Daftarkan kafe
+                </button>
+              </p>
+              <Consent />
+            </>
+          )}
+
+          {step === 'register' && (
+            <>
+              <Header step="Langkah 1 dari 2" title="Daftarkan kafe" sub="Buat akun pemilik untuk kafe Anda." />
+              <form onSubmit={onRegister} className="flex flex-col gap-4" noValidate>
+                <TextField label="Nama kafe" value={reg.values.cafeName} onChange={(e) => reg.set('cafeName', e.target.value)} error={reg.errors.cafeName} />
+                <TextField label="Nama Anda" autoComplete="name" value={reg.values.ownerName} onChange={(e) => reg.set('ownerName', e.target.value)} error={reg.errors.ownerName} />
+                <TextField label="Email" type="email" autoComplete="email" value={reg.values.email} onChange={(e) => reg.set('email', e.target.value)} error={reg.errors.email} />
+                <TextField
+                  label="Kata sandi"
+                  type="password"
+                  autoComplete="new-password"
+                  hint="Minimal 8 karakter"
+                  value={reg.values.password}
+                  onChange={(e) => reg.set('password', e.target.value)}
+                  error={reg.errors.password}
+                />
+                {serverError && <ErrorBox text={serverError} />}
+                <Button type="submit" size="lg" block loading={busy}>
+                  Daftar
+                </Button>
+                <Button variant="ghost" onClick={() => setStep('login')}>
+                  Sudah punya akun? Masuk
+                </Button>
+              </form>
+              <Consent />
+            </>
+          )}
+
+          {step === 'device' && (
+            <>
+              <Header step="Langkah 2 dari 2" title="Daftarkan perangkat ini" sub="Beri nama perangkat ini supaya mudah dikenali, misalnya Tablet depan." />
+              <form onSubmit={onDevice} className="flex flex-col gap-4" noValidate>
+                <TextField label="Akun kafe" value={session.auth?.tenant.name ?? ''} readOnly disabled />
+                <div className="flex flex-wrap gap-3">
+                  <TextField wrapperClassName="flex-[2_1_160px]" label="Nama perangkat" value={dev.values.name} onChange={(e) => dev.set('name', e.target.value)} error={dev.errors.name} />
+                  <TextField
+                    wrapperClassName="flex-[1_1_100px]"
+                    label="Kode"
+                    className="font-bold tracking-wider uppercase"
+                    value={dev.values.code}
+                    onChange={(e) => dev.set('code', e.target.value.toUpperCase())}
+                    error={dev.errors.code}
+                  />
+                </div>
+                <div className="flex items-start gap-3 rounded-control bg-brand-soft p-3.5 text-[13px] leading-normal text-brand-hover">
+                  <Icon name="lock" className="mt-px" />
+                  <span>Setelah ini, karyawan cukup masuk dengan PIN masing masing.</span>
+                </div>
+                {serverError && <ErrorBox text={serverError} />}
+                <Button type="submit" size="lg" block loading={busy}>
+                  Daftarkan dan lanjut
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    session.signOutOwner()
+                    setStep('login')
+                  }}
+                >
+                  Kembali
+                </Button>
+              </form>
+            </>
+          )}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+function Header({ step, title, sub }: { step: string; title: string; sub: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-[13px] font-semibold text-brand">{step}</span>
+      <h2 className="m-0 text-[26px] font-extrabold tracking-tight">{title}</h2>
+      <p className="m-0 text-sm leading-normal text-ink-muted">{sub}</p>
+    </div>
+  )
+}
+
+export function ErrorBox({ text }: { text: string }) {
+  return (
+    <div role="alert" className="rounded-control bg-danger-soft px-3.5 py-3 text-sm font-semibold text-danger">
+      {text}
+    </div>
+  )
+}
+
+function Consent() {
+  return (
+    <p className="m-0 text-center text-xs leading-normal text-ink-muted">
+      Dengan masuk, Anda menyetujui <Link to="/legal/syarat">Syarat dan Ketentuan</Link> serta <Link to="/legal/privasi">Kebijakan Privasi</Link>.
+    </p>
+  )
+}

@@ -1,0 +1,23 @@
+import { db } from '../db/database'
+import type { Shift } from '@/domain/entities/shift'
+import type { OutboxEntry } from '@/domain/entities/sync'
+import type { ShiftRepository } from '@/domain/repositories'
+
+export class ShiftLocalRepository implements ShiftRepository {
+  async current(deviceId: string) {
+    const open = await db.shifts.where('deviceId').equals(deviceId).filter((s) => s.closedAt === null).toArray()
+    return open.sort((a, b) => b.openedAt.localeCompare(a.openedAt))[0] ?? null
+  }
+  async open(shift: Shift, outbox: OutboxEntry) {
+    await db.transaction('rw', db.shifts, db.outbox, async () => {
+      await db.shifts.add(shift)
+      await db.outbox.add(outbox)
+    })
+  }
+  async close(shift: Shift, outbox: OutboxEntry) {
+    await db.transaction('rw', db.shifts, db.outbox, async () => {
+      await db.shifts.put(shift)
+      await db.outbox.add(outbox)
+    })
+  }
+}
