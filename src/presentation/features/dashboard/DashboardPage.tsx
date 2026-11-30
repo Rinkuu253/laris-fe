@@ -70,7 +70,7 @@ export function DashboardPage() {
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Kpi
-              label="Omzet bersih"
+              label="Omzet (tanpa pajak)"
               value={formatRupiah(data.omzet)}
               sub={data.deltaPct === null ? 'belum ada pembanding' : `${data.deltaPct >= 0 ? '+' : '−'}${Math.abs(Math.round(data.deltaPct * 100))}% dari periode sebelumnya`}
               tone={data.deltaPct === null ? undefined : data.deltaPct >= 0 ? 'up' : 'down'}

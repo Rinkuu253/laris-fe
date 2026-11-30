@@ -7,14 +7,17 @@ import { isoDate } from '@/core/lib/date'
  * Hitung ringkasan dashboard dari baris transaksi (bukan angka jadi).
  * Dipakai mode demo dan sebagai cadangan offline; server memakai rumus yang sama.
  */
+/** Omzet tidak termasuk pajak (keputusan Mat 2026-11-30): total dikurangi pajak, service tetap dihitung. */
+export const netRevenue = (o: Pick<PaidOrder, 'total' | 'tax'>): number => o.total - o.tax
+
 export function summarize(orders: PaidOrder[], from: string, to: string, previous: PaidOrder[] = []): DashboardSummary {
   const inRange = orders.filter((o) => {
     const d = isoDate(new Date(o.paidAt))
     return d >= from && d <= to
   })
-  const omzet = inRange.reduce((s, o) => s + o.total, 0)
+  const omzet = inRange.reduce((s, o) => s + netRevenue(o), 0)
   const trxCount = inRange.length
-  const prevOmzet = previous.reduce((s, o) => s + o.total, 0)
+  const prevOmzet = previous.reduce((s, o) => s + netRevenue(o), 0)
 
   const daily = new Map<string, number>()
   const items = new Map<string, { name: string; qty: number; omzet: number; isCustom: boolean }>()
@@ -30,7 +33,7 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     const d = new Date(o.paidAt)
     const key = isoDate(d)
     days.add(key)
-    daily.set(key, (daily.get(key) ?? 0) + o.total)
+    daily.set(key, (daily.get(key) ?? 0) + netRevenue(o))
     const hk = `${d.getDay()}:${d.getHours()}`
     heat.set(hk, (heat.get(hk) ?? 0) + 1)
     for (const p of o.payments) {

@@ -182,7 +182,8 @@ Diterima tetapi ditandai (`conflict`, dengan `flags: string[]`):
 - `GET /sync/pull` juga mengirim `device: { id, code, name }`. `categories[]` dan `menuItems[]` membawa `updatedAt`. Pakai `cursor` dari respons sebagai `since` berikutnya (cursor sengaja mundur 5 detik, jadi upsert berdasarkan `id`).
 - `Device` = `{ id, name, code, lastSyncAt, createdAt }`.
 - `GET /employees` tidak pernah mengirim `pinHash`/`pinSalt`; itu hanya ada di `/sync/pull`. PIN boleh 4 sampai 6 digit.
-- `DashboardSummary` tambahan: `orderTypes: [{ orderType, amount, count }]`; `review` juga berisi `refundCount`, `refundAmount`, `discountTotal`, `flaggedCount`; `unsyncedDevices[]` berisi `{ code, name, lastSyncAt }` untuk perangkat yang tidak sinkron lebih dari 15 menit. `deltaPct` bernilai `null` bila periode pembanding kosong. `heatmap.dow`: 0 = Minggu sampai 6 = Sabtu, `hour` jam lokal outlet. Omzet = total order lunas yang tidak dibatalkan, dikurangi refund, termasuk pajak dan service. Rentang maksimal 90 hari.
+- `DashboardSummary` tambahan: `orderTypes: [{ orderType, amount, count }]`; `review` juga berisi `refundCount`, `refundAmount`, `discountTotal`, `flaggedCount`; `unsyncedDevices[]` berisi `{ code, name, lastSyncAt }` untuk perangkat yang tidak sinkron lebih dari 15 menit. `deltaPct` bernilai `null` bila periode pembanding kosong. `heatmap.dow`: 0 = Minggu sampai 6 = Sabtu, `hour` jam lokal outlet. Omzet = total order lunas yang tidak dibatalkan, dikurangi refund, termasuk service tetapi **tidak termasuk pajak** (`total - tax`; keputusan Mat 2026-11-30). Berlaku juga untuk `daily[].omzet`, `avgTicket`, `deltaPct`, `customShare`. Rentang maksimal 90 hari.
+- Satu perangkat kasir per outlet (keputusan Mat 2026-11-30); QRIS hanya statis, tanpa QRIS dinamis.
 - Hari bisnis: zona `Asia/Jakarta`, berakhir 04.00. Penjualan 01.30 masuk hari sebelumnya.
 
 ### Endpoint tambahan (token pemilik)
