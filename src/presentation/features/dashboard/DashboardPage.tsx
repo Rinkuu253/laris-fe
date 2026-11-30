@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Card, CardTitle, InsetCard, Pill, Segmented } from '../../components/ui'
 import { container } from '@/di/container'
 import type { DashboardSummary } from '@/domain/entities/dashboard'
-import { paymentMethodLabel } from '@/domain/entities/order'
+import { channelLabel, paymentMethodLabel } from '@/domain/entities/order'
 import { formatRupiah } from '@/core/lib/money'
 import { isoDate, longDate } from '@/core/lib/date'
 import { errorMessage } from '@/core/lib/result'
@@ -94,9 +94,15 @@ export function DashboardPage() {
               <PanelTitle title="Jam ramai" sub="rata-rata transaksi per jam" />
               <Heatmap cells={data.heatmap} />
             </Card>
-            <Card>
-              <PanelTitle title="Metode bayar" />
-              <Payments items={data.payments} />
+            <Card className="flex flex-col gap-6">
+              <div>
+                <PanelTitle title="Metode bayar" />
+                <Payments items={data.payments} />
+              </div>
+              <div>
+                <PanelTitle title="Pesanan ojol" sub="omzet tanpa pajak" />
+                <Channels items={data.channels} total={data.omzet} />
+              </div>
             </Card>
           </div>
 
@@ -223,10 +229,31 @@ function Heatmap({ cells }: { cells: DashboardSummary['heatmap'] }) {
   )
 }
 
+function Channels({ items, total }: { items: DashboardSummary['channels']; total: number }) {
+  if (!items.length) return <p className="m-0 text-sm text-ink-muted">Belum ada pesanan ojol di periode ini.</p>
+  const sum = items.reduce((s, i) => s + i.amount, 0)
+  return (
+    <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
+      {[...items].sort((a, b) => b.amount - a.amount).map((c) => (
+        <li key={c.channel} className="flex items-center justify-between gap-3">
+          <span className="font-semibold">{channelLabel[c.channel]}</span>
+          <span className="text-ink-soft">
+            {formatRupiah(c.amount)} · {c.count} pesanan
+          </span>
+        </li>
+      ))}
+      <li className="flex justify-between gap-3 border-t border-line-soft pt-2 text-ink-muted">
+        <span>Porsi ojol dari omzet</span>
+        <span className="font-semibold text-ink">{total ? Math.round((sum / total) * 100) : 0}%</span>
+      </li>
+    </ul>
+  )
+}
+
 function Payments({ items }: { items: DashboardSummary['payments'] }) {
   const total = items.reduce((s, i) => s + i.amount, 0)
   if (!total) return <p className="m-0 text-sm text-ink-muted">Belum ada pembayaran di periode ini.</p>
-  const colors: Record<string, string> = { qris: 'bg-brand', cash: 'bg-[#8FB0E8]', edc: 'bg-core' }
+  const colors: Record<string, string> = { qris: 'bg-brand', cash: 'bg-[#8FB0E8]', edc: 'bg-core', ojol: 'bg-[#0F6B4F]' }
   const sorted = [...items].sort((a, b) => b.amount - a.amount)
   return (
     <div className="flex flex-col gap-4">

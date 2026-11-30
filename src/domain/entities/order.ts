@@ -9,9 +9,14 @@ export const orderTypeLabel: Record<OrderType, string> = {
   online: 'Ojek online',
 }
 
-export const paymentMethodSchema = z.enum(['cash', 'qris', 'edc'])
+/** Kanal ojol. Diinput manual karena API GoFood/Grab/Shopee hanya untuk mitra resmi. */
+export const channelSchema = z.enum(['gofood', 'grabfood', 'shopeefood'])
+export type Channel = z.infer<typeof channelSchema>
+export const channelLabel: Record<Channel, string> = { gofood: 'GoFood', grabfood: 'GrabFood', shopeefood: 'ShopeeFood' }
+
+export const paymentMethodSchema = z.enum(['cash', 'qris', 'edc', 'ojol'])
 export type PaymentMethod = z.infer<typeof paymentMethodSchema>
-export const paymentMethodLabel: Record<PaymentMethod, string> = { cash: 'Tunai', qris: 'QRIS', edc: 'Kartu EDC' }
+export const paymentMethodLabel: Record<PaymentMethod, string> = { cash: 'Tunai', qris: 'QRIS', edc: 'Kartu EDC', ojol: 'Ojol' }
 
 export const lineAddonSchema = z.object({
   addonId: idSchema.nullable(),
@@ -67,6 +72,8 @@ export interface PaidOrder extends Totals {
   employeeId: string
   employeeName: string
   orderType: OrderType
+  /** Wajib untuk pesanan online (ojol). */
+  channel: Channel | null
   table: string | null
   lines: OrderLine[]
   payments: Payment[]

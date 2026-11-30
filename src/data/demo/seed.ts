@@ -23,6 +23,8 @@ const m = (id: string, name: string, price: number, categoryId: string, addons =
   id,
   name,
   price,
+  // Contoh harga ojol: naik sekitar 20% untuk menutup komisi aplikasi.
+  onlinePrice: Math.round((price * 1.2) / 1000) * 1000,
   categoryId,
   addons,
   available,

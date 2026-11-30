@@ -1,6 +1,6 @@
 import { uuidv7 } from '@/core/lib/id'
 import { toLocalIso } from '@/core/lib/date'
-import type { OrderLine, OrderType, PaidOrder, PaymentMethod } from '../entities/order'
+import type { Channel, OrderLine, OrderType, PaidOrder, PaymentMethod } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { OutboxEntry } from '../entities/sync'
 import type { OrderRepository } from '../repositories'
@@ -13,6 +13,7 @@ import { AppError } from '@/core/lib/result'
 export interface PayOrderInput {
   lines: OrderLine[]
   orderType: OrderType
+  channel: Channel | null
   table: string | null
   method: PaymentMethod
   received: number
@@ -30,7 +31,10 @@ export interface PayOrderInput {
  */
 export async function payOrder(repo: OrderRepository, input: PayOrderInput, now = new Date()): Promise<PaidOrder> {
   if (input.lines.length === 0) throw new AppError('EMPTY_CART', 'Keranjang masih kosong.')
-  const totals = calculateTotals(input.lines, input.settings)
+  const online = input.orderType === 'online'
+  if (online && !input.channel) throw new AppError('CHANNEL_REQUIRED', 'Pilih kanal ojol: GoFood, GrabFood, atau ShopeeFood.')
+  if (input.method === 'ojol' && !online) throw new AppError('OJOL_ONLY_ONLINE', 'Metode Ojol hanya untuk pesanan ojek online.')
+  const totals = calculateTotals(input.lines, input.settings, input.orderType)
   const check = checkPayment(input.method, totals.total, input.received)
   if (!check.ok) throw new AppError('CASH_SHORT', 'Uang yang diterima kurang dari total.')
 
@@ -44,6 +48,7 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
     employeeId: input.employee.id,
     employeeName: input.employee.name,
     orderType: input.orderType,
+    channel: online ? input.channel : null,
     table: input.table,
     lines: input.lines,
     payments: [
@@ -86,6 +91,7 @@ export function toPaidPayload(o: PaidOrder) {
       shiftId: o.shiftId,
       employeeId: o.employeeId,
       orderType: o.orderType,
+      channel: o.channel,
       table: o.table,
       subtotal: o.subtotal,
       serviceCharge: o.serviceCharge,

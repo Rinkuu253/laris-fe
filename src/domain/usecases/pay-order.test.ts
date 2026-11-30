@@ -9,6 +9,7 @@ import { hashPin } from '@/core/lib/crypto'
 
 const base = {
   orderType: 'take_away' as const,
+  channel: null,
   table: null,
   reference: null,
   settings: { ...defaultReceiptSettings, serviceOn: false, taxOn: false, roundTo100: false },
@@ -53,5 +54,18 @@ describe('verifyPin', () => {
     expect(await verifyPin(e, '2468')).toBe(true)
     expect(await verifyPin(e, '1111')).toBe(false)
     expect(await verifyPin({ ...e, active: false }, '2468')).toBe(false)
+  })
+})
+
+describe('payOrder ojol', () => {
+  it('wajib kanal dan metode Ojol hanya untuk pesanan online', async () => {
+    await db.delete()
+    await db.open()
+    const repo = new OrderLocalRepository()
+    const lines = addCustomItem([], { name: 'Teh tarik', price: 18000, qty: 1 })
+    await expect(payOrder(repo, { ...base, lines, orderType: 'online', method: 'ojol', received: 0 })).rejects.toThrow('kanal')
+    await expect(payOrder(repo, { ...base, lines, method: 'ojol', received: 0 })).rejects.toThrow('Ojol')
+    const o = await payOrder(repo, { ...base, lines, orderType: 'online', channel: 'gofood', method: 'ojol', received: 0, reference: 'GF-123' })
+    expect(o).toMatchObject({ channel: 'gofood', payments: [{ method: 'ojol', received: null, change: null, reference: 'GF-123' }] })
   })
 })

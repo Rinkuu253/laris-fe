@@ -1,7 +1,7 @@
 import { formatPlain } from '@/core/lib/money'
 import { receiptDateTime } from '@/core/lib/date'
 import type { PaidOrder } from '../entities/order'
-import { orderTypeLabel, paymentMethodLabel } from '../entities/order'
+import { channelLabel, orderTypeLabel, paymentMethodLabel } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { ReceiptLine } from '../services/printer'
 
@@ -58,7 +58,7 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, width = COLS_
   const paid = new Date(order.paidAt)
   L.push({ kind: 'pair', left: 'No', right: order.number })
   L.push({ kind: 'pair', left: receiptDateTime(paid), right: s.showCashier ? `Kasir: ${order.employeeName}` : '' })
-  if (s.showOrderType) L.push({ kind: 'pair', left: orderTypeLabel[order.orderType], right: order.table ? `Meja ${order.table}` : '' })
+  if (s.showOrderType) L.push({ kind: 'pair', left: order.channel ? channelLabel[order.channel] : orderTypeLabel[order.orderType], right: order.table ? `Meja ${order.table}` : '' })
   L.push({ kind: 'divider' })
 
   for (const line of order.lines) {

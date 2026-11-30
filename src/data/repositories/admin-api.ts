@@ -19,7 +19,8 @@ const summarySchema = z.object({
   daily: z.array(z.object({ date: z.string(), omzet: z.number() })),
   topItems: z.array(z.object({ name: z.string(), qty: z.number(), omzet: z.number(), isCustom: z.boolean() })),
   heatmap: z.array(z.object({ dow: z.number(), hour: z.number(), count: z.number() })),
-  payments: z.array(z.object({ method: z.enum(['cash', 'qris', 'edc']), amount: z.number(), count: z.number() })),
+  payments: z.array(z.object({ method: z.enum(['cash', 'qris', 'edc', 'ojol']), amount: z.number(), count: z.number() })),
+  channels: z.array(z.object({ channel: z.enum(['gofood', 'grabfood', 'shopeefood']), amount: z.number(), count: z.number() })).default([]),
   review: z.object({
     customCount: z.number(),
     customAmount: z.number(),

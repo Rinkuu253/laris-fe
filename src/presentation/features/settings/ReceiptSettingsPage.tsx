@@ -20,7 +20,7 @@ function sampleOrder(s: ReceiptSettings): PaidOrder {
   const t = calculateTotals(sampleLines, s)
   const now = toLocalIso()
   return {
-    id: 'x', number: 'KSR1-20261129-0043', deviceId: 'd', shiftId: 's', employeeId: 'e', employeeName: 'Rina', orderType: 'dine_in', table: null,
+    id: 'x', number: 'KSR1-20261129-0043', deviceId: 'd', shiftId: 's', employeeId: 'e', employeeName: 'Rina', orderType: 'dine_in', channel: null, table: null,
     lines: sampleLines, ...t, taxIncluded: s.taxOn && s.priceIncludesTax, createdAt: now, paidAt: now, syncStatus: 'local',
     payments: [{ id: 'p', method: 'cash', amount: t.total, received: Math.ceil(t.total / 50000) * 50000, change: Math.ceil(t.total / 50000) * 50000 - t.total, reference: null }],
   }

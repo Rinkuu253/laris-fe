@@ -200,4 +200,15 @@ Diterima tetapi ditandai (`conflict`, dengan `flags: string[]`):
 
 ### Kode error
 
-`VALIDATION_ERROR` (400, `details: [{ path, message }]`), `INVALID_BODY` (400), `UNAUTHORIZED` (401), `INVALID_CREDENTIALS` (401), `NOT_FOUND` (404), `EMAIL_TAKEN` (409), `DEVICE_CODE_TAKEN` (409), `ALREADY_VOIDED` (409), `CATEGORY_NOT_FOUND`, `INVALID_AMOUNT`, `INVALID_RANGE`, `INVALID_FILE_TYPE`, `FILE_TOO_LARGE` (422), `INTERNAL_ERROR` (500).
+`VALIDATION_ERROR` (400, `details: [{ path, message }]`), `INVALID_BODY` (400), `UNAUTHORIZED` (401), `INVALID_CREDENTIALS` (401), `NOT_FOUND` (404), `EMAIL_TAKEN` (409), `DEVICE_CODE_TAKEN` (409), `DEVICE_LIMIT_REACHED` (409, sudah ada 1 perangkat aktif di outlet; cabut dulu lewat `DELETE /devices/:id`), `ALREADY_VOIDED` (409), `CATEGORY_NOT_FOUND`, `INVALID_AMOUNT`, `INVALID_RANGE`, `INVALID_FILE_TYPE`, `FILE_TOO_LARGE` (422), `INTERNAL_ERROR` (500).
+
+## Pesanan ojol (keputusan Mat 2026-11-30)
+
+API GoFood/GrabFood/ShopeeFood tidak terbuka untuk umum, jadi pesanan ojol diinput manual oleh kasir.
+
+- `order.orderType = "online"` wajib disertai `order.channel`: `"gofood" | "grabfood" | "shopeefood"`. Untuk tipe lain `channel = null` (field opsional, default null).
+- Metode bayar baru `payments[].method = "ojol"`: `amount = total`, `received = null`, `change = null`, `reference` opsional (ID pesanan dari aplikasi ojol). Ditolak bila `method = "ojol"` tetapi `orderType != "online"`.
+- Harga ojol: `menuItems[].onlinePrice` (rupiah, nullable). Bila terisi, item menu di pesanan online memakai harga itu dan `menuPrice` diisi `onlinePrice` (jadi `priceChanged=false`). Bila null, pakai `price`. CRUD `/menu-items` menerima `onlinePrice`.
+- Service charge tidak dikenakan untuk `orderType = "online"` (service = 0); pajak tetap mengikuti pengaturan. Rumus lain tidak berubah.
+- `DashboardSummary.channels: [{ channel, amount, count }]` (amount = omzet tanpa pajak). `payments[]` bisa berisi `ojol`.
+- Server menolak (`rejected`): `orderType=online` tanpa `channel`, `channel` pada tipe selain online, `serviceCharge != 0` pada pesanan online, dan metode `ojol` pada tipe selain online. (Sudah diterapkan backend 2026-11-30.)

@@ -1,4 +1,4 @@
-import type { OrderLine, Totals } from '../entities/order'
+import type { OrderLine, OrderType, Totals } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 
 export const addonsTotal = (line: Pick<OrderLine, 'addons'>): number =>
@@ -18,9 +18,10 @@ type Rates = Pick<ReceiptSettings, 'serviceOn' | 'servicePct' | 'taxOn' | 'taxPc
  * subtotal → service dari subtotal → pajak dari (subtotal + service) → pembulatan Math.round ke Rp100.
  * Bila harga sudah termasuk pajak, pajak adalah bagian di dalam harga dan tidak ditambahkan ke total.
  */
-export function calculateTotals(lines: OrderLine[], rates: Rates): Totals {
+export function calculateTotals(lines: OrderLine[], rates: Rates, orderType: OrderType = 'dine_in'): Totals {
   const subtotal = lines.reduce((s, l) => s + lineTotal(l), 0)
-  const serviceCharge = rates.serviceOn ? Math.round((subtotal * rates.servicePct) / 100) : 0
+  // Pesanan ojol tidak dikenai service charge.
+  const serviceCharge = rates.serviceOn && orderType !== 'online' ? Math.round((subtotal * rates.servicePct) / 100) : 0
   const base = subtotal + serviceCharge
   const tax = !rates.taxOn
     ? 0

@@ -8,14 +8,15 @@ import { useCartStore } from '../../stores/cart-store'
 import { useCashierStore } from '../../stores/cashier-store'
 import { container } from '@/di/container'
 import { calculateTotals, isPriceChanged, lineTotal } from '@/domain/usecases/calculate-totals'
-import { qtyOfMenuItem } from '@/domain/usecases/cart'
-import { orderTypeLabel, type OrderType } from '@/domain/entities/order'
+import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
+import { channelLabel, orderTypeLabel, type Channel, type OrderType } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
 
 const tints = ['bg-[#F3E7DA] text-[#7A4A1E]', 'bg-brand-soft text-brand-hover', 'bg-[#FBE9E2] text-[#9A3412]', 'bg-[#FDF3D8] text-[#7C5A06]']
 const orderTypes = (Object.keys(orderTypeLabel) as OrderType[]).map((v) => ({ value: v, label: orderTypeLabel[v] }))
+const channels = (Object.keys(channelLabel) as Channel[]).map((v) => ({ value: v, label: channelLabel[v] }))
 
 /** Kasir depan: menu di kiri, pesanan di kanan. Bayar di depan saja (v1). */
 export function PosPage() {
@@ -36,7 +37,9 @@ export function PosPage() {
     [menu, cat, q],
   )
   const tintOf = (categoryId: string) => tints[Math.max(0, categories.findIndex((x) => x.id === categoryId)) % tints.length]
-  const totals = calculateTotals(cart.lines, settings)
+  const totals = calculateTotals(cart.lines, settings, cart.orderType)
+  const online = cart.orderType === 'online'
+  const needChannel = online && !cart.channel
 
   return (
     <div className="flex min-h-dvh flex-col bg-page lg:h-dvh">
@@ -90,7 +93,7 @@ export function PosPage() {
                     {m.name[0]}
                   </span>
                   <span className="text-[15px] leading-tight font-bold">{m.name}</span>
-                  <span className="mt-auto text-sm font-semibold text-ink-soft">{m.available ? formatRupiah(m.price) : 'Habis'}</span>
+                  <span className="mt-auto text-sm font-semibold text-ink-soft">{m.available ? formatRupiah(priceFor(m, cart.orderType)) : 'Habis'}</span>
                   {qty > 0 && (
                     <span className="absolute top-2.5 right-2.5 flex size-7 items-center justify-center rounded-full bg-brand text-[13px] font-extrabold text-white" aria-label={`${qty} di pesanan`}>
                       {qty}
@@ -110,7 +113,13 @@ export function PosPage() {
               <h2 className="m-0 text-lg font-extrabold">Pesanan baru</h2>
               <span className="text-[13px] text-ink-muted">{cart.lines.reduce((s, l) => s + l.qty, 0)} item</span>
             </div>
-            <Segmented size="sm" label="Tipe pesanan" value={cart.orderType} options={orderTypes} onChange={cart.setOrderType} />
+            <Segmented size="sm" label="Tipe pesanan" value={cart.orderType} options={orderTypes} onChange={(t) => cart.setOrderType(t, menu)} />
+            {online && (
+              <div className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-semibold text-ink-soft">Kanal ojol (input manual dari aplikasi mitra)</span>
+                <Segmented size="sm" label="Kanal ojol" value={cart.channel ?? ('' as Channel)} options={channels} onChange={cart.setChannel} />
+              </div>
+            )}
           </div>
           <div className="flex min-h-[160px] flex-1 flex-col overflow-y-auto">
             {cart.lines.length === 0 ? (
@@ -175,7 +184,7 @@ export function PosPage() {
           </div>
           <div className="flex flex-col gap-1.5 border-t border-line p-4 text-sm">
             <Row label="Subtotal" value={formatRupiah(totals.subtotal)} />
-            {settings.serviceOn && <Row label={`Service charge ${settings.servicePct}%`} value={formatRupiah(totals.serviceCharge)} />}
+            {settings.serviceOn && !online && <Row label={`Service charge ${settings.servicePct}%`} value={formatRupiah(totals.serviceCharge)} />}
             {settings.taxOn && !settings.priceIncludesTax && <Row label={`${settings.taxType} ${settings.taxPct}%`} value={formatRupiah(totals.tax)} />}
             {totals.rounding !== 0 && <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />}
             <div className="flex items-baseline justify-between pt-1">
@@ -186,8 +195,8 @@ export function PosPage() {
               <Button variant="secondary" size="lg" disabled={!cart.lines.length} onClick={cart.clear}>
                 Kosongkan
               </Button>
-              <Button size="lg" className="flex-1" disabled={!cart.lines.length} onClick={() => navigate('/kasir/bayar')}>
-                Bayar {formatRupiah(totals.total)}
+              <Button size="lg" className="flex-1" disabled={!cart.lines.length || needChannel} onClick={() => navigate('/kasir/bayar')}>
+                {needChannel ? 'Pilih kanal ojol' : `Bayar ${formatRupiah(totals.total)}`}
               </Button>
             </div>
           </div>

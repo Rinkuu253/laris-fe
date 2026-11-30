@@ -1,15 +1,33 @@
 import { uuidv7 } from '@/core/lib/id'
 import type { MenuItem } from '../entities/menu'
-import type { LineAddon, OrderLine } from '../entities/order'
+import type { LineAddon, OrderLine, OrderType } from '../entities/order'
 
 /**
  * Operasi keranjang murni (tanpa efek samping). Store Zustand memanggil ini
  * lalu menyimpan hasilnya, jadi aturannya mudah dites.
  */
-export function addMenuItem(lines: OrderLine[], item: MenuItem): OrderLine[] {
+/** Harga menu sesuai tipe pesanan: pesanan ojol memakai onlinePrice bila ada. */
+export const priceFor = (item: Pick<MenuItem, 'price' | 'onlinePrice'>, orderType: OrderType): number =>
+  orderType === 'online' && item.onlinePrice != null ? item.onlinePrice : item.price
+
+/**
+ * Saat tipe pesanan berganti, harga item menu ikut berganti (dine-in ↔ ojol).
+ * Baris yang harganya sudah diubah kasir dibiarkan.
+ */
+export function repriceForOrderType(lines: OrderLine[], menu: MenuItem[], orderType: OrderType): OrderLine[] {
+  return lines.map((l) => {
+    const item = l.menuItemId ? menu.find((m) => m.id === l.menuItemId) : undefined
+    if (!item || l.unitPrice !== l.menuPrice) return l
+    const p = priceFor(item, orderType)
+    return { ...l, unitPrice: p, menuPrice: p }
+  })
+}
+
+export function addMenuItem(lines: OrderLine[], item: MenuItem, orderType: OrderType = 'dine_in'): OrderLine[] {
+  const price = priceFor(item, orderType)
   // Gabungkan ke baris yang sama bila item menu belum diberi add-on/ubah harga.
   const idx = lines.findIndex(
-    (l) => l.menuItemId === item.id && l.addons.length === 0 && l.unitPrice === item.price && !l.note,
+    (l) => l.menuItemId === item.id && l.addons.length === 0 && l.unitPrice === price && !l.note,
   )
   if (idx >= 0) return lines.map((l, i) => (i === idx ? { ...l, qty: l.qty + 1 } : l))
   return [
@@ -19,8 +37,8 @@ export function addMenuItem(lines: OrderLine[], item: MenuItem): OrderLine[] {
       menuItemId: item.id,
       isCustom: false,
       name: item.name,
-      unitPrice: item.price,
-      menuPrice: item.price,
+      unitPrice: price,
+      menuPrice: price,
       qty: 1,
       note: null,
       addons: [],

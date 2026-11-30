@@ -18,7 +18,7 @@ describe('struk 58mm', () => {
   it('mencetak deskripsi custom dan kembalian', () => {
     const order: PaidOrder = {
       id: 'o', number: 'KSR1-20261129-0001', deviceId: 'd', shiftId: 's', employeeId: 'e', employeeName: 'Rina',
-      orderType: 'dine_in', table: null, taxIncluded: false, createdAt: '2026-11-29T21:00:00+07:00', paidAt: '2026-11-29T21:24:00+07:00', syncStatus: 'local',
+      orderType: 'dine_in', channel: null, table: null, taxIncluded: false, createdAt: '2026-11-29T21:00:00+07:00', paidAt: '2026-11-29T21:24:00+07:00', syncStatus: 'local',
       subtotal: 18000, serviceCharge: 0, tax: 0, rounding: 0, total: 18000,
       lines: [{ id: 'l', menuItemId: null, isCustom: true, name: 'Teh tarik less sugar', unitPrice: 18000, menuPrice: null, qty: 1, note: null, addons: [] }],
       payments: [{ id: 'p', method: 'cash', amount: 18000, received: 20000, change: 2000, reference: null }],

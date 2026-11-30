@@ -14,7 +14,7 @@ import { calculateTotals, lineTotal } from '@/domain/usecases/calculate-totals'
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
 import { buildReceipt } from '@/domain/usecases/build-receipt'
-import { orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
+import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
@@ -25,6 +25,8 @@ const methods: Array<{ id: PaymentMethod; label: string; sub: string }> = [
   { id: 'qris', label: 'QRIS statis', sub: 'Dicek manual' },
   { id: 'edc', label: 'Kartu (EDC)', sub: 'Mesin terpisah' },
 ]
+/** Pesanan ojol dibayar lewat aplikasi mitra. */
+const ojolMethods: typeof methods = [{ id: 'ojol', label: 'Ojol', sub: 'Dibayar lewat aplikasi' }]
 
 /** Pembayaran: tulis lokal dulu (atomik), cetak struk, lalu sinkron saat online. */
 export function PaymentPage() {
@@ -35,7 +37,10 @@ export function PaymentPage() {
   const { cashier, shiftId } = useCashierStore()
   const device = useSessionStore((s) => s.device)
   const printer = usePrinterStore()
-  const [method, setMethod] = useState<PaymentMethod>('cash')
+  const online = cart.orderType === 'online'
+  const [chosenMethod, setMethod] = useState<PaymentMethod>('cash')
+  const method: PaymentMethod = online ? 'ojol' : chosenMethod
+  const methodList = online ? ojolMethods : methods
   // null = belum diubah kasir: ikut total (uang pas).
   const [receivedInput, setReceived] = useState<number | null>(null)
   const [reference, setReference] = useState('')
@@ -44,7 +49,7 @@ export function PaymentPage() {
   const [paid, setPaid] = useState<PaidOrder | null>(null)
   const [printState, setPrintState] = useState<{ ok: boolean; count: number; message?: string }>({ ok: true, count: 0 })
 
-  const totals = calculateTotals(cart.lines, settings)
+  const totals = calculateTotals(cart.lines, settings, cart.orderType)
   const received = receivedInput ?? totals.total
   const check = checkPayment(method, totals.total, received)
   const quick = useMemo(() => quickCashOptions(totals.total), [totals.total])
@@ -70,6 +75,7 @@ export function PaymentPage() {
       const order = await payOrder(c.orders, {
         lines: cart.lines,
         orderType: cart.orderType,
+        channel: cart.channel,
         table: cart.table,
         method,
         received: method === 'cash' ? received : totals.total,
@@ -141,7 +147,7 @@ export function PaymentPage() {
           <Icon name="back" size={16} /> Kembali ke pesanan
         </Link>
         <span className="text-sm text-ink-muted">
-          {orderTypeLabel[cart.orderType]} · {cashier?.name}
+          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]} · {cashier?.name}
         </span>
       </header>
       <div className="flex flex-1 flex-wrap items-start gap-6 p-5 md:p-6">
@@ -158,7 +164,7 @@ export function PaymentPage() {
           ))}
           <div className="my-1.5 h-px bg-line-soft" />
           <SumRow label="Subtotal" value={totals.subtotal} />
-          {settings.serviceOn && <SumRow label={`Service charge ${settings.servicePct}%`} value={totals.serviceCharge} />}
+          {settings.serviceOn && !online && <SumRow label={`Service charge ${settings.servicePct}%`} value={totals.serviceCharge} />}
           {settings.taxOn && !settings.priceIncludesTax && <SumRow label={`${settings.taxType} ${settings.taxPct}%`} value={totals.tax} />}
           {totals.rounding !== 0 && <SumRow label="Pembulatan" value={totals.rounding} />}
           <div className="flex items-baseline justify-between pt-2">
@@ -169,8 +175,8 @@ export function PaymentPage() {
 
         <Card className="flex min-w-0 flex-[2_1_480px] flex-col gap-5">
           <CardTitle>Metode bayar</CardTitle>
-          <div className="grid grid-cols-3 gap-2.5" role="radiogroup" aria-label="Metode bayar">
-            {methods.map((m) => (
+          <div className={cn('grid gap-2.5', online ? 'grid-cols-1' : 'grid-cols-3')} role="radiogroup" aria-label="Metode bayar">
+            {methodList.map((m) => (
               <button
                 key={m.id}
                 type="button"
@@ -187,9 +193,11 @@ export function PaymentPage() {
               </button>
             ))}
           </div>
-          <InsetCard className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink-soft">
+          {!online && (
+            <InsetCard className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink-soft">
             <Icon name="info" size={16} /> QRIS dan EDC dicatat manual oleh kasir. Belum terhubung payment gateway.
           </InsetCard>
+          )}
 
           {method === 'cash' && (
             <>
@@ -217,6 +225,15 @@ export function PaymentPage() {
                 </div>
               </InsetCard>
               <TextField label="Nomor referensi (opsional)" placeholder="4 digit terakhir referensi" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={40} />
+            </>
+          )}
+          {method === 'ojol' && (
+            <>
+              <InsetCard className="text-sm leading-normal">
+                <strong>Pesanan {cart.channel ? channelLabel[cart.channel] : 'ojol'} sebesar {formatRupiah(totals.total)}.</strong>
+                <span className="block text-ink-soft">Pembayaran diterima lewat aplikasi mitra. Cocokkan total dengan pesanan di aplikasi, lalu konfirmasi.</span>
+              </InsetCard>
+              <TextField label="ID pesanan ojol (opsional)" placeholder="Mis. GF-123456" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={40} />
             </>
           )}
           {method === 'edc' && (

@@ -1,4 +1,4 @@
-import type { PaymentMethod } from './order'
+import type { Channel, PaymentMethod } from './order'
 
 export interface DashboardSummary {
   omzet: number
@@ -12,6 +12,8 @@ export interface DashboardSummary {
   /** dow: 0 Minggu .. 6 Sabtu */
   heatmap: { dow: number; hour: number; count: number }[]
   payments: { method: PaymentMethod; amount: number; count: number }[]
+  /** Omzet ojol per kanal (tanpa pajak). */
+  channels: { channel: Channel; amount: number; count: number }[]
   review: {
     customCount: number
     customAmount: number

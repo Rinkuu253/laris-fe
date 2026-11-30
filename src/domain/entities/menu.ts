@@ -17,6 +17,8 @@ export const menuItemSchema = z.object({
   categoryId: idSchema,
   name: z.string(),
   price: nonNegativeRupiah,
+  /** Harga khusus pesanan ojol; null = sama dengan price. */
+  onlinePrice: nonNegativeRupiah.nullable().default(null),
   available: z.boolean(),
   deleted: z.boolean().default(false),
   addons: z.array(addonSchema).default([]),

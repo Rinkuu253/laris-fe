@@ -44,3 +44,12 @@ describe('calculateTotals', () => {
     expect(t.rounding).toBe(-40)
   })
 })
+
+describe('pesanan ojol', () => {
+  it('tanpa service charge, pajak tetap', () => {
+    const t = calculateTotals([line(38000, 2)], rates, 'online')
+    expect(t.serviceCharge).toBe(0)
+    expect(t.tax).toBe(7600)
+    expect(t.total).toBe(83600)
+  })
+})
