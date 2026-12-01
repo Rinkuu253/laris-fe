@@ -45,6 +45,45 @@
   --radius-control: 10px;
   --radius-card: 14px;
   --radius-dialog: 20px;
+
+  --color-logo-module: #2f5ea2;
+  --color-logo-core: #5e2f80;
+}
+
+/* Mode gelap: token yang sama, nilai digelapkan. Biru tetap untuk aksi, ungu hanya identitas, tanpa gradient. */
+html[data-theme='dark'] {
+  color-scheme: dark;
+  --color-page: #0e0c18;
+  --color-card: #181526;
+  --color-sunken: #221e33;
+  --color-brand-surface: #120f20;
+  --color-ink: #ecebf5;
+  --color-ink-soft: #c9c6da;
+  --color-ink-muted: #a19db6;
+  --color-line: #2d2943;
+  --color-line-soft: #231f36;
+  --color-line-strong: #5d5876;
+
+  --color-brand: #3d6fb8;
+  --color-brand-hover: #9fbbea;
+  --color-brand-soft: #1b2944;
+  --color-brand-disabled: #2b3c5e;
+  --color-core: #8a55b5;
+  --color-core-soft: #2a1d3b;
+
+  --color-success: #5fcf9f;
+  --color-success-soft: #10291f;
+  --color-warning: #f2ad66;
+  --color-warning-dot: #f2ad66;
+  --color-warning-soft: #33220f;
+  --color-danger: #ff8a80;
+  --color-danger-soft: #3a1715;
+
+  --color-logo-module: #8fb0e8;
+  --color-logo-core: #c3a3e6;
+}
+html[data-theme='light'] {
+  color-scheme: light;
 }
 
 @layer base {
@@ -144,4 +183,9 @@ html.kasir-mode svg {
     top: 0;
     width: 58mm;
   }
+}
+
+/* Tautan teks di mode gelap memakai biru terang agar kontras cukup. */
+html[data-theme='dark'] a:not([class*='bg-']) {
+  color: var(--color-brand-hover);
 }

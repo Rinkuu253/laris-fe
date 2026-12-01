@@ -9,8 +9,9 @@ interface LogoMarkProps {
 
 /** Mark Laris: tiga modul biru naik + satu inti ungu (aturan Kincir). */
 export function LogoMark({ size = 32, tone = 'light', className }: LogoMarkProps) {
-  const mod = tone === 'dark' ? '#8FB0E8' : '#2F5EA2'
-  const core = tone === 'dark' ? '#C3A3E6' : '#5E2F80'
+  // Nada terang mengikuti token tema, jadi mark tetap terbaca di mode gelap.
+  const mod = tone === 'dark' ? '#8FB0E8' : 'var(--color-logo-module)'
+  const core = tone === 'dark' ? '#C3A3E6' : 'var(--color-logo-core)'
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true" className={cn('flex-none', className)}>
       <rect x="0" y="54" width="26" height="46" rx="7.56" fill={mod} />

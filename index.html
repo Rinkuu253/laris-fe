@@ -12,6 +12,15 @@
     <meta name="theme-color" content="#17142B" />
     <meta name="description" content="Laris, kasir kafe dan restoran yang tetap jalan tanpa internet." />
     <title>Laris Kasir</title>
+    <script>
+      // Pasang tema sebelum React jalan supaya tidak berkedip putih.
+      try {
+        var p = JSON.parse(localStorage.getItem('laris-prefs') || '{}').state || {}
+        var dark = p.theme === 'dark' || (p.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+        if (p.lang) document.documentElement.lang = p.lang
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

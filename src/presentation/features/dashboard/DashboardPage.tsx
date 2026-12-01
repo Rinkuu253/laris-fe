@@ -217,7 +217,7 @@ function Heatmap({ cells }: { cells: DashboardSummary['heatmap'] }) {
                 <th className="pr-1 text-left font-semibold text-ink-muted">{dowLabel[d]}</th>
                 {hours.map((h) => {
                   const v = get(d, h)
-                  return <td key={h} title={`${dowLabel[d]} ${h}.00: ${v.toFixed(1)} transaksi`} className="size-5 rounded-[4px]" style={{ background: v ? `rgba(47,94,162,${0.12 + (v / max) * 0.88})` : '#EFEDF4' }} />
+                  return <td key={h} title={`${dowLabel[d]} ${h}.00: ${v.toFixed(1)} transaksi`} className="size-5 rounded-[4px]" style={{ background: v ? `rgba(47,94,162,${0.12 + (v / max) * 0.88})` : 'var(--color-sunken)' }} />
                 })}
               </tr>
             ))}
