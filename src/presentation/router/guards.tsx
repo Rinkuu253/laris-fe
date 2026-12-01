@@ -2,11 +2,21 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useSessionStore } from '../stores/session-store'
 import { useCashierStore } from '../stores/cashier-store'
+import { canManage } from '@/domain/entities/employee'
 
+/**
+ * Area pemilik (/admin): butuh login akun kafe DAN PIN pemilik atau supervisor di perangkat ini.
+ * Login akun kafe tetap tersimpan di perangkat kasir, jadi tanpa cek PIN kasir bisa membuka /admin lewat URL.
+ */
 export function RequireOwner({ children }: { children: ReactNode }) {
   const auth = useSessionStore((s) => s.auth)
+  const device = useSessionStore((s) => s.device)
+  const role = useCashierStore((s) => s.cashier?.role)
   const loc = useLocation()
-  if (!auth) return <Navigate to={`/masuk?ke=${encodeURIComponent(loc.pathname)}`} replace />
+  const ke = encodeURIComponent(loc.pathname)
+  if (!auth) return <Navigate to={`/masuk?ke=${ke}`} replace />
+  if (!device) return <Navigate to="/masuk" replace />
+  if (!canManage(role)) return <Navigate to={`/pin?ke=${ke}`} replace />
   return <>{children}</>
 }
 

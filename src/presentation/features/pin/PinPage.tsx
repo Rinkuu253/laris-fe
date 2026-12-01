@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { LogoMark } from '../../components/brand/Logo'
 import { Button, Card, Icon, MoneyField, Pill, keypadKeyClass } from '../../components/ui'
@@ -8,7 +8,7 @@ import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useClock } from '../../hooks/useClock'
 import { container } from '@/di/container'
-import { roleLabel, type Employee } from '@/domain/entities/employee'
+import { canManage, roleLabel, type Employee } from '@/domain/entities/employee'
 import { verifyPin } from '@/domain/usecases/verify-pin'
 import { openShift } from '@/domain/usecases/shift'
 import { clock, longDate } from '@/core/lib/date'
@@ -20,6 +20,16 @@ import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 export function PinPage() {
   useKasirTouchMode()
   const navigate = useNavigate()
+  const [params] = useSearchParams()
+  // Tujuan setelah PIN, mis. /admin. Hanya jalur /admin yang diterima.
+  const ke = params.get('ke')
+  const adminTarget = ke && ke.startsWith('/admin') ? ke : null
+  const [denied, setDenied] = useState(false)
+  const location = useLocation()
+  const lockOnArrive = (location.state as { lock?: boolean } | null)?.lock
+  useEffect(() => {
+    if (lockOnArrive) useCashierStore.getState().lock()
+  }, [lockOnArrive])
   const now = useClock()
   const { device, mode, auth } = useSessionStore()
   const cashier = useCashierStore()
@@ -46,7 +56,17 @@ export function PinPage() {
       setPin('')
       return
     }
+    if (adminTarget && !canManage(sel.role)) {
+      // PIN benar tapi peran kasir: tidak boleh ke pengaturan. Tidak dihitung sebagai PIN salah.
+      setDenied(true)
+      setPin('')
+      return
+    }
     cashier.signIn({ id: sel.id, name: sel.name, role: sel.role })
+    if (adminTarget) {
+      navigate(adminTarget, { replace: true })
+      return
+    }
     const current = device ? await container().shifts.current(device.id) : null
     if (current) {
       cashier.setShift(current.id, current.openedAt)
@@ -56,6 +76,7 @@ export function PinPage() {
 
   const press = (d: string) => {
     setWrong(false)
+    setDenied(false)
     if (locked || checking || pin.length >= 4) return
     const next = pin + d
     setPin(next)
@@ -115,7 +136,15 @@ export function PinPage() {
         <section className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <h1 className="m-0 text-[28px] font-extrabold tracking-tight">Siapa yang bertugas?</h1>
-            <p className="m-0 text-[15px] text-ink-muted">Pilih nama, lalu masukkan PIN 4 digit.</p>
+            <p className="m-0 text-[15px] text-ink-muted">
+              {adminTarget ? 'Dashboard dan pengaturan hanya untuk pemilik atau supervisor. Pilih nama, lalu masukkan PIN.' : 'Pilih nama, lalu masukkan PIN 4 digit.'}
+            </p>
+            {denied && <p className="m-0 text-sm font-semibold text-danger" role="alert">PIN ini milik kasir. Dashboard dan pengaturan hanya untuk pemilik atau supervisor.</p>}
+            {adminTarget && (
+              <Link to="/pin" replace className="inline-flex min-h-11 items-center self-start text-sm font-semibold" onClick={() => setDenied(false)}>
+                Batal, masuk ke kasir saja
+              </Link>
+            )}
           </div>
           {employees.length === 0 ? (
             <Card className="text-sm text-ink-muted">Belum ada data karyawan di perangkat ini. Sambungkan ke internet agar data tersinkron.</Card>

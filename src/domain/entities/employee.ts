@@ -28,3 +28,6 @@ export const employeeInputSchema = z.object({
   pin: pinSchema,
 })
 export type EmployeeInput = z.infer<typeof employeeInputSchema>
+
+/** Peran yang boleh membuka dashboard dan pengaturan (/admin). */
+export const canManage = (role: string | undefined) => role === 'pemilik' || role === 'supervisor'
