@@ -20,7 +20,8 @@ export function OwnerLayout() {
   const who = useCashierStore((s) => s.cashier)
   return (
     <div className="flex min-h-dvh flex-col bg-page md:flex-row">
-      <aside className="flex flex-col gap-6 bg-brand-surface p-5 text-on-brand-surface md:w-64 md:flex-none">
+      {/* Desktop/tablet: sidebar tetap setinggi layar, hanya konten yang tergulir. */}
+      <aside className="flex flex-col gap-6 bg-brand-surface p-5 text-on-brand-surface md:sticky md:top-0 md:h-dvh md:w-64 md:flex-none md:overflow-y-auto md:overscroll-contain">
         <div className="flex flex-col gap-1">
           <Logo tone="dark" size={30} />
           <span className="text-sm text-on-brand-surface-muted">
