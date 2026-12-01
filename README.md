@@ -71,3 +71,9 @@ Mengikuti Satu Inti UI: biru brand `#2F5EA2` untuk aksi, ungu core `#5E2F80` han
 - Kelola menu dan kategori dari dashboard, unggah logo struk (`POST /settings/receipt/logo`) dan cetak logo raster.
 - Split payment, diskon, nomor meja.
 - Teks Syarat dan Ketentuan serta Kebijakan Privasi masih draf, perlu ditinjau ahli hukum.
+
+## Deploy ke Vercel
+
+1. Import repo ini di Vercel. Pengaturan build sudah ada di `vercel.json` (Vite, `npm run build`, output `dist`, rewrite SPA, header service worker).
+2. Environment Variables (Production dan Preview): `VITE_API_BASE_URL=https://<domain-api>/api/v1`. Nilai ini ditanam saat build, jadi redeploy setelah mengubahnya.
+3. Di backend (lairs-be, `deploy/.env`), tambahkan domain Vercel ke `CORS_ORIGINS`, lalu jalankan `update.sh`. Backend wajib HTTPS (`API_DOMAIN` terisi), karena halaman HTTPS tidak boleh memanggil API HTTP.
