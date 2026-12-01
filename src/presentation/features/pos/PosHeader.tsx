@@ -14,7 +14,7 @@ export function PosHeader() {
   const { cashier, shiftOpenedAt, lock } = useCashierStore()
   const printer = usePrinterStore()
   return (
-    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-4 py-3 md:px-5">
+    <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b border-line bg-card px-4 py-2.5 pt-[max(10px,env(safe-area-inset-top))] md:px-5">
       <div className="flex items-center gap-3">
         <LogoMark size={28} />
         <div className="flex flex-col">

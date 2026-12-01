@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PosHeader } from './PosHeader'
@@ -13,13 +13,18 @@ import { channelLabel, orderTypeLabel, type Channel, type OrderType } from '@/do
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
+import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 const tints = ['bg-[#F3E7DA] text-[#7A4A1E]', 'bg-brand-soft text-brand-hover', 'bg-[#FBE9E2] text-[#9A3412]', 'bg-[#FDF3D8] text-[#7C5A06]']
 const orderTypes = (Object.keys(orderTypeLabel) as OrderType[]).map((v) => ({ value: v, label: orderTypeLabel[v] }))
 const channels = (Object.keys(channelLabel) as Channel[]).map((v) => ({ value: v, label: channelLabel[v] }))
 
-/** Kasir depan: menu di kiri, pesanan di kanan. Bayar di depan saja (v1). */
+/**
+ * Kasir depan: menu di kiri, pesanan di kanan. Bayar di depan saja (v1).
+ * Ramah tablet: dua kolom mulai 768px (tablet portrait), tiap kolom gulir sendiri.
+ */
 export function PosPage() {
+  useKasirTouchMode()
   const navigate = useNavigate()
   const c = container()
   const categories = useLiveQuery(() => c.catalog.categories(), []) ?? []
@@ -42,22 +47,27 @@ export function PosPage() {
   const needChannel = online && !cart.channel
 
   return (
-    <div className="flex min-h-dvh flex-col bg-page lg:h-dvh">
+    <div className="flex min-h-dvh flex-col bg-page md:h-dvh">
       <PosHeader />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 lg:flex-row">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 p-4 md:flex-row md:gap-3 md:p-3 lg:gap-4 lg:p-4">
         {/* Menu */}
         <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
           <div className="flex flex-wrap gap-2">
-            <label className="flex h-12 min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3.5">
+            <label className="flex h-12 min-w-[180px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3.5">
               <Icon name="search" className="text-ink-muted" />
               <span className="sr-only">Cari menu</span>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari menu" className="min-w-0 flex-1 border-0 bg-transparent text-[15px] outline-none" />
+              <input value={q} onChange={(e) => setQ(e.target.value)} type="search" enterKeyHint="search" placeholder="Cari menu" className="h-full min-w-0 flex-1 border-0 bg-transparent text-base outline-none" />
+              {q && (
+                <button type="button" aria-label="Hapus pencarian" onClick={() => setQ('')} className="-mr-2 flex size-11 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted active:bg-sunken">
+                  <Icon name="x" size={18} />
+                </button>
+              )}
             </label>
             <Button size="lg" variant="secondary" onClick={() => setDialog({ kind: 'custom' })}>
               <Icon name="plus" /> Item custom
             </Button>
           </div>
-          <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Kategori">
+          <div className="scrollbar-none -mx-4 flex snap-x gap-2 overflow-x-auto overscroll-x-contain px-4 md:-mx-3 md:px-3 lg:-mx-4 lg:px-4" role="tablist" aria-label="Kategori">
             {[{ id: 'all', name: 'Semua' }, ...categories].map((k) => (
               <button
                 key={k.id}
@@ -66,15 +76,15 @@ export function PosPage() {
                 aria-selected={cat === k.id}
                 onClick={() => setCat(k.id)}
                 className={cn(
-                  'h-11 flex-none cursor-pointer rounded-full border px-[18px] text-sm font-bold',
-                  cat === k.id ? 'border-ink bg-ink text-white' : 'border-line bg-card text-ink',
+                  'h-12 flex-none cursor-pointer snap-start rounded-full border px-5 text-[15px] font-bold select-none',
+                  cat === k.id ? 'border-ink bg-ink text-white' : 'border-line bg-card text-ink active:bg-sunken',
                 )}
               >
                 {k.name}
               </button>
             ))}
           </div>
-          <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3 overflow-y-auto">
+          <div className="scroll-touch grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 pb-2">
             {visible.map((m) => {
               const qty = qtyOfMenuItem(cart.lines, m.id)
               return (
@@ -84,7 +94,7 @@ export function PosPage() {
                   disabled={!m.available}
                   onClick={() => cart.addMenuItem(m)}
                   className={cn(
-                    'relative flex min-h-[132px] cursor-pointer flex-col items-start gap-2 rounded-card border bg-card p-3 text-left text-ink disabled:cursor-not-allowed',
+                    'relative flex min-h-[132px] cursor-pointer flex-col items-start gap-2 rounded-card border bg-card p-3 text-left text-ink transition-[background-color,transform] select-none active:scale-[0.97] active:bg-sunken disabled:cursor-not-allowed disabled:active:scale-100',
                     qty ? 'border-2 border-brand' : 'border-line',
                     !m.available && 'opacity-55',
                   )}
@@ -107,21 +117,21 @@ export function PosPage() {
         </section>
 
         {/* Pesanan */}
-        <aside className="flex min-h-0 flex-col rounded-card border border-line bg-card lg:w-[400px] lg:flex-none" aria-label="Pesanan">
+        <aside className="flex min-h-0 flex-col rounded-card border border-line bg-card md:w-[340px] md:flex-none lg:w-[380px] xl:w-[420px]" aria-label="Pesanan">
           <div className="flex flex-col gap-3 border-b border-line-soft p-4">
             <div className="flex items-baseline justify-between">
               <h2 className="m-0 text-lg font-extrabold">Pesanan baru</h2>
               <span className="text-[13px] text-ink-muted">{cart.lines.reduce((s, l) => s + l.qty, 0)} item</span>
             </div>
-            <Segmented size="sm" label="Tipe pesanan" value={cart.orderType} options={orderTypes} onChange={(t) => cart.setOrderType(t, menu)} />
+            <Segmented block size="sm" label="Tipe pesanan" value={cart.orderType} options={orderTypes} onChange={(t) => cart.setOrderType(t, menu)} />
             {online && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-ink-soft">Kanal ojol (input manual dari aplikasi mitra)</span>
-                <Segmented size="sm" label="Kanal ojol" value={cart.channel ?? ('' as Channel)} options={channels} onChange={cart.setChannel} />
+                <Segmented block size="sm" label="Kanal ojol" value={cart.channel ?? ('' as Channel)} options={channels} onChange={cart.setChannel} />
               </div>
             )}
           </div>
-          <div className="flex min-h-[160px] flex-1 flex-col overflow-y-auto">
+          <div className="scroll-touch flex min-h-[160px] flex-1 flex-col">
             {cart.lines.length === 0 ? (
               <p className="m-auto p-6 text-center text-sm text-ink-muted">Ketuk menu untuk menambah pesanan.</p>
             ) : (
@@ -154,24 +164,24 @@ export function PosPage() {
                         </span>
                         <span className="flex items-center gap-1">
                           {formatRupiah(a.price)}
-                          <button type="button" aria-label={`Hapus ${a.name}`} onClick={() => cart.removeAddon(l.id, i)} className="flex size-7 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken">
-                            <Icon name="x" size={14} />
+                          <button type="button" aria-label={`Hapus ${a.name}`} onClick={() => cart.removeAddon(l.id, i)} className="-my-2 -mr-2 flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken active:bg-sunken">
+                            <Icon name="x" size={16} />
                           </button>
                         </span>
                       </div>
                     ))}
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'addon', lineId: l.id, lineName: l.name, menuAddons: menuItem?.addons ?? [] })}>
+                      <div className="-ml-2 flex min-w-0">
+                        <Button variant="ghost" size="sm" className="px-2 whitespace-nowrap" onClick={() => setDialog({ kind: 'addon', lineId: l.id, lineName: l.name, menuAddons: menuItem?.addons ?? [] })}>
                           + Add-on
                         </Button>
-                        <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: 'price', lineId: l.id, lineName: l.name, current: l.unitPrice, menuPrice: l.menuPrice })}>
-                          Ubah harga
+                        <Button variant="ghost" size="sm" className="gap-1.5 px-2 whitespace-nowrap" aria-label={`Ubah harga ${l.name}`} onClick={() => setDialog({ kind: 'price', lineId: l.id, lineName: l.name, current: l.unitPrice, menuPrice: l.menuPrice })}>
+                          <Icon name="edit" size={16} /> Harga
                         </Button>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex flex-none items-center gap-0.5">
                         <QtyButton label={`Kurangi ${l.name}`} icon="minus" onClick={() => cart.changeQty(l.id, -1)} />
-                        <span className="w-8 text-center text-base font-extrabold" aria-live="polite">
+                        <span className="w-8 text-center text-lg font-extrabold" aria-live="polite">
                           {l.qty}
                         </span>
                         <QtyButton label={`Tambah ${l.name}`} icon="plus" onClick={() => cart.changeQty(l.id, 1)} />
@@ -192,10 +202,8 @@ export function PosPage() {
               <span className="text-[26px] font-extrabold tracking-tight">{formatRupiah(totals.total)}</span>
             </div>
             <div className="flex gap-2 pt-2">
-              <Button variant="secondary" size="lg" disabled={!cart.lines.length} onClick={cart.clear}>
-                Kosongkan
-              </Button>
-              <Button size="lg" className="flex-1" disabled={!cart.lines.length || needChannel} onClick={() => navigate('/kasir/bayar')}>
+              <ClearButton disabled={!cart.lines.length} onConfirm={cart.clear} />
+              <Button size="xl" className="flex-1" disabled={!cart.lines.length || needChannel} onClick={() => navigate('/kasir/bayar')}>
                 {needChannel ? 'Pilih kanal ojol' : `Bayar ${formatRupiah(totals.total)}`}
               </Button>
             </div>
@@ -226,8 +234,34 @@ function Row({ label, value }: { label: string; value: string }) {
 
 function QtyButton({ label, icon, onClick }: { label: string; icon: 'plus' | 'minus'; onClick: () => void }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} className="flex size-11 cursor-pointer items-center justify-center rounded-control border border-line-strong bg-card text-ink hover:bg-sunken">
+    <button type="button" aria-label={label} onClick={onClick} className="flex size-12 cursor-pointer items-center justify-center rounded-control border border-line-strong bg-card text-ink transition-transform select-none hover:bg-sunken active:scale-95 active:bg-sunken">
       <Icon name={icon} />
     </button>
+  )
+}
+
+/** Kosongkan pesanan butuh dua ketukan, agar sentuhan tak sengaja tidak menghapus pesanan. */
+function ClearButton({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => void }) {
+  const [armed, setArmed] = useState(false)
+  useEffect(() => {
+    if (!armed) return
+    const t = setTimeout(() => setArmed(false), 3000)
+    return () => clearTimeout(t)
+  }, [armed])
+  return (
+    <Button
+      variant={armed ? 'danger' : 'secondary'}
+      size="xl"
+      className={cn('px-4 text-[15px] font-bold', armed && 'border border-danger')}
+      disabled={disabled}
+      onClick={() => {
+        if (armed) {
+          setArmed(false)
+          onConfirm()
+        } else setArmed(true)
+      }}
+    >
+      {armed ? 'Yakin hapus?' : 'Kosongkan'}
+    </Button>
   )
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Button, Card, CardTitle, Icon, InsetCard, MoneyField, TextField } from '../../components/ui'
+import { Button, Card, CardTitle, Icon, InsetCard, MoneyField, MoneyKeypad, TextField } from '../../components/ui'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { useCartStore } from '../../stores/cart-store'
@@ -19,6 +19,7 @@ import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
+import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 const methods: Array<{ id: PaymentMethod; label: string; sub: string }> = [
   { id: 'cash', label: 'Tunai', sub: 'Hitung kembalian' },
@@ -30,6 +31,7 @@ const ojolMethods: typeof methods = [{ id: 'ojol', label: 'Ojol', sub: 'Dibayar 
 
 /** Pembayaran: tulis lokal dulu (atomik), cetak struk, lalu sinkron saat online. */
 export function PaymentPage() {
+  useKasirTouchMode()
   const navigate = useNavigate()
   const c = container()
   const settings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
@@ -43,6 +45,8 @@ export function PaymentPage() {
   const methodList = online ? ojolMethods : methods
   // null = belum diubah kasir: ikut total (uang pas).
   const [receivedInput, setReceived] = useState<number | null>(null)
+  // true = ketukan keypad berikutnya mengganti angka (setelah uang pas / uang cepat), bukan menyambung.
+  const [freshEntry, setFreshEntry] = useState(true)
   const [reference, setReference] = useState('')
   const [paying, setPaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -53,6 +57,20 @@ export function PaymentPage() {
   const received = receivedInput ?? totals.total
   const check = checkPayment(method, totals.total, received)
   const quick = useMemo(() => quickCashOptions(totals.total), [totals.total])
+  const typeDigits = (d: string) => {
+    const base = freshEntry ? '' : String(receivedInput ?? '')
+    const next = parseInt((base + d).replace(/^0+/, '') || '0', 10)
+    setFreshEntry(false)
+    if (next <= 100_000_000) setReceived(next)
+  }
+  const backspace = () => {
+    setFreshEntry(false)
+    setReceived(Math.floor((freshEntry ? 0 : (receivedInput ?? 0)) / 10))
+  }
+  const pickQuick = (v: number) => {
+    setReceived(v)
+    setFreshEntry(true)
+  }
   const receipt = useMemo(() => (paid ? buildReceipt(paid, settings) : []), [paid, settings])
 
   if (!paid && cart.lines.length === 0) return <Navigate to="/kasir" replace />
@@ -100,7 +118,7 @@ export function PaymentPage() {
   if (paid) {
     const p = paid.payments[0]
     return (
-      <div className="flex min-h-dvh flex-wrap items-start justify-center gap-8 bg-page px-5 py-8">
+      <div className="flex min-h-dvh flex-wrap items-start justify-center gap-8 bg-page px-5 py-8 lg:items-center">
         <section className="flex max-w-[480px] min-w-0 flex-[1_1_380px] flex-col gap-5">
           <span className="flex size-16 items-center justify-center rounded-full bg-brand-soft text-brand">
             <Icon name="check" size={32} strokeWidth={2.4} />
@@ -142,16 +160,16 @@ export function PaymentPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-5 py-3">
-        <Link to="/kasir" className="inline-flex h-10 items-center gap-2 rounded-control border border-line px-3.5 text-sm font-bold text-ink no-underline">
-          <Icon name="back" size={16} /> Kembali ke pesanan
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-4 py-2.5 pt-[max(10px,env(safe-area-inset-top))] md:px-5">
+        <Link to="/kasir" className="inline-flex h-12 items-center gap-2 rounded-control border border-line px-4 text-[15px] font-bold text-ink no-underline select-none active:bg-sunken">
+          <Icon name="back" size={18} /> Kembali ke pesanan
         </Link>
         <span className="text-sm text-ink-muted">
           {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]} · {cashier?.name}
         </span>
       </header>
-      <div className="flex flex-1 flex-wrap items-start gap-6 p-5 md:p-6">
-        <Card className="flex min-w-0 flex-[1_1_340px] flex-col gap-2.5 text-sm">
+      <div className="flex flex-1 flex-wrap items-start gap-4 p-4 md:gap-5 md:p-5">
+        <Card className="flex min-w-0 flex-[1_1_300px] flex-col gap-2.5 text-sm">
           <CardTitle className="mb-1.5">Ringkasan</CardTitle>
           {cart.lines.map((l) => (
             <div key={l.id} className="flex justify-between gap-3">
@@ -173,7 +191,7 @@ export function PaymentPage() {
           </div>
         </Card>
 
-        <Card className="flex min-w-0 flex-[2_1_480px] flex-col gap-5">
+        <Card className="flex min-w-0 flex-[2_1_440px] flex-col gap-4">
           <CardTitle>Metode bayar</CardTitle>
           <div className={cn('grid gap-2.5', online ? 'grid-cols-1' : 'grid-cols-3')} role="radiogroup" aria-label="Metode bayar">
             {methodList.map((m) => (
@@ -184,8 +202,8 @@ export function PaymentPage() {
                 aria-checked={method === m.id}
                 onClick={() => setMethod(m.id)}
                 className={cn(
-                  'flex h-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control border-2 text-base font-extrabold text-ink',
-                  method === m.id ? 'border-brand bg-brand-soft' : 'border-line bg-card',
+                  'flex h-[72px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-control border-2 text-base font-extrabold text-ink transition-transform select-none active:scale-[0.98]',
+                  method === m.id ? 'border-brand bg-brand-soft' : 'border-line bg-card active:bg-sunken',
                 )}
               >
                 {m.label}
@@ -193,7 +211,7 @@ export function PaymentPage() {
               </button>
             ))}
           </div>
-          {!online && (
+          {(method === 'qris' || method === 'edc') && (
             <InsetCard className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink-soft">
             <Icon name="info" size={16} /> QRIS dan EDC dicatat manual oleh kasir. Belum terhubung payment gateway.
           </InsetCard>
@@ -201,18 +219,30 @@ export function PaymentPage() {
 
           {method === 'cash' && (
             <>
-              <MoneyField large label="Uang diterima" value={received} onValueChange={setReceived} />
-              <div className="grid grid-cols-4 gap-2">
-                {quick.map((v, i) => (
-                  <Button key={v} variant="soft" size="lg" className="px-2" onClick={() => setReceived(v)}>
-                    {i === 0 ? 'Uang pas' : formatPlain(v)}
-                  </Button>
-                ))}
-              </div>
+              <MoneyField
+                large
+                label="Uang diterima"
+                hint="Ketuk angka di keypad atau pilih uang cepat."
+                inputMode="none"
+                value={received}
+                onValueChange={(v) => {
+                  setReceived(v)
+                  setFreshEntry(false)
+                }}
+              />
               <div className={cn('flex items-center justify-between rounded-control px-[18px] py-4', check.ok ? 'bg-brand-soft text-brand-hover' : 'bg-danger-soft text-danger')} role="status">
                 <span className="text-[15px] font-bold">{check.ok ? 'Kembalian' : 'Uang kurang'}</span>
                 <span className="text-[28px] font-extrabold">{formatRupiah(check.ok ? check.change : check.shortBy)}</span>
               </div>
+              <MoneyKeypad
+                onDigits={typeDigits}
+                onBackspace={backspace}
+                side={quick.map((v, i) => (
+                  <Button key={v} variant="soft" className="h-full min-h-14 px-2 text-base" aria-pressed={received === v} onClick={() => pickQuick(v)}>
+                    {i === 0 ? 'Uang pas' : formatPlain(v)}
+                  </Button>
+                ))}
+              />
             </>
           )}
           {method === 'qris' && (
@@ -247,10 +277,13 @@ export function PaymentPage() {
           )}
 
           {error && <ErrorBox text={error} />}
-          <Button size="xl" block disabled={!check.ok} loading={paying} onClick={pay}>
-            {method === 'cash' ? 'Bayar dan cetak struk' : 'Konfirmasi lunas dan cetak'}
-          </Button>
           <p className="m-0 text-[13px] text-ink-muted">Transaksi disimpan di perangkat dulu, struk langsung dicetak, lalu dikirim ke server saat online.</p>
+          {/* Tombol bayar menempel di bawah layar saat halaman digulir (tablet landscape pendek / portrait). */}
+          <div className="sticky bottom-0 z-10 -mx-6 -mb-6 rounded-b-card border-t border-line-soft bg-card px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
+            <Button size="xl" block disabled={!check.ok} loading={paying} onClick={pay}>
+              {method === 'cash' ? 'Bayar dan cetak struk' : 'Konfirmasi lunas dan cetak'}
+            </Button>
+          </div>
         </Card>
       </div>
     </div>

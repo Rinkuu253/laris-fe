@@ -68,8 +68,65 @@
   a {
     color: var(--color-brand);
   }
-  a:hover {
-    color: var(--color-brand-hover);
+  @media (hover: hover) {
+    a:hover {
+      color: var(--color-brand-hover);
+    }
+  }
+  /* Sentuh: tanpa jeda 300ms dan tanpa zoom ketuk ganda pada kontrol. */
+  button,
+  a,
+  label,
+  input,
+  select,
+  textarea,
+  [role='button'],
+  [role='tab'],
+  [role='radio'] {
+    touch-action: manipulation;
+  }
+  /* iOS memperbesar halaman saat fokus ke input di bawah 16px. */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/*
+ * Mode layar kasir (PIN, kasir, bayar). Dipasang oleh useKasirTouchMode di <html>.
+ * - cegah cubit-zoom dan tarik-untuk-muat-ulang yang tak sengaja
+ * - cegah seleksi teks dan menu tekan-lama, kecuali di kolom isian
+ */
+html.kasir-mode,
+html.kasir-mode body {
+  touch-action: pan-x pan-y;
+  overscroll-behavior: none;
+}
+html.kasir-mode body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+html.kasir-mode :is(input, textarea, [contenteditable='true'], .selectable) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+html.kasir-mode img,
+html.kasir-mode svg {
+  -webkit-user-drag: none;
+}
+
+@utility scroll-touch {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 

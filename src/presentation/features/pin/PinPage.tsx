@@ -1,8 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { LogoMark } from '../../components/brand/Logo'
-import { Button, Card, Icon, MoneyField, Pill } from '../../components/ui'
+import { Button, Card, Icon, MoneyField, Pill, keypadKeyClass } from '../../components/ui'
 import { SyncBadge } from '../../components/layout/SyncBadge'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
@@ -14,9 +14,11 @@ import { openShift } from '@/domain/usecases/shift'
 import { clock, longDate } from '@/core/lib/date'
 import { cn } from '@/core/lib/cn'
 import { demoPinHint } from '@/data/demo/seed'
+import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 /** Login karyawan dengan PIN 4 digit, dicek di perangkat (offline). */
 export function PinPage() {
+  useKasirTouchMode()
   const navigate = useNavigate()
   const now = useClock()
   const { device, mode, auth } = useSessionStore()
@@ -71,9 +73,26 @@ export function PinPage() {
 
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del']
 
+  // Keyboard fisik (tablet dengan keyboard/numpad) tetap bisa dipakai.
+  const pressRef = useRef(press)
+  useEffect(() => {
+    pressRef.current = press
+  })
+  useEffect(() => {
+    if (needShift) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (/^\d$/.test(e.key)) pressRef.current(e.key)
+      else if (e.key === 'Backspace') setPin((p) => p.slice(0, -1))
+      else if (e.key === 'Escape') setPin('')
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [needShift])
+
   return (
     <div className="flex min-h-dvh flex-col bg-page">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-5 py-4 md:px-7">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-5 py-3 pt-[max(12px,env(safe-area-inset-top))] md:px-7">
         <div className="flex items-center gap-3">
           <LogoMark size={30} />
           <div className="flex flex-col">
@@ -92,7 +111,7 @@ export function PinPage() {
         </div>
       </header>
 
-      <main className="flex flex-1 flex-wrap items-start justify-center gap-8 px-5 py-10 md:px-7">
+      <main className="flex flex-1 flex-wrap items-start justify-center content-center gap-6 px-5 py-6 md:gap-8 md:px-7 md:py-8 lg:items-center">
         <section className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-5">
           <div className="flex flex-col gap-1.5">
             <h1 className="m-0 text-[28px] font-extrabold tracking-tight">Siapa yang bertugas?</h1>
@@ -101,7 +120,7 @@ export function PinPage() {
           {employees.length === 0 ? (
             <Card className="text-sm text-ink-muted">Belum ada data karyawan di perangkat ini. Sambungkan ke internet agar data tersinkron.</Card>
           ) : (
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
               {employees.map((e) => (
                 <StaffButton
                   key={e.id}
@@ -118,7 +137,7 @@ export function PinPage() {
               ))}
             </div>
           )}
-          <Link to="/masuk" className="self-start text-sm font-semibold">
+          <Link to="/masuk" className="inline-flex min-h-11 items-center self-start text-sm font-semibold">
             Ganti akun kafe atau perangkat
           </Link>
         </section>
@@ -143,10 +162,7 @@ export function PinPage() {
                     disabled={locked || checking || !sel}
                     aria-label={k === 'C' ? 'Hapus semua' : k === 'del' ? 'Hapus satu digit' : `Angka ${k}`}
                     onClick={() => (k === 'C' ? setPin('') : k === 'del' ? setPin(pin.slice(0, -1)) : press(k))}
-                    className={cn(
-                      'flex h-16 cursor-pointer items-center justify-center rounded-control border border-line text-2xl font-bold disabled:cursor-not-allowed disabled:opacity-50',
-                      /\d/.test(k) ? 'bg-page text-ink' : 'bg-card text-[15px] text-ink-soft',
-                    )}
+                    className={cn(keypadKeyClass, 'h-16 text-2xl md:h-[72px]', /\d/.test(k) ? 'bg-page text-ink' : 'bg-card text-[15px] text-ink-soft')}
                   >
                     {k === 'C' ? 'Hapus' : k === 'del' ? <Icon name="backspace" size={22} /> : k}
                   </button>
@@ -173,6 +189,7 @@ export function PinPage() {
               </Button>
               <Button
                 variant="secondary"
+                size="lg"
                 onClick={() => {
                   cashier.lock()
                   setNeedShift(false)
@@ -196,8 +213,8 @@ function StaffButton({ e, on, hint, onClick }: { e: Employee; on: boolean; hint?
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        'flex min-h-[76px] cursor-pointer items-center gap-3.5 rounded-control border-2 px-4 py-3 text-left text-ink',
-        on ? 'border-brand bg-brand-soft' : 'border-line bg-card',
+        'flex min-h-[76px] cursor-pointer items-center gap-3.5 rounded-control border-2 px-4 py-3 text-left text-ink transition-transform select-none active:scale-[0.98]',
+        on ? 'border-brand bg-brand-soft' : 'border-line bg-card active:bg-sunken',
       )}
     >
       <span className={cn('flex size-11 flex-none items-center justify-center rounded-full text-lg font-extrabold', on ? 'bg-brand text-white' : 'bg-sunken text-ink-soft')}>

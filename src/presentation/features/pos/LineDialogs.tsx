@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Button, Dialog, MoneyField, TextField } from '../../components/ui'
+import { Button, Dialog, Icon, MoneyField, TextField } from '../../components/ui'
 import { customItemInputSchema, type LineAddon } from '@/domain/entities/order'
 import type { Addon } from '@/domain/entities/menu'
 import { formatRupiah } from '@/core/lib/money'
@@ -100,7 +100,19 @@ function Body({ target, cashierName, onClose, onCustom, onAddon, onPrice }: Prop
           <MoneyField label="Harga satuan" value={price} onValueChange={setPrice} error={errors.price} autoFocus={target.kind === 'price'} />
         </div>
         {target.kind === 'custom' && (
-          <TextField wrapperClassName="flex-[1_1_80px]" label="Jumlah" inputMode="numeric" value={String(qty)} onChange={(e) => setQty(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))} error={errors.qty} />
+          <div className="flex flex-[1_1_150px] flex-col gap-1.5">
+            <span className="text-sm font-semibold text-ink" id="qty-label">
+              Jumlah
+            </span>
+            <div className="flex items-center gap-1" role="group" aria-labelledby="qty-label">
+              <StepButton label="Kurangi jumlah" icon="minus" disabled={qty <= 1} onClick={() => setQty((v) => Math.max(1, v - 1))} />
+              <span className="flex-1 text-center text-xl font-extrabold" aria-live="polite">
+                {qty}
+              </span>
+              <StepButton label="Tambah jumlah" icon="plus" onClick={() => setQty((v) => Math.min(999, v + 1))} />
+            </div>
+            {errors.qty ? <span className="text-[13px] font-semibold text-danger">{errors.qty}</span> : null}
+          </div>
         )}
       </div>
       {target.kind === 'price' && target.menuPrice !== null && <span className="text-[13px] text-ink-muted">Harga menu {formatRupiah(target.menuPrice)}.</span>}
@@ -116,5 +128,19 @@ function Body({ target, cashierName, onClose, onCustom, onAddon, onPrice }: Prop
         </Button>
       </div>
     </form>
+  )
+}
+
+function StepButton({ label, icon, onClick, disabled }: { label: string; icon: 'plus' | 'minus'; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="flex size-12 flex-none cursor-pointer items-center justify-center rounded-control border border-line-strong bg-card text-ink transition-transform select-none active:scale-95 active:bg-sunken disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <Icon name={icon} />
+    </button>
   )
 }

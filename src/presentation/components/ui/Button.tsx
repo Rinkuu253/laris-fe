@@ -12,20 +12,20 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover disabled:bg-brand-disabled',
-  secondary: 'bg-card text-ink border border-line-strong hover:bg-sunken disabled:text-ink-muted',
-  ghost: 'bg-transparent text-ink-soft hover:bg-sunken',
-  danger: 'bg-transparent text-danger hover:bg-danger-soft',
-  soft: 'bg-page text-ink border border-line hover:bg-sunken',
+  primary: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-hover disabled:bg-brand-disabled',
+  secondary: 'bg-card text-ink border border-line-strong hover:bg-sunken active:bg-sunken disabled:text-ink-muted',
+  ghost: 'bg-transparent text-ink-soft hover:bg-sunken active:bg-sunken',
+  danger: 'bg-transparent text-danger hover:bg-danger-soft active:bg-danger-soft',
+  soft: 'bg-page text-ink border border-line hover:bg-sunken active:bg-sunken',
 }
 const sizes: Record<Size, string> = {
-  sm: 'h-9 px-3 text-sm',
+  sm: 'h-11 px-3.5 text-sm',
   md: 'h-11 px-4 text-[15px]',
   lg: 'h-[52px] px-5 text-base',
   xl: 'h-[60px] px-6 text-[17px] font-extrabold',
 }
 
-/** Tombol Satu Inti: radius kontrol 10, target sentuh ≥44px. */
+/** Tombol Satu Inti: radius kontrol 10, target sentuh ≥44px di semua ukuran. Umpan balik tekan lewat active:, tidak bergantung hover. */
 export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
   { variant = 'primary', size = 'md', block, loading, className, children, disabled, type = 'button', ...rest },
   ref,
@@ -37,7 +37,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-control font-bold transition-colors disabled:cursor-not-allowed',
+        'inline-flex cursor-pointer items-center justify-center gap-2 rounded-control font-bold transition-[background-color,transform] select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:active:scale-100',
         variants[variant],
         sizes[size],
         block && 'w-full',

@@ -26,7 +26,7 @@ export function Dialog({ open, onClose, title, description, children, className 
       onClick={(e) => e.target === ref.current && onClose()}
       aria-labelledby="dialog-title"
       className={cn(
-        'm-auto w-[calc(100%-32px)] max-w-[460px] rounded-dialog border-0 bg-card p-7 text-ink backdrop:bg-[rgba(23,20,43,0.48)]',
+        'm-auto max-h-[calc(100dvh-32px)] w-[calc(100%-32px)] max-w-[460px] overflow-y-auto overscroll-contain rounded-dialog border-0 bg-card p-7 text-ink backdrop:bg-[rgba(23,20,43,0.48)]',
         className,
       )}
     >
