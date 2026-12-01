@@ -8,6 +8,7 @@ import type { AdminRepository, AuthRepository, DeviceRepository, SyncGateway } f
 import type { AuthSession, LoginInput, RegisterInput, Owner, Tenant } from '@/domain/entities/auth'
 import type { Employee, EmployeeInput } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
+import type { Category, CategoryInput, MenuItem, MenuItemInput } from '@/domain/entities/menu'
 import type { OutboxEntry } from '@/domain/entities/sync'
 
 /**
@@ -114,14 +115,29 @@ async function serverSettings(): Promise<ReceiptSettings> {
   return acc ? { ...demoReceiptSettings, name: acc.tenant.name, address: '', contact: '', header: '', footer: 'Terima kasih!' } : demoReceiptSettings
 }
 
+// Menu "server" per akun. Data yang dihapus disimpan sebagai tombstone (deleted: true)
+// supaya tarik berikutnya ikut menghapus salinan di kasir.
+const catKey = async () => ((await activeAccount()) ? 'localCategories' : 'demoCategoriesStore')
+const menuKey = async () => ((await activeAccount()) ? 'localMenu' : 'demoMenuStore')
+
+async function serverCategories(): Promise<Category[]> {
+  const row = await db.kv.get(await catKey())
+  return row ? (row.value as Category[]) : demoCategories
+}
+async function serverMenu(): Promise<MenuItem[]> {
+  const row = await db.kv.get(await menuKey())
+  return row ? (row.value as MenuItem[]) : demoMenu
+}
+const withAddonIds = (addons: MenuItemInput['addons']) => addons.map((a) => ({ id: a.id ?? uuidv7(), name: a.name, price: a.price }))
+
 export class DemoSyncGateway implements SyncGateway {
   async pull() {
     return {
       cursor: new Date().toISOString(),
       serverTime: new Date().toISOString(),
       tenant: (await activeAccount())?.tenant ?? demoTenant,
-      categories: demoCategories,
-      menuItems: demoMenu,
+      categories: await serverCategories(),
+      menuItems: await serverMenu(),
       employees: await serverEmployees(),
       receiptSettings: await serverSettings(),
     }
@@ -185,5 +201,49 @@ export class DemoAdminRepository implements AdminRepository {
   async saveReceiptSettings(s: ReceiptSettings) {
     await db.kv.put({ key: await settingsKey(), value: s })
     return s
+  }
+  async categories() {
+    return (await serverCategories()).filter((c) => !c.deleted).sort((a, b) => a.sort - b.sort)
+  }
+  async createCategory(input: CategoryInput) {
+    const list = await serverCategories()
+    const c: Category = { id: uuidv7(), name: input.name, sort: input.sort || Math.max(0, ...list.map((x) => x.sort)) + 1, deleted: false }
+    await db.kv.put({ key: await catKey(), value: [...list, c] })
+    return c
+  }
+  async updateCategory(id: string, patch: Partial<CategoryInput>) {
+    const list = await serverCategories()
+    const cur = list.find((c) => c.id === id && !c.deleted)
+    if (!cur) throw new Error('Kategori tidak ditemukan')
+    const next = { ...cur, ...patch }
+    await db.kv.put({ key: await catKey(), value: list.map((c) => (c.id === id ? next : c)) })
+    return next
+  }
+  async deleteCategory(id: string) {
+    const menu = await serverMenu()
+    if (menu.some((m) => m.categoryId === id && !m.deleted)) throw new Error('Kategori masih punya menu. Pindahkan atau hapus menunya dulu.')
+    const list = await serverCategories()
+    await db.kv.put({ key: await catKey(), value: list.map((c) => (c.id === id ? { ...c, deleted: true } : c)) })
+  }
+  async menuItems() {
+    return (await serverMenu()).filter((m) => !m.deleted)
+  }
+  async createMenuItem(input: MenuItemInput) {
+    const list = await serverMenu()
+    const item: MenuItem = { id: uuidv7(), ...input, addons: withAddonIds(input.addons), deleted: false }
+    await db.kv.put({ key: await menuKey(), value: [...list, item] })
+    return item
+  }
+  async updateMenuItem(id: string, patch: Partial<MenuItemInput>) {
+    const list = await serverMenu()
+    const cur = list.find((m) => m.id === id && !m.deleted)
+    if (!cur) throw new Error('Menu tidak ditemukan')
+    const next: MenuItem = { ...cur, ...patch, addons: patch.addons ? withAddonIds(patch.addons) : cur.addons }
+    await db.kv.put({ key: await menuKey(), value: list.map((m) => (m.id === id ? next : m)) })
+    return next
+  }
+  async deleteMenuItem(id: string) {
+    const list = await serverMenu()
+    await db.kv.put({ key: await menuKey(), value: list.map((m) => (m.id === id ? { ...m, deleted: true } : m)) })
   }
 }

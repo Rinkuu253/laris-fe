@@ -22,6 +22,7 @@ export const router = createBrowserRouter([
     children: [
       // Halaman pemilik dimuat terpisah agar layar kasir tetap ringan.
       { index: true, lazy: () => import('../features/dashboard/DashboardPage').then((m) => ({ Component: m.DashboardPage })) },
+      { path: 'menu', lazy: () => import('../features/settings/MenuPage').then((m) => ({ Component: m.MenuPage })) },
       { path: 'karyawan', lazy: () => import('../features/settings/EmployeesPage').then((m) => ({ Component: m.EmployeesPage })) },
       { path: 'struk', lazy: () => import('../features/settings/ReceiptSettingsPage').then((m) => ({ Component: m.ReceiptSettingsPage })) },
     ],

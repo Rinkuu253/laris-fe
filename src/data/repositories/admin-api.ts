@@ -8,6 +8,7 @@ const adminEmployeeSchema = employeeSchema.extend({ pinHash: employeeSchema.shap
 import { receiptSettingsSchema, type ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { DashboardSummary } from '@/domain/entities/dashboard'
 import type { AdminRepository } from '@/domain/repositories'
+import { categorySchema, menuItemSchema, type CategoryInput, type MenuItemInput } from '@/domain/entities/menu'
 
 const summarySchema = z.object({
   omzet: z.number(),
@@ -56,5 +57,35 @@ export class AdminApiRepository implements AdminRepository {
   async saveReceiptSettings(s: ReceiptSettings) {
     const { data } = await http.put('/settings/receipt', s)
     return parseResponse(receiptSettingsSchema, data, 'pengaturan struk')
+  }
+  async categories() {
+    const { data } = await http.get('/categories')
+    return parseResponse(z.array(categorySchema), data, 'kategori').filter((c) => !c.deleted)
+  }
+  async createCategory(input: CategoryInput) {
+    const { data } = await http.post('/categories', input)
+    return parseResponse(categorySchema, data, 'kategori')
+  }
+  async updateCategory(id: string, patch: Partial<CategoryInput>) {
+    const { data } = await http.patch(`/categories/${id}`, patch)
+    return parseResponse(categorySchema, data, 'kategori')
+  }
+  async deleteCategory(id: string) {
+    await http.delete(`/categories/${id}`)
+  }
+  async menuItems() {
+    const { data } = await http.get('/menu-items')
+    return parseResponse(z.array(menuItemSchema), data, 'menu').filter((m) => !m.deleted)
+  }
+  async createMenuItem(input: MenuItemInput) {
+    const { data } = await http.post('/menu-items', input)
+    return parseResponse(menuItemSchema, data, 'menu')
+  }
+  async updateMenuItem(id: string, patch: Partial<MenuItemInput>) {
+    const { data } = await http.patch(`/menu-items/${id}`, patch)
+    return parseResponse(menuItemSchema, data, 'menu')
+  }
+  async deleteMenuItem(id: string) {
+    await http.delete(`/menu-items/${id}`)
   }
 }

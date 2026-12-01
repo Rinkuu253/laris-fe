@@ -5,7 +5,7 @@
 import type { AuthSession, LoginInput, RegisterInput } from '../entities/auth'
 import type { Device, DeviceRegistration, RegisterDeviceInput } from '../entities/device'
 import type { Employee, EmployeeInput } from '../entities/employee'
-import type { Category, MenuItem } from '../entities/menu'
+import type { Category, CategoryInput, MenuItem, MenuItemInput } from '../entities/menu'
 import type { PaidOrder } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { Shift } from '../entities/shift'
@@ -67,4 +67,13 @@ export interface AdminRepository {
   updateEmployee(id: string, patch: Partial<EmployeeInput> & { active?: boolean }): Promise<Employee>
   receiptSettings(): Promise<ReceiptSettings>
   saveReceiptSettings(s: ReceiptSettings): Promise<ReceiptSettings>
+  /** Master data menu. Sampai ke kasir saat sinkron (tarik) berikutnya. */
+  categories(): Promise<Category[]>
+  createCategory(input: CategoryInput): Promise<Category>
+  updateCategory(id: string, patch: Partial<CategoryInput>): Promise<Category>
+  deleteCategory(id: string): Promise<void>
+  menuItems(): Promise<MenuItem[]>
+  createMenuItem(input: MenuItemInput): Promise<MenuItem>
+  updateMenuItem(id: string, patch: Partial<MenuItemInput>): Promise<MenuItem>
+  deleteMenuItem(id: string): Promise<void>
 }

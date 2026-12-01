@@ -34,7 +34,7 @@ export function PosHeader() {
         </Pill>
         {cashier && cashier.role !== 'kasir' && (
           <Button variant="secondary" size="sm" onClick={() => navigate('/admin')}>
-            Dashboard
+            <Icon name="settings" size={16} /> Dashboard dan pengaturan
           </Button>
         )}
         <Button

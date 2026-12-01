@@ -84,7 +84,7 @@ export function PosPage() {
               </button>
             ))}
           </div>
-          <div className="scroll-touch grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-3 pb-2">
+          <div className="scroll-touch grid min-h-0 flex-1 auto-rows-min grid-cols-[repeat(auto-fill,minmax(150px,1fr))] md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] xl:grid-cols-[repeat(auto-fill,minmax(200px,1fr))] gap-3 pb-2">
             {visible.map((m) => {
               const qty = qtyOfMenuItem(cart.lines, m.id)
               return (

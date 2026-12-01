@@ -6,6 +6,7 @@ import { useSessionStore } from '../../stores/session-store'
 
 const nav: Array<{ to: string; label: string; icon: IconName }> = [
   { to: '/admin', label: 'Ringkasan', icon: 'chart' },
+  { to: '/admin/menu', label: 'Menu', icon: 'menu' },
   { to: '/admin/karyawan', label: 'Karyawan dan PIN', icon: 'users' },
   { to: '/admin/struk', label: 'Struk dan printer', icon: 'receipt' },
 ]
