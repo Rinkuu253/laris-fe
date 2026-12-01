@@ -2,7 +2,8 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { AuthSession } from '@/domain/entities/auth'
 import type { Device } from '@/domain/entities/device'
-import { setAppMode, type AppMode } from '@/di/container'
+import { defaultAppMode, setAppMode, type AppMode } from '@/di/container'
+import { env } from '@/core/config/env'
 
 interface SessionState {
   mode: AppMode
@@ -21,13 +22,14 @@ interface SessionState {
 export const useSessionStore = create<SessionState>()(
   persist(
     (set) => ({
-      mode: 'api',
+      mode: defaultAppMode,
       auth: null,
       device: null,
       deviceToken: null,
       setMode: (mode) => {
-        setAppMode(mode)
-        set({ mode })
+        const m = env.apiEnabled ? mode : 'demo'
+        setAppMode(m)
+        set({ mode: m })
       },
       setAuth: (auth) => set({ auth }),
       setTokens: (accessToken, refreshToken) => set((s) => (s.auth ? { auth: { ...s.auth, accessToken, refreshToken } } : s)),
@@ -39,7 +41,7 @@ export const useSessionStore = create<SessionState>()(
       name: 'laris.session',
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (s) => {
-        if (s) setAppMode(s.mode)
+        if (s) s.setMode(s.mode)
       },
     },
   ),

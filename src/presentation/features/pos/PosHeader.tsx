@@ -26,7 +26,7 @@ export function PosHeader() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        {mode === 'demo' && <Pill tone="core">Mode demo</Pill>}
+        {mode === 'demo' && <Pill tone="core">{useSessionStore.getState().auth?.tenant.id === 'demo-tenant' ? 'Mode demo' : 'Data lokal'}</Pill>}
         <SyncBadge />
         <Pill tone={printer.kind === 'browser' || printer.connectedName ? 'neutral' : 'warning'}>
           <Icon name="printer" size={16} />

@@ -2,29 +2,85 @@ import { db } from '../db/database'
 import { demoCategories, demoEmployees, demoMenu, demoOwner, demoReceiptSettings, demoTenant } from './seed'
 import { summarize } from '@/domain/usecases/dashboard'
 import { isoDate } from '@/core/lib/date'
-import { randomSaltHex, hashPin } from '@/core/lib/crypto'
+import { randomSaltHex, hashPin, safeEqual } from '@/core/lib/crypto'
 import { uuidv7 } from '@/core/lib/id'
 import type { AdminRepository, AuthRepository, DeviceRepository, SyncGateway } from '@/domain/repositories'
-import type { AuthSession } from '@/domain/entities/auth'
+import type { AuthSession, LoginInput, RegisterInput, Owner, Tenant } from '@/domain/entities/auth'
 import type { Employee, EmployeeInput } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { OutboxEntry } from '@/domain/entities/sync'
 
 /**
- * Implementasi port untuk mode demo: semua jalan di perangkat, tanpa backend.
- * Berguna untuk mencoba alur dan untuk pengembangan UI sebelum lairs-be siap.
+ * Implementasi port untuk mode lokal: semua jalan di perangkat (IndexedDB), tanpa backend.
+ * Dipakai untuk mode demo, dan otomatis bila VITE_API_BASE_URL kosong.
+ * Satu browser menyimpan satu akun kafe lokal; email demo selalu bisa dipakai.
  */
-const session = (): AuthSession => ({ accessToken: 'demo', refreshToken: 'demo', tenant: demoTenant, owner: demoOwner })
+const DEMO_EMAIL = 'demo@laris.id'
+const ACCOUNT_KEY = 'localAccount'
+const ACTIVE_KEY = 'localActiveAccount'
+
+interface LocalAccount {
+  tenant: Tenant
+  owner: Owner
+  pwSalt: string
+  pwHash: string
+}
+
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms))
+const toSession = (tenant: Tenant, owner: Owner): AuthSession => ({ accessToken: 'demo', refreshToken: 'demo', tenant, owner })
+
+async function localAccount(): Promise<LocalAccount | undefined> {
+  return (await db.kv.get(ACCOUNT_KEY))?.value as LocalAccount | undefined
+}
+/** Akun yang sedang dipakai: akun lokal hasil daftar, atau undefined untuk akun demo. */
+async function activeAccount(): Promise<LocalAccount | undefined> {
+  const useLocal = (await db.kv.get(ACTIVE_KEY))?.value === 'local'
+  return useLocal ? localAccount() : undefined
+}
+/** Ganti akun aktif. Bila berganti akun, data transaksi akun sebelumnya dihapus dari perangkat. */
+async function setActive(which: 'local' | 'demo') {
+  const prev = (await db.kv.get(ACTIVE_KEY))?.value
+  await db.transaction('rw', [db.kv, db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems], async () => {
+    if (prev !== undefined && prev !== which) {
+      await Promise.all([db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems].map((t) => t.clear()))
+    }
+    await db.kv.put({ key: ACTIVE_KEY, value: which })
+  })
+}
 
 export class DemoAuthRepository implements AuthRepository {
-  async login() {
+  async login(input: LoginInput) {
     await wait()
-    return session()
+    const email = input.email.trim().toLowerCase()
+    if (email === DEMO_EMAIL) {
+      await setActive('demo')
+      return toSession(demoTenant, demoOwner)
+    }
+    const acc = await localAccount()
+    if (acc && acc.owner.email === email && safeEqual(await hashPin(input.password, acc.pwSalt), acc.pwHash)) {
+      await setActive('local')
+      return toSession(acc.tenant, acc.owner)
+    }
+    throw new Error('Email atau kata sandi salah')
   }
-  async register() {
+  async register(input: RegisterInput) {
     await wait()
-    return session()
+    const email = input.email.trim().toLowerCase()
+    if (email === DEMO_EMAIL) throw new Error('Email ini dipakai untuk demo. Pakai email lain.')
+    const existing = await localAccount()
+    if (existing && existing.owner.email !== email) {
+      throw new Error(`Perangkat ini sudah dipakai akun ${existing.owner.email}. Masuk dengan akun itu.`)
+    }
+    const pwSalt = randomSaltHex()
+    const acc: LocalAccount = {
+      tenant: { id: existing?.tenant.id ?? uuidv7(), name: input.cafeName.trim() },
+      owner: { id: existing?.owner.id ?? uuidv7(), name: input.ownerName.trim(), email },
+      pwSalt,
+      pwHash: await hashPin(input.password, pwSalt),
+    }
+    await db.kv.put({ key: ACCOUNT_KEY, value: acc })
+    await setActive('local')
+    return toSession(acc.tenant, acc.owner)
   }
   async logout() {}
 }
@@ -39,18 +95,23 @@ export class DemoDeviceRepository implements DeviceRepository {
   }
 }
 
-const EMP_KEY = 'demoEmployees'
-const SETTINGS_KEY = 'demoServerReceipt'
+// Data "server" disimpan per akun supaya akun demo dan akun lokal tidak tercampur.
+const empKey = async () => ((await activeAccount()) ? 'localEmployees' : 'demoEmployees')
+const settingsKey = async () => ((await activeAccount()) ? 'localServerReceipt' : 'demoServerReceipt')
 
 async function serverEmployees(): Promise<Employee[]> {
-  const row = await db.kv.get(EMP_KEY)
+  const key = await empKey()
+  const row = await db.kv.get(key)
   if (row) return row.value as Employee[]
-  const list = await demoEmployees()
-  await db.kv.put({ key: EMP_KEY, value: list })
+  const list = await demoEmployees((await activeAccount())?.owner.name)
+  await db.kv.put({ key, value: list })
   return list
 }
 async function serverSettings(): Promise<ReceiptSettings> {
-  return ((await db.kv.get(SETTINGS_KEY))?.value as ReceiptSettings | undefined) ?? demoReceiptSettings
+  const saved = (await db.kv.get(await settingsKey()))?.value as ReceiptSettings | undefined
+  if (saved) return saved
+  const acc = await activeAccount()
+  return acc ? { ...demoReceiptSettings, name: acc.tenant.name, address: '', contact: '', header: '', footer: 'Terima kasih!' } : demoReceiptSettings
 }
 
 export class DemoSyncGateway implements SyncGateway {
@@ -58,7 +119,7 @@ export class DemoSyncGateway implements SyncGateway {
     return {
       cursor: new Date().toISOString(),
       serverTime: new Date().toISOString(),
-      tenant: demoTenant,
+      tenant: (await activeAccount())?.tenant ?? demoTenant,
       categories: demoCategories,
       menuItems: demoMenu,
       employees: await serverEmployees(),
@@ -93,7 +154,7 @@ export class DemoAdminRepository implements AdminRepository {
     const list = await serverEmployees()
     const salt = randomSaltHex()
     const e: Employee = { id: uuidv7(), name: input.name, role: input.role, pinSalt: salt, pinHash: await hashPin(input.pin, salt), active: true }
-    await db.kv.put({ key: EMP_KEY, value: [...list, e] })
+    await db.kv.put({ key: await empKey(), value: [...list, e] })
     return e
   }
   async updateEmployee(id: string, patch: Partial<EmployeeInput> & { active?: boolean }) {
@@ -114,7 +175,7 @@ export class DemoAdminRepository implements AdminRepository {
         return updated
       }),
     )
-    await db.kv.put({ key: EMP_KEY, value: next })
+    await db.kv.put({ key: await empKey(), value: next })
     if (!updated) throw new Error('Karyawan tidak ditemukan')
     return updated
   }
@@ -122,7 +183,7 @@ export class DemoAdminRepository implements AdminRepository {
     return serverSettings()
   }
   async saveReceiptSettings(s: ReceiptSettings) {
-    await db.kv.put({ key: SETTINGS_KEY, value: s })
+    await db.kv.put({ key: await settingsKey(), value: s })
     return s
   }
 }

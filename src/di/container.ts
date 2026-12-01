@@ -20,6 +20,7 @@ import { OutboxLocalRepository } from '@/data/repositories/outbox-local'
 import { DemoAdminRepository, DemoAuthRepository, DemoDeviceRepository, DemoSyncGateway } from '@/data/demo/demo-repositories'
 import { BluetoothPrinter } from '@/data/printer/bluetooth-printer'
 import { BrowserPrinter } from '@/data/printer/browser-printer'
+import { env } from '@/core/config/env'
 
 export type AppMode = 'api' | 'demo'
 
@@ -49,9 +50,12 @@ const remote: Record<AppMode, Pick<Container, 'auth' | 'devices' | 'sync' | 'adm
   demo: { auth: new DemoAuthRepository(), devices: new DemoDeviceRepository(), sync: new DemoSyncGateway(), admin: new DemoAdminRepository() },
 }
 
-let mode: AppMode = 'api'
+/** Tanpa VITE_API_BASE_URL, aplikasi selalu memakai penyimpanan lokal (IndexedDB). */
+export const defaultAppMode: AppMode = env.apiEnabled ? 'api' : 'demo'
+
+let mode: AppMode = defaultAppMode
 export const setAppMode = (m: AppMode) => {
-  mode = m
+  mode = env.apiEnabled ? m : 'demo'
 }
 export const getAppMode = () => mode
 

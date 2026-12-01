@@ -44,20 +44,29 @@ export const demoMenu: MenuItem[] = [
   m('m10', 'Kentang Goreng', 22000, 'snack', [], false),
 ]
 
-/** PIN demo. Ditampilkan di layar PIN saat mode demo. */
-export const demoPins: Record<string, string> = { Rina: '2468', Budi: '1357', Sari: '8642', Mat: '9753' }
+/** PIN contoh per id karyawan. Ditampilkan di layar PIN selama PIN belum diganti. */
+export const demoPinById: Record<string, string> = { e1: '2468', e2: '1357', e3: '8642', e4: '9753' }
+const demoSalt = (i: number) => `0a1b2c3d4e5f60718293a4b5c6d7e8f${i}`
 
-export async function demoEmployees(): Promise<Employee[]> {
+/** PIN contoh untuk karyawan ini, atau undefined bila PIN sudah diganti pemilik. */
+export function demoPinHint(e: Pick<Employee, 'id' | 'pinSalt'>): string | undefined {
+  const i = Number(e.id.slice(1)) - 1
+  return demoPinById[e.id] && e.pinSalt === demoSalt(i) ? demoPinById[e.id] : undefined
+}
+
+/** Karyawan contoh. ownerName mengganti nama pemilik untuk akun kafe yang didaftarkan lokal. */
+export async function demoEmployees(ownerName = 'Mat'): Promise<Employee[]> {
   const people: Array<[string, Employee['role']]> = [
     ['Rina', 'kasir'],
     ['Budi', 'kasir'],
     ['Sari', 'supervisor'],
-    ['Mat', 'pemilik'],
+    [ownerName, 'pemilik'],
   ]
   return Promise.all(
     people.map(async ([name, role], i) => {
-      const salt = `0a1b2c3d4e5f60718293a4b5c6d7e8f${i}`
-      return { id: `e${i + 1}`, name, role, pinSalt: salt, pinHash: await hashPin(demoPins[name], salt), active: true }
+      const id = `e${i + 1}`
+      const salt = demoSalt(i)
+      return { id, name, role, pinSalt: salt, pinHash: await hashPin(demoPinById[id], salt), active: true }
     }),
   )
 }

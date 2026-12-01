@@ -13,7 +13,7 @@ import { verifyPin } from '@/domain/usecases/verify-pin'
 import { openShift } from '@/domain/usecases/shift'
 import { clock, longDate } from '@/core/lib/date'
 import { cn } from '@/core/lib/cn'
-import { demoPins } from '@/data/demo/seed'
+import { demoPinHint } from '@/data/demo/seed'
 
 /** Login karyawan dengan PIN 4 digit, dicek di perangkat (offline). */
 export function PinPage() {
@@ -84,7 +84,7 @@ export function PinPage() {
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
-          {mode === 'demo' && <Pill tone="core">Mode demo</Pill>}
+          {mode === 'demo' && <Pill tone="core">{useSessionStore.getState().auth?.tenant.id === 'demo-tenant' ? 'Mode demo' : 'Data lokal'}</Pill>}
           <SyncBadge />
           <span className="text-[13px] text-ink-muted">
             {longDate(now)} · {clock(now)}
@@ -107,7 +107,7 @@ export function PinPage() {
                   key={e.id}
                   e={e}
                   on={e.id === sel?.id}
-                  hint={mode === 'demo' ? demoPins[e.name] : undefined}
+                  hint={mode === 'demo' ? demoPinHint(e) : undefined}
                   onClick={() => {
                     setSelId(e.id)
                     setPin('')

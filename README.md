@@ -76,4 +76,5 @@ Mengikuti Satu Inti UI: biru brand `#2F5EA2` untuk aksi, ungu core `#5E2F80` han
 
 1. Import repo ini di Vercel. Pengaturan build sudah ada di `vercel.json` (Vite, `npm run build`, output `dist`, rewrite SPA, header service worker).
 2. Environment Variables (Production dan Preview): `VITE_API_BASE_URL=https://<domain-api>/api/v1`. Nilai ini ditanam saat build, jadi redeploy setelah mengubahnya.
+   Tanpa env ini, app berjalan penuh di browser (IndexedDB): daftar akun kafe, PIN, kasir, shift, dashboard, karyawan, dan pengaturan struk tersimpan di perangkat itu saja.
 3. Di backend (lairs-be, `deploy/.env`), tambahkan domain Vercel ke `CORS_ORIGINS`, lalu jalankan `update.sh`. Backend wajib HTTPS (`API_DOMAIN` terisi), karena halaman HTTPS tidak boleh memanggil API HTTP.

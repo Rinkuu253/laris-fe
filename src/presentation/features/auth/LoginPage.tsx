@@ -9,6 +9,28 @@ import { loginInputSchema, registerInputSchema } from '@/domain/entities/auth'
 import { registerDeviceInputSchema } from '@/domain/entities/device'
 import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
+import { useCashierStore } from '../../stores/cashier-store'
+import { env } from '@/core/config/env'
+import type { AuthSession } from '@/domain/entities/auth'
+
+const LAST_TENANT_KEY = 'laris.lastTenant'
+
+/** Simpan sesi pemilik. Bila akun kafenya berbeda dari sebelumnya, lupakan perangkat dan shift lama. */
+function applyAuth(a: AuthSession) {
+  let last: string | null = null
+  try {
+    last = localStorage.getItem(LAST_TENANT_KEY)
+    localStorage.setItem(LAST_TENANT_KEY, a.tenant.id)
+  } catch {
+    /* penyimpanan diblokir: lanjut tanpa pengecekan */
+  }
+  const session = useSessionStore.getState()
+  if (last && last !== a.tenant.id) {
+    session.forgetDevice()
+    useCashierStore.getState().signOut()
+  }
+  session.setAuth(a)
+}
 
 type Step = 'login' | 'register' | 'device'
 
@@ -46,21 +68,21 @@ export function LoginPage() {
   const onLogin = login.handleSubmit((data) =>
     run(async () => {
       session.setMode('api')
-      session.setAuth(await container().auth.login(data))
+      applyAuth(await container().auth.login(data))
       afterAuth()
     }),
   )
   const onRegister = reg.handleSubmit((data) =>
     run(async () => {
       session.setMode('api')
-      session.setAuth(await container().auth.register(data))
+      applyAuth(await container().auth.register(data))
       afterAuth()
     }),
   )
   const onDemo = () =>
     run(async () => {
       session.setMode('demo')
-      session.setAuth(await container().auth.login({ email: 'demo@laris.id', password: 'demo-demo' }))
+      applyAuth(await container().auth.login({ email: 'demo@laris.id', password: 'demo-demo' }))
       afterAuth()
     })
   const onDevice = dev.handleSubmit((data) =>
@@ -113,8 +135,9 @@ export function LoginPage() {
                 </Button>
               </form>
               <Button variant="soft" block onClick={onDemo} disabled={busy}>
-                Coba mode demo tanpa server
+                {env.apiEnabled ? 'Coba mode demo tanpa server' : 'Coba dengan data contoh'}
               </Button>
+              {!env.apiEnabled && <LocalNote />}
               <p className="m-0 text-center text-sm text-ink-muted">
                 Belum punya akun?{' '}
                 <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline" onClick={() => setStep('register')}>
@@ -149,6 +172,7 @@ export function LoginPage() {
                   Sudah punya akun? Masuk
                 </Button>
               </form>
+              {!env.apiEnabled && <LocalNote />}
               <Consent />
             </>
           )}
@@ -209,6 +233,15 @@ export function ErrorBox({ text }: { text: string }) {
   return (
     <div role="alert" className="rounded-control bg-danger-soft px-3.5 py-3 text-sm font-semibold text-danger">
       {text}
+    </div>
+  )
+}
+
+function LocalNote() {
+  return (
+    <div className="flex items-start gap-3 rounded-control bg-brand-soft p-3.5 text-[13px] leading-normal text-brand-hover">
+      <Icon name="lock" className="mt-px" />
+      <span>Versi ini menyimpan semua data di perangkat ini saja. Akun dan transaksi tidak terbawa ke perangkat lain.</span>
     </div>
   )
 }
