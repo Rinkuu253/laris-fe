@@ -26,5 +26,5 @@ export const receiptDateTime = (d: Date): string =>
 export const clock = (d: Date): string => `${pad(d.getHours())}.${pad(d.getMinutes())}`
 
 /** Minggu, 29 Nov 2026 */
-export const longDate = (d: Date): string =>
-  new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(d)
+export const longDate = (d: Date, locale = 'id-ID'): string =>
+  new Intl.DateTimeFormat(locale, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' }).format(d)

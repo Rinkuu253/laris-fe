@@ -10,6 +10,7 @@ import { calculateTotals } from '@/domain/usecases/calculate-totals'
 import type { OrderLine, PaidOrder } from '@/domain/entities/order'
 import { errorMessage } from '@/core/lib/result'
 import { toLocalIso } from '@/core/lib/date'
+import { useT, useTErr } from '../../i18n/useT'
 
 const sampleLines: OrderLine[] = [
   { id: '1', menuItemId: 'm1', isCustom: false, name: 'Kopi Susu Gula Aren', unitPrice: 22000, menuPrice: 22000, qty: 2, note: null, addons: [{ addonId: 'a', name: 'Extra shot', price: 5000, isCustom: false }] },
@@ -34,6 +35,8 @@ export function ReceiptSettingsPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const printer = usePrinterStore()
+  const t = useT()
+  const te = useTErr()
 
   useEffect(() => {
     container()
@@ -58,7 +61,7 @@ export function ReceiptSettingsPage() {
     try {
       const saved = await container().admin.saveReceiptSettings(r.data)
       await container().catalog.saveReceiptSettings(saved)
-      setMsg({ ok: true, text: 'Tersimpan. Perangkat lain mendapat pengaturan ini saat sinkron berikutnya.' })
+      setMsg({ ok: true, text: t('rcp.saved') })
     } catch (e) {
       setMsg({ ok: false, text: errorMessage(e) })
     } finally {
@@ -69,7 +72,7 @@ export function ReceiptSettingsPage() {
   const testPrint = async () => {
     try {
       await printer.print(preview)
-      setMsg({ ok: true, text: 'Tes cetak dikirim ke printer.' })
+      setMsg({ ok: true, text: t('rcp.testSent') })
     } catch (e) {
       setMsg({ ok: false, text: errorMessage(e) })
     }
@@ -79,75 +82,76 @@ export function ReceiptSettingsPage() {
     <div className="mx-auto flex max-w-[1200px] flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-[28px] font-extrabold tracking-tight">Struk dan printer</h1>
-          <span className="text-[15px] text-ink-muted">Berlaku untuk semua perangkat kasir. Tersalin ke perangkat saat sinkron berikutnya.</span>
+          <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{t('rcp.title')}</h1>
+          <span className="text-[15px] text-ink-muted">{t('rcp.sub')}</span>
         </div>
         <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
-          Simpan pengaturan
+          {t('rcp.save')}
         </Button>
       </header>
-      {msg && (msg.ok ? <div role="status" className="rounded-control bg-success-soft px-3.5 py-3 text-sm font-semibold text-success">{msg.text}</div> : <ErrorBox text={msg.text} />)}
+      {msg && (msg.ok ? <div role="status" className="rounded-control bg-success-soft px-3.5 py-3 text-sm font-semibold text-success">{msg.text}</div> : <ErrorBox text={te(msg.text)!} />)}
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
           <Card className="flex flex-col gap-4">
-            <CardTitle>Identitas kafe</CardTitle>
-            <Switch label="Cetak logo" hint="Logo diubah jadi hitam putih, lebar maksimal 384 titik (48mm). Unggah logo menyusul." checked={s.printLogo} onChange={(v) => set('printLogo', v)} />
+            <CardTitle>{t('rcp.identity')}</CardTitle>
+            <Switch label={t('rcp.printLogo')} hint={t('rcp.printLogoHint')} checked={s.printLogo} onChange={(v) => set('printLogo', v)} />
             <div className="grid gap-4 md:grid-cols-2">
-              <TextField label="Nama kafe" value={s.name} onChange={(e) => set('name', e.target.value)} error={errors.name} maxLength={32} />
-              <TextField label="Telepon atau media sosial" value={s.contact} onChange={(e) => set('contact', e.target.value)} maxLength={64} />
-              <TextField label="Alamat" value={s.address} onChange={(e) => set('address', e.target.value)} maxLength={96} />
-              <TextField label="NPWP (opsional)" value={s.npwp} onChange={(e) => set('npwp', e.target.value)} maxLength={32} />
+              <TextField label={t('rcp.name')} value={s.name} onChange={(e) => set('name', e.target.value)} error={te(errors.name)} maxLength={32} />
+              <TextField label={t('rcp.contact')} value={s.contact} onChange={(e) => set('contact', e.target.value)} maxLength={64} />
+              <TextField label={t('rcp.address')} value={s.address} onChange={(e) => set('address', e.target.value)} maxLength={96} />
+              <TextField label={t('rcp.npwp')} value={s.npwp} onChange={(e) => set('npwp', e.target.value)} maxLength={32} />
             </div>
           </Card>
           <Card className="flex flex-col gap-4">
-            <CardTitle>Teks header dan footer</CardTitle>
-            <TextAreaField label="Header (di bawah alamat)" value={s.header} onChange={(e) => set('header', e.target.value)} maxLength={128} />
-            <TextAreaField label="Footer (penutup struk)" value={s.footer} onChange={(e) => set('footer', e.target.value)} maxLength={160} hint="Satu baris struk 58mm muat 32 karakter. Baris lebih panjang dipotong ke baris berikutnya." />
+            <CardTitle>{t('rcp.texts')}</CardTitle>
+            <TextAreaField label={t('rcp.header')} value={s.header} onChange={(e) => set('header', e.target.value)} maxLength={128} />
+            <TextAreaField label={t('rcp.footer')} value={s.footer} onChange={(e) => set('footer', e.target.value)} maxLength={160} hint={t('rcp.footerHint')} />
           </Card>
           <Card className="flex flex-col gap-4">
-            <CardTitle>Service charge, pajak, dan pembulatan</CardTitle>
-            <Switch label="Service charge" checked={s.serviceOn} onChange={(v) => set('serviceOn', v)} />
-            {s.serviceOn && <PercentField label="Persen service charge" value={s.servicePct} onChange={(v) => set('servicePct', v)} />}
-            <Switch label="Pajak" checked={s.taxOn} onChange={(v) => set('taxOn', v)} />
+            <CardTitle>{t('rcp.charges')}</CardTitle>
+            <Switch label={t('rcp.service')} checked={s.serviceOn} onChange={(v) => set('serviceOn', v)} />
+            {s.serviceOn && <PercentField label={t('rcp.servicePct')} value={s.servicePct} onChange={(v) => set('servicePct', v)} />}
+            <Switch label={t('rcp.tax')} checked={s.taxOn} onChange={(v) => set('taxOn', v)} />
             {s.taxOn && (
               <div className="flex flex-wrap items-end gap-4">
-                <Segmented label="Jenis pajak" value={s.taxType} options={[{ value: 'PB1', label: 'PB1' }, { value: 'PPN', label: 'PPN' }]} onChange={(v) => set('taxType', v)} />
-                <PercentField label="Persen pajak" value={s.taxPct} onChange={(v) => set('taxPct', v)} />
+                <Segmented label={t('rcp.taxType')} value={s.taxType} options={[{ value: 'PB1', label: 'PB1' }, { value: 'PPN', label: 'PPN' }]} onChange={(v) => set('taxType', v)} />
+                <PercentField label={t('rcp.taxPct')} value={s.taxPct} onChange={(v) => set('taxPct', v)} />
               </div>
             )}
-            {s.taxOn && <Switch label="Harga menu sudah termasuk pajak" checked={s.priceIncludesTax} onChange={(v) => set('priceIncludesTax', v)} />}
-            <Switch label="Bulatkan total ke Rp100 terdekat" checked={s.roundTo100} onChange={(v) => set('roundTo100', v)} />
-            <p className="m-0 text-[13px] text-ink-muted">Urutan hitung: subtotal, lalu service charge dari subtotal, lalu pajak dari subtotal + service.</p>
+            {s.taxOn && <Switch label={t('rcp.taxIncluded')} checked={s.priceIncludesTax} onChange={(v) => set('priceIncludesTax', v)} />}
+            <Switch label={t('rcp.round')} checked={s.roundTo100} onChange={(v) => set('roundTo100', v)} />
+            <p className="m-0 text-[13px] text-ink-muted">{t('rcp.order')}</p>
           </Card>
           <Card className="flex flex-col gap-3">
-            <CardTitle>Yang ditampilkan di struk</CardTitle>
-            <Switch label="Nama kasir" checked={s.showCashier} onChange={(v) => set('showCashier', v)} />
-            <Switch label="Tipe pesanan" checked={s.showOrderType} onChange={(v) => set('showOrderType', v)} />
-            <Switch label="Rincian add-on" checked={s.showAddons} onChange={(v) => set('showAddons', v)} />
+            <CardTitle>{t('rcp.show')}</CardTitle>
+            <Switch label={t('rcp.showCashier')} checked={s.showCashier} onChange={(v) => set('showCashier', v)} />
+            <Switch label={t('rcp.showOrderType')} checked={s.showOrderType} onChange={(v) => set('showOrderType', v)} />
+            <Switch label={t('rcp.showAddons')} checked={s.showAddons} onChange={(v) => set('showAddons', v)} />
           </Card>
           <Card className="flex flex-col gap-4">
-            <CardTitle>Printer thermal (perangkat ini)</CardTitle>
-            <SelectField label="Cara cetak" value={printer.kind} onChange={(e) => printer.setKind(e.target.value as 'bluetooth' | 'browser')}>
-              <option value="bluetooth">Bluetooth (ESC/POS, 58mm)</option>
-              <option value="browser">Dialog cetak browser (USB atau printer sistem)</option>
+            <CardTitle>{t('rcp.printer')}</CardTitle>
+            <SelectField label={t('rcp.printMode')} value={printer.kind} onChange={(e) => printer.setKind(e.target.value as 'bluetooth' | 'browser')}>
+              <option value="bluetooth">{t('rcp.bt')}</option>
+              <option value="browser">{t('rcp.browser')}</option>
             </SelectField>
-            <Switch label="Cetak otomatis setelah bayar" checked={printer.autoPrint} onChange={printer.setAutoPrint} />
+            <Switch label={t('rcp.autoPrint')} checked={printer.autoPrint} onChange={printer.setAutoPrint} />
             <div className="flex flex-wrap gap-2">
               {printer.kind === 'bluetooth' && (
-                <Button variant="secondary" onClick={() => printer.connect().then(() => setMsg({ ok: true, text: 'Printer tersambung.' })).catch((e) => setMsg({ ok: false, text: errorMessage(e) }))}>
-                  {printer.connectedName ? `Tersambung: ${printer.connectedName}` : 'Cari printer'}
+                <Button variant="secondary" onClick={() => printer.connect().then(() => setMsg({ ok: true, text: t('rcp.connected') })).catch((e) => setMsg({ ok: false, text: errorMessage(e) }))}>
+                  {printer.connectedName ? t('rcp.connectedTo', { name: printer.connectedName }) : t('rcp.findPrinter')}
                 </Button>
               )}
               <Button variant="secondary" onClick={testPrint}>
-                Tes cetak
+                {t('rcp.testPrint')}
               </Button>
             </div>
-            <p className="m-0 text-[13px] text-ink-muted">Bluetooth butuh Chrome di Android atau laptop. iPhone/iPad belum mendukung, pakai dialog cetak browser.</p>
+            <p className="m-0 text-[13px] text-ink-muted">{t('rcp.btNote')}</p>
           </Card>
         </div>
         <div className="flex-none lg:sticky lg:top-6">
-          <ReceiptPreview lines={preview} label="Pratinjau 58mm" />
+          <ReceiptPreview lines={preview} label={t('rcp.preview')} />
+          <p className="m-0 mt-2 max-w-[300px] text-[12px] text-ink-muted">{t('rcp.previewNote')}</p>
         </div>
       </div>
     </div>
