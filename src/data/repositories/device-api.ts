@@ -13,4 +13,7 @@ export class DeviceApiRepository implements DeviceRepository {
     const { data } = await http.get('/devices')
     return parseResponse(z.array(deviceSchema), data, 'perangkat')
   }
+  async revoke(id: string) {
+    await http.delete(`/devices/${id}`)
+  }
 }

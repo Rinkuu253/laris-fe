@@ -58,6 +58,9 @@ const paths = {
   logout: <path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10" />,
   cashier: <path d="M3 7h18v12H3zM3 11h18M7 15h4" />,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  table: <path d="M3 9h18M5 9v11M19 9v11M7 9 9 4h6l2 5" />,
+  card: <path d="M3 6h18v12H3zM3 10h18M7 15h4" />,
+  tablet: <path d="M6 3h12v18H6zM11 18h2" />,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,
   settings: (
     <>

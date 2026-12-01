@@ -1,5 +1,5 @@
 import { db } from '../db/database'
-import { demoCategories, demoEmployees, demoMenu, demoOwner, demoReceiptSettings, demoTenant } from './seed'
+import { demoCategories, demoEmployees, demoMenu, demoOwner, demoPaymentSettings, demoReceiptSettings, demoTables, demoTenant } from './seed'
 import { summarize } from '@/domain/usecases/dashboard'
 import { isoDate } from '@/core/lib/date'
 import { randomSaltHex, hashPin, safeEqual } from '@/core/lib/crypto'
@@ -10,6 +10,9 @@ import type { Employee, EmployeeInput } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { Category, CategoryInput, MenuItem, MenuItemInput } from '@/domain/entities/menu'
 import type { OutboxEntry } from '@/domain/entities/sync'
+import type { Device } from '@/domain/entities/device'
+import type { DiningTable, TableInput } from '@/domain/entities/table'
+import { defaultPaymentSettings, normalizePaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
 
 /**
  * Implementasi port untuk mode lokal: semua jalan di perangkat (IndexedDB), tanpa backend.
@@ -41,9 +44,9 @@ async function activeAccount(): Promise<LocalAccount | undefined> {
 /** Ganti akun aktif. Bila berganti akun, data transaksi akun sebelumnya dihapus dari perangkat. */
 async function setActive(which: 'local' | 'demo') {
   const prev = (await db.kv.get(ACTIVE_KEY))?.value
-  await db.transaction('rw', [db.kv, db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems], async () => {
+  await db.transaction('rw', [db.kv, db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables], async () => {
     if (prev !== undefined && prev !== which) {
-      await Promise.all([db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems].map((t) => t.clear()))
+      await Promise.all([db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables].map((t) => t.clear()))
     }
     await db.kv.put({ key: ACTIVE_KEY, value: which })
   })
@@ -86,13 +89,29 @@ export class DemoAuthRepository implements AuthRepository {
   async logout() {}
 }
 
+const devKey = async () => ((await activeAccount()) ? 'localDevices' : 'demoDevices')
+const LAST_SYNC_KEY = 'demoLastSync'
+
+async function serverDevices(): Promise<Device[]> {
+  return ((await db.kv.get(await devKey()))?.value as Device[] | undefined) ?? []
+}
+
 export class DemoDeviceRepository implements DeviceRepository {
   async register(input: { name: string; code: string }) {
     await wait()
-    return { device: { id: `dev-${input.code}`, ...input }, deviceToken: 'demo-device' }
+    const device: Device = { id: `dev-${input.code}`, ...input, lastSyncAt: null, createdAt: new Date().toISOString() }
+    const list = (await serverDevices()).filter((d) => d.code !== input.code)
+    await db.kv.put({ key: await devKey(), value: [...list, device] })
+    return { device: { id: device.id, name: device.name, code: device.code }, deviceToken: 'demo-device' }
   }
   async list() {
-    return [{ id: 'dev-KSR1', name: 'Tablet depan', code: 'KSR1' }]
+    const lastSyncAt = ((await db.kv.get(LAST_SYNC_KEY))?.value as string | undefined) ?? null
+    return (await serverDevices()).map((d) => ({ ...d, lastSyncAt }))
+  }
+  async revoke(id: string) {
+    const list = await serverDevices()
+    if (!list.some((d) => d.id === id)) throw new Error('Perangkat tidak ditemukan')
+    await db.kv.put({ key: await devKey(), value: list.filter((d) => d.id !== id) })
   }
 }
 
@@ -128,6 +147,22 @@ async function serverMenu(): Promise<MenuItem[]> {
   const row = await db.kv.get(await menuKey())
   return row ? (row.value as MenuItem[]) : demoMenu
 }
+// Meja dan pengaturan pembayaran "server" per akun. Akun lokal baru mulai tanpa meja.
+const tableKey = async () => ((await activeAccount()) ? 'localTables' : 'demoTablesStore')
+const paymentKey = async () => ((await activeAccount()) ? 'localPayment' : 'demoPaymentStore')
+
+async function serverTables(): Promise<DiningTable[]> {
+  const row = await db.kv.get(await tableKey())
+  if (row) return row.value as DiningTable[]
+  return (await activeAccount()) ? [] : demoTables
+}
+async function serverPayment(): Promise<PaymentSettings> {
+  const row = await db.kv.get(await paymentKey())
+  if (row) return row.value as PaymentSettings
+  return (await activeAccount()) ? defaultPaymentSettings : demoPaymentSettings
+}
+const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+
 const withAddonIds = (addons: MenuItemInput['addons']) => addons.map((a) => ({ id: a.id ?? uuidv7(), name: a.name, price: a.price }))
 
 export class DemoSyncGateway implements SyncGateway {
@@ -140,11 +175,14 @@ export class DemoSyncGateway implements SyncGateway {
       menuItems: await serverMenu(),
       employees: await serverEmployees(),
       receiptSettings: await serverSettings(),
+      tables: await serverTables(),
+      paymentSettings: await serverPayment(),
     }
   }
   async push(entries: OutboxEntry[]) {
     await wait(400)
     if (!navigator.onLine) throw new Error('Offline')
+    await db.kv.put({ key: LAST_SYNC_KEY, value: new Date().toISOString() })
     return entries.map((e) => ({ id: e.id, status: 'ok' as const }))
   }
 }
@@ -245,5 +283,36 @@ export class DemoAdminRepository implements AdminRepository {
   async deleteMenuItem(id: string) {
     const list = await serverMenu()
     await db.kv.put({ key: await menuKey(), value: list.map((m) => (m.id === id ? { ...m, deleted: true } : m)) })
+  }
+  async tables() {
+    return (await serverTables()).filter((t) => !t.deleted).sort((a, b) => a.sort - b.sort)
+  }
+  async createTable(input: TableInput) {
+    const list = await serverTables()
+    if (list.some((t) => !t.deleted && sameName(t.name, input.name))) throw new Error('Nama meja sudah dipakai')
+    const t: DiningTable = { id: uuidv7(), ...input, sort: Math.max(0, ...list.map((x) => x.sort)) + 1, deleted: false }
+    await db.kv.put({ key: await tableKey(), value: [...list, t] })
+    return t
+  }
+  async updateTable(id: string, patch: Partial<TableInput> & { sort?: number }) {
+    const list = await serverTables()
+    const cur = list.find((t) => t.id === id && !t.deleted)
+    if (!cur) throw new Error('Meja tidak ditemukan')
+    if (patch.name !== undefined && list.some((t) => t.id !== id && !t.deleted && sameName(t.name, patch.name!))) throw new Error('Nama meja sudah dipakai')
+    const next = { ...cur, ...patch }
+    await db.kv.put({ key: await tableKey(), value: list.map((t) => (t.id === id ? next : t)) })
+    return next
+  }
+  async deleteTable(id: string) {
+    const list = await serverTables()
+    await db.kv.put({ key: await tableKey(), value: list.map((t) => (t.id === id ? { ...t, deleted: true } : t)) })
+  }
+  async paymentSettings() {
+    return serverPayment()
+  }
+  async savePaymentSettings(s: PaymentSettings) {
+    const clean = normalizePaymentSettings(s)
+    await db.kv.put({ key: await paymentKey(), value: clean })
+    return clean
   }
 }

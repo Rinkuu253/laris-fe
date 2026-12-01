@@ -5,6 +5,8 @@ import { categorySchema, menuItemSchema } from '@/domain/entities/menu'
 import { employeeSchema } from '@/domain/entities/employee'
 import { receiptSettingsSchema } from '@/domain/entities/receipt-settings'
 import { tenantSchema } from '@/domain/entities/auth'
+import { diningTableSchema } from '@/domain/entities/table'
+import { defaultPaymentSettings, paymentSettingsSchema } from '@/domain/entities/payment-settings'
 import type { OutboxEntry, PullResult, PushResult } from '@/domain/entities/sync'
 import type { SyncGateway } from '@/domain/repositories'
 
@@ -16,6 +18,9 @@ const pullSchema = z.object({
   menuItems: z.array(menuItemSchema),
   employees: z.array(employeeSchema),
   receiptSettings: receiptSettingsSchema,
+  // Server lama belum mengirim dua field ini.
+  tables: z.array(diningTableSchema).default([]),
+  paymentSettings: paymentSettingsSchema.default(defaultPaymentSettings),
 })
 
 const pushSchema = z.object({

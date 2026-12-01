@@ -1,3 +1,5 @@
+import type { DiningTable } from '@/domain/entities/table'
+import { defaultPaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
 import type { Category, MenuItem } from '@/domain/entities/menu'
 import type { Employee } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
@@ -90,4 +92,17 @@ export const demoReceiptSettings: ReceiptSettings = {
   showCashier: true,
   showOrderType: true,
   showAddons: true,
+}
+
+const table = (id: string, name: string, area: string, sort: number): DiningTable => ({ id, name, area, sort, active: true, deleted: false })
+export const demoTables: DiningTable[] = [
+  ...[1, 2, 3, 4, 5, 6].map((n) => table(`t${n}`, String(n), 'Indoor', n)),
+  table('t7', 'Teras 1', 'Teras', 7),
+  table('t8', 'Teras 2', 'Teras', 8),
+]
+
+export const demoPaymentSettings: PaymentSettings = {
+  ...defaultPaymentSettings,
+  qrisLabel: 'Kopi Mat',
+  edcBanks: ['BCA', 'Mandiri'],
 }

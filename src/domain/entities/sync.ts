@@ -2,6 +2,8 @@ import type { Category, MenuItem } from './menu'
 import type { Employee } from './employee'
 import type { ReceiptSettings } from './receipt-settings'
 import type { Tenant } from './auth'
+import type { DiningTable } from './table'
+import type { PaymentSettings } from './payment-settings'
 
 export type OutboxType = 'order.paid' | 'order.voided' | 'order.refunded' | 'shift.opened' | 'shift.closed'
 export type OutboxStatus = 'pending' | 'sent' | 'failed'
@@ -33,4 +35,6 @@ export interface PullResult {
   menuItems: MenuItem[]
   employees: Employee[]
   receiptSettings: ReceiptSettings
+  tables: DiningTable[]
+  paymentSettings: PaymentSettings
 }

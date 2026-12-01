@@ -4,6 +4,7 @@ import type { Employee } from '@/domain/entities/employee'
 import type { PaidOrder } from '@/domain/entities/order'
 import type { Shift } from '@/domain/entities/shift'
 import type { OutboxEntry } from '@/domain/entities/sync'
+import type { DiningTable } from '@/domain/entities/table'
 
 export interface KvRow {
   key: string
@@ -25,6 +26,7 @@ export class LarisDb extends Dexie {
   outbox!: EntityTable<OutboxEntry, 'id'>
   sequences!: EntityTable<SequenceRow, 'key'>
   kv!: EntityTable<KvRow, 'key'>
+  diningTables!: EntityTable<DiningTable, 'id'>
 
   constructor(name = 'laris') {
     super(name)
@@ -38,6 +40,8 @@ export class LarisDb extends Dexie {
       sequences: 'key',
       kv: 'key',
     })
+    // v2: master meja (dine-in).
+    this.version(2).stores({ diningTables: 'id, sort' })
   }
 }
 

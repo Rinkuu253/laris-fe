@@ -29,5 +29,11 @@ export const employeeInputSchema = z.object({
 })
 export type EmployeeInput = z.infer<typeof employeeInputSchema>
 
+/** Ubah nama dan peran (tanpa PIN). Peran pemilik dipertahankan apa adanya. */
+export const employeeProfileSchema = z.object({
+  name: employeeInputSchema.shape.name,
+  role: roleSchema,
+})
+
 /** Peran yang boleh membuka dashboard dan pengaturan (/admin). */
 export const canManage = (role: string | undefined) => role === 'pemilik' || role === 'supervisor'

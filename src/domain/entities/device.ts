@@ -1,7 +1,14 @@
 import { z } from 'zod'
 import { idSchema } from './common'
 
-export const deviceSchema = z.object({ id: idSchema, name: z.string(), code: z.string() })
+export const deviceSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  code: z.string(),
+  /** Hanya dari GET /devices; undefined di respons daftar perangkat. */
+  lastSyncAt: z.string().nullable().optional(),
+  createdAt: z.string().optional(),
+})
 export type Device = z.infer<typeof deviceSchema>
 
 export const registerDeviceInputSchema = z.object({

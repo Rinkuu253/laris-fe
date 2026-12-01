@@ -11,6 +11,8 @@ import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { Shift } from '../entities/shift'
 import type { OutboxEntry, PullResult, PushResult } from '../entities/sync'
 import type { DashboardSummary } from '../entities/dashboard'
+import type { DiningTable, TableInput } from '../entities/table'
+import type { PaymentSettings } from '../entities/payment-settings'
 
 export interface AuthRepository {
   login(input: LoginInput): Promise<AuthSession>
@@ -21,6 +23,8 @@ export interface AuthRepository {
 export interface DeviceRepository {
   register(input: RegisterDeviceInput): Promise<DeviceRegistration>
   list(): Promise<Device[]>
+  /** Cabut perangkat: token-nya tidak bisa sinkron lagi. */
+  revoke(id: string): Promise<void>
 }
 
 /** Data master yang dibaca kasir dari salinan lokal. */
@@ -29,6 +33,8 @@ export interface CatalogRepository {
   menuItems(): Promise<MenuItem[]>
   employees(): Promise<Employee[]>
   receiptSettings(): Promise<ReceiptSettings>
+  tables(): Promise<DiningTable[]>
+  paymentSettings(): Promise<PaymentSettings>
   /** Menimpa salinan lokal dengan hasil tarik dari server. */
   applyPull(result: PullResult): Promise<void>
 }
@@ -76,4 +82,12 @@ export interface AdminRepository {
   createMenuItem(input: MenuItemInput): Promise<MenuItem>
   updateMenuItem(id: string, patch: Partial<MenuItemInput>): Promise<MenuItem>
   deleteMenuItem(id: string): Promise<void>
+  /** Meja dine-in. */
+  tables(): Promise<DiningTable[]>
+  createTable(input: TableInput): Promise<DiningTable>
+  updateTable(id: string, patch: Partial<TableInput> & { sort?: number }): Promise<DiningTable>
+  deleteTable(id: string): Promise<void>
+  /** Metode bayar, bank EDC, dan kanal ojol yang tampil di kasir. */
+  paymentSettings(): Promise<PaymentSettings>
+  savePaymentSettings(s: PaymentSettings): Promise<PaymentSettings>
 }

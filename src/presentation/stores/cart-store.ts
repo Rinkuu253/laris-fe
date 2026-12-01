@@ -43,7 +43,7 @@ export const useCartStore = create<CartState>()(
       addAddon: (id, a) => set((s) => ({ lines: cart.addAddon(s.lines, id, a) })),
       removeAddon: (id, i) => set((s) => ({ lines: cart.removeAddon(s.lines, id, i) })),
       setOrderType: (orderType, menu) =>
-        set((s) => ({ orderType, channel: orderType === 'online' ? s.channel : null, lines: cart.repriceForOrderType(s.lines, menu, orderType) })),
+        set((s) => ({ orderType, channel: orderType === 'online' ? s.channel : null, table: orderType === 'dine_in' ? s.table : null, lines: cart.repriceForOrderType(s.lines, menu, orderType) })),
       setTable: (table) => set({ table }),
       clear: () => set({ lines: [], table: null, startedAt: null, orderType: 'dine_in', channel: null }),
     }),

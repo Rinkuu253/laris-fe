@@ -10,14 +10,15 @@ import { container } from '@/di/container'
 import { calculateTotals, isPriceChanged, lineTotal } from '@/domain/usecases/calculate-totals'
 import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
 import { channelLabel, orderTypeLabel, type Channel, type OrderType } from '@/domain/entities/order'
+import { activeChannels, defaultPaymentSettings } from '@/domain/entities/payment-settings'
+import { TablePicker } from './TablePicker'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 const tints = ['bg-[#F3E7DA] text-[#7A4A1E]', 'bg-brand-soft text-brand-hover', 'bg-[#FBE9E2] text-[#9A3412]', 'bg-[#FDF3D8] text-[#7C5A06]']
-const orderTypes = (Object.keys(orderTypeLabel) as OrderType[]).map((v) => ({ value: v, label: orderTypeLabel[v] }))
-const channels = (Object.keys(channelLabel) as Channel[]).map((v) => ({ value: v, label: channelLabel[v] }))
+const allOrderTypes = (Object.keys(orderTypeLabel) as OrderType[]).map((v) => ({ value: v, label: orderTypeLabel[v] }))
 
 /**
  * Kasir depan: menu di kiri, pesanan di kanan. Bayar di depan saja (v1).
@@ -31,7 +32,12 @@ export function PosPage() {
   const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
   const menu = useMemo(() => menuRaw ?? [], [menuRaw])
   const settings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
+  const payment = useLiveQuery(() => c.catalog.paymentSettings(), []) ?? defaultPaymentSettings
+  const tables = useLiveQuery(() => c.catalog.tables(), []) ?? []
   const cart = useCartStore()
+  // Ojol dan kanal mengikuti pengaturan Metode bayar di dashboard.
+  const channels = activeChannels(payment).map((v) => ({ value: v, label: channelLabel[v] }))
+  const orderTypes = allOrderTypes.filter((o) => o.value !== 'online' || channels.length > 0 || cart.orderType === 'online')
   const cashier = useCashierStore((s) => s.cashier)
   const [cat, setCat] = useState<string>('all')
   const [q, setQ] = useState('')
@@ -124,6 +130,7 @@ export function PosPage() {
               <span className="text-[13px] text-ink-muted">{cart.lines.reduce((s, l) => s + l.qty, 0)} item</span>
             </div>
             <Segmented block size="sm" label="Tipe pesanan" value={cart.orderType} options={orderTypes} onChange={(t) => cart.setOrderType(t, menu)} />
+            {cart.orderType === 'dine_in' && <TablePicker tables={tables} value={cart.table} onChange={cart.setTable} />}
             {online && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-[13px] font-semibold text-ink-soft">Kanal ojol (input manual dari aplikasi mitra)</span>

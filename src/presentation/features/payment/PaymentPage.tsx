@@ -16,18 +16,19 @@ import { payOrder } from '@/domain/usecases/pay-order'
 import { buildReceipt } from '@/domain/usecases/build-receipt'
 import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
+import { defaultPaymentSettings, directMethods, edcReference } from '@/domain/entities/payment-settings'
 import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
-const methods: Array<{ id: PaymentMethod; label: string; sub: string }> = [
-  { id: 'cash', label: 'Tunai', sub: 'Hitung kembalian' },
-  { id: 'qris', label: 'QRIS statis', sub: 'Dicek manual' },
-  { id: 'edc', label: 'Kartu (EDC)', sub: 'Mesin terpisah' },
-]
+const methodInfo: Record<Exclude<PaymentMethod, 'ojol'>, { label: string; sub: string }> = {
+  cash: { label: 'Tunai', sub: 'Hitung kembalian' },
+  qris: { label: 'QRIS statis', sub: 'Dicek manual' },
+  edc: { label: 'Kartu (EDC)', sub: 'Mesin terpisah' },
+}
 /** Pesanan ojol dibayar lewat aplikasi mitra. */
-const ojolMethods: typeof methods = [{ id: 'ojol', label: 'Ojol', sub: 'Dibayar lewat aplikasi' }]
+const ojolMethods: Array<{ id: PaymentMethod; label: string; sub: string }> = [{ id: 'ojol', label: 'Ojol', sub: 'Dibayar lewat aplikasi' }]
 
 /** Pembayaran: tulis lokal dulu (atomik), cetak struk, lalu sinkron saat online. */
 export function PaymentPage() {
@@ -40,9 +41,14 @@ export function PaymentPage() {
   const device = useSessionStore((s) => s.device)
   const printer = usePrinterStore()
   const online = cart.orderType === 'online'
+  const payment = useLiveQuery(() => c.catalog.paymentSettings(), []) ?? defaultPaymentSettings
+  // Metode yang tampil mengikuti pengaturan Metode bayar di dashboard. Tunai selalu ada.
+  const methods = directMethods(payment).map((id) => ({ id, ...methodInfo[id as keyof typeof methodInfo] }))
   const [chosenMethod, setMethod] = useState<PaymentMethod>('cash')
-  const method: PaymentMethod = online ? 'ojol' : chosenMethod
+  const method: PaymentMethod = online ? 'ojol' : methods.some((m) => m.id === chosenMethod) ? chosenMethod : 'cash'
   const methodList = online ? ojolMethods : methods
+  const [edcBank, setEdcBank] = useState<string | null>(null)
+  const bank = edcBank && payment.edcBanks.includes(edcBank) ? edcBank : null
   // null = belum diubah kasir: ikut total (uang pas).
   const [receivedInput, setReceived] = useState<number | null>(null)
   // true = ketukan keypad berikutnya mengganti angka (setelah uang pas / uang cepat), bukan menyambung.
@@ -94,10 +100,10 @@ export function PaymentPage() {
         lines: cart.lines,
         orderType: cart.orderType,
         channel: cart.channel,
-        table: cart.table,
+        table: cart.table?.trim() || null,
         method,
         received: method === 'cash' ? received : totals.total,
-        reference: method === 'cash' ? null : reference,
+        reference: method === 'cash' ? null : method === 'edc' ? edcReference(bank, reference) : reference,
         settings,
         device,
         shiftId,
@@ -165,7 +171,7 @@ export function PaymentPage() {
           <Icon name="back" size={18} /> Kembali ke pesanan
         </Link>
         <span className="text-sm text-ink-muted">
-          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]} · {cashier?.name}
+          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]}{cart.table ? ` · Meja ${cart.table}` : ''} · {cashier?.name}
         </span>
       </header>
       <div className="flex flex-1 flex-wrap items-start gap-4 p-4 md:gap-5 md:p-5">
@@ -193,7 +199,7 @@ export function PaymentPage() {
 
         <Card className="flex min-w-0 flex-[2_1_440px] flex-col gap-4">
           <CardTitle>Metode bayar</CardTitle>
-          <div className={cn('grid gap-2.5', online ? 'grid-cols-1' : 'grid-cols-3')} role="radiogroup" aria-label="Metode bayar">
+          <div className={cn('grid gap-2.5', methodList.length === 1 ? 'grid-cols-1' : methodList.length === 2 ? 'grid-cols-2' : 'grid-cols-3')} role="radiogroup" aria-label="Metode bayar">
             {methodList.map((m) => (
               <button
                 key={m.id}
@@ -248,7 +254,7 @@ export function PaymentPage() {
           {method === 'qris' && (
             <>
               <InsetCard className="flex flex-wrap items-center gap-4">
-                <div className="flex size-24 items-center justify-center rounded-[8px] border border-line bg-card text-center text-xs font-bold text-ink-muted">QRIS statis kafe</div>
+                <div className="flex size-24 items-center justify-center rounded-[8px] border border-line bg-card p-1 text-center text-xs font-bold text-ink-muted">{payment.qrisLabel || 'QRIS statis kafe'}</div>
                 <div className="flex flex-[1_1_200px] flex-col gap-1.5 text-sm leading-normal">
                   <strong>Minta pelanggan scan QRIS di meja kasir.</strong>
                   <span className="text-ink-soft">Cek notifikasi masuk {formatRupiah(totals.total)} di HP atau aplikasi bank, lalu tekan Konfirmasi.</span>
@@ -272,6 +278,28 @@ export function PaymentPage() {
                 <strong>Gesek atau tap kartu di mesin EDC sebesar {formatRupiah(totals.total)}.</strong>
                 <span className="block text-ink-soft">Setelah mesin EDC mencetak slip berhasil, isi kode approval lalu konfirmasi.</span>
               </InsetCard>
+              {payment.edcBanks.length > 0 && (
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-semibold">Mesin EDC</span>
+                  <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Mesin EDC">
+                    {payment.edcBanks.map((b) => (
+                      <button
+                        key={b}
+                        type="button"
+                        role="radio"
+                        aria-checked={bank === b}
+                        onClick={() => setEdcBank(bank === b ? null : b)}
+                        className={cn(
+                          'h-12 min-w-[88px] cursor-pointer rounded-control border-2 px-4 text-[15px] font-extrabold select-none active:scale-[0.98]',
+                          bank === b ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-card text-ink active:bg-sunken',
+                        )}
+                      >
+                        {b}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <TextField label="Kode approval EDC" placeholder="6 digit" value={reference} onChange={(e) => setReference(e.target.value)} maxLength={40} />
             </>
           )}

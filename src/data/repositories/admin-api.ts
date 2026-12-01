@@ -8,6 +8,9 @@ const adminEmployeeSchema = employeeSchema.extend({ pinHash: employeeSchema.shap
 import { receiptSettingsSchema, type ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { DashboardSummary } from '@/domain/entities/dashboard'
 import type { AdminRepository } from '@/domain/repositories'
+import { diningTableSchema, type TableInput } from '@/domain/entities/table'
+import { paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
+import { AppError, isAppError } from '@/core/lib/result'
 import { categorySchema, menuItemSchema, type CategoryInput, type MenuItemInput } from '@/domain/entities/menu'
 
 const summarySchema = z.object({
@@ -32,6 +35,13 @@ const summarySchema = z.object({
   }),
   unsyncedDevices: z.array(z.object({ code: z.string(), lastSyncAt: z.string().nullable() })).default([]),
 })
+
+/** Pesan server dibuat dinamis; samakan dengan pesan mode lokal supaya bisa diterjemahkan. */
+const tableErrors = (e: unknown): never => {
+  if (isAppError(e) && e.code === 'TABLE_NAME_TAKEN') throw new AppError(e.code, 'Nama meja sudah dipakai', { status: e.status })
+  if (isAppError(e) && e.code === 'NOT_FOUND') throw new AppError(e.code, 'Meja tidak ditemukan', { status: e.status })
+  throw e
+}
 
 export class AdminApiRepository implements AdminRepository {
   async dashboard(from: string, to: string): Promise<DashboardSummary> {
@@ -87,5 +97,28 @@ export class AdminApiRepository implements AdminRepository {
   }
   async deleteMenuItem(id: string) {
     await http.delete(`/menu-items/${id}`)
+  }
+  async tables() {
+    const { data } = await http.get('/tables')
+    return parseResponse(z.array(diningTableSchema), data, 'meja').filter((t) => !t.deleted)
+  }
+  async createTable(input: TableInput) {
+    const { data } = await http.post('/tables', input).catch(tableErrors)
+    return parseResponse(diningTableSchema, data, 'meja')
+  }
+  async updateTable(id: string, patch: Partial<TableInput> & { sort?: number }) {
+    const { data } = await http.patch(`/tables/${id}`, patch).catch(tableErrors)
+    return parseResponse(diningTableSchema, data, 'meja')
+  }
+  async deleteTable(id: string) {
+    await http.delete(`/tables/${id}`).catch(tableErrors)
+  }
+  async paymentSettings() {
+    const { data } = await http.get('/settings/payment')
+    return parseResponse(paymentSettingsSchema, data, 'pengaturan pembayaran')
+  }
+  async savePaymentSettings(s: PaymentSettings) {
+    const { data } = await http.put('/settings/payment', s)
+    return parseResponse(paymentSettingsSchema, data, 'pengaturan pembayaran')
   }
 }

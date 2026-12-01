@@ -1,0 +1,197 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Badge, Button, Card, Dialog, Icon, Switch, TextField } from '../../components/ui'
+import { ErrorBox } from '../auth/LoginPage'
+import { ConfirmDialog, FormButtons, PageHeader, SearchBox } from './shared'
+import { useSyncStore } from '../../stores/sync-store'
+import { container } from '@/di/container'
+import { tableInputSchema, type DiningTable, type TableInput } from '@/domain/entities/table'
+import { errorMessage } from '@/core/lib/result'
+import { cn } from '@/core/lib/cn'
+import { useT, useTErr } from '../../i18n/useT'
+
+type Target = { mode: 'new' } | { mode: 'edit'; table: DiningTable }
+
+/** Master meja dine-in. Kasir memilih meja dari daftar ini saat pesanan "Makan di sini". */
+export function TablesPage() {
+  const t = useT()
+  const te = useTErr()
+  const [list, setList] = useState<DiningTable[]>([])
+  const [error, setError] = useState<string | null>(null)
+  const [q, setQ] = useState('')
+  const [dialog, setDialog] = useState<Target | null>(null)
+  const [del, setDel] = useState<DiningTable | null>(null)
+
+  const load = useCallback(() => {
+    container().admin.tables().then(setList).catch((e) => setError(errorMessage(e)))
+  }, [])
+  useEffect(load, [load])
+
+  const after = () => {
+    setError(null)
+    load()
+    void useSyncStore.getState().syncNow({ pull: true })
+  }
+  const run = async (fn: () => Promise<unknown>) => {
+    try {
+      await fn()
+      after()
+    } catch (e) {
+      setError(errorMessage(e))
+    }
+  }
+
+  const visible = useMemo(() => {
+    const k = q.trim().toLowerCase()
+    return list.filter((x) => !k || x.name.toLowerCase().includes(k) || (x.area ?? '').toLowerCase().includes(k))
+  }, [list, q])
+
+  const move = (i: number, j: number) =>
+    run(async () => {
+      const order = list.map((x) => x.id)
+      ;[order[i], order[j]] = [order[j], order[i]]
+      const admin = container().admin
+      await Promise.all(order.map((id, k) => (list.find((x) => x.id === id)!.sort !== k + 1 ? admin.updateTable(id, { sort: k + 1 }) : null)))
+    })
+
+  return (
+    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+      <PageHeader
+        title={t('tbl.title')}
+        sub={t('tbl.sub')}
+        action={
+          <Button size="lg" onClick={() => setDialog({ mode: 'new' })}>
+            <Icon name="plus" /> {t('tbl.add')}
+          </Button>
+        }
+      />
+      {error && <ErrorBox text={te(error)!} />}
+      {list.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <SearchBox value={q} onChange={setQ} label={t('tbl.search')} />
+          <span className="text-sm text-ink-muted">{t('tbl.count', { active: list.filter((x) => x.active).length, total: list.length })}</span>
+        </div>
+      )}
+      <Card className="overflow-x-auto p-0">
+        <table className="w-full min-w-[640px] border-collapse text-[15px]">
+          <thead>
+            <tr className="text-left text-[13px] text-ink-muted">
+              <th className="px-[18px] py-3.5 font-bold">{t('tbl.col.name')}</th>
+              <th className="px-[18px] py-3.5 font-bold">{t('tbl.col.area')}</th>
+              <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
+              <th className="px-[18px] py-3.5">
+                <span className="sr-only">{t('common.actions')}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {visible.map((x) => {
+              const i = list.indexOf(x)
+              return (
+                <tr key={x.id} className="border-t border-line-soft">
+                  <td className="px-[18px] py-3 font-bold">{x.name}</td>
+                  <td className="px-[18px] py-3 text-ink-soft">{x.area ?? '—'}</td>
+                  <td className="px-[18px] py-3">
+                    <button
+                      type="button"
+                      aria-pressed={x.active}
+                      onClick={() => run(() => container().admin.updateTable(x.id, { active: !x.active }))}
+                      className="flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
+                      title={t('menu.tapToChange')}
+                    >
+                      <Badge tone={x.active ? 'success' : 'neutral'}>{x.active ? t('tbl.active') : t('tbl.inactive')}</Badge>
+                    </button>
+                  </td>
+                  <td className="px-[18px] py-2 text-right whitespace-nowrap">
+                    {!q && (
+                      <>
+                        <MoveButton label={t('tbl.moveUp', { name: x.name })} up disabled={i === 0} onClick={() => move(i, i - 1)} />
+                        <MoveButton label={t('tbl.moveDown', { name: x.name })} disabled={i === list.length - 1} onClick={() => move(i, i + 1)} />{' '}
+                      </>
+                    )}
+                    <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: 'edit', table: x })}>
+                      {t('common.edit')}
+                    </Button>{' '}
+                    <Button variant="danger" size="sm" onClick={() => setDel(x)}>
+                      {t('common.delete')}
+                    </Button>
+                  </td>
+                </tr>
+              )
+            })}
+            {visible.length === 0 && (
+              <tr>
+                <td colSpan={4} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                  {list.length ? t('tbl.noMatch') : t('tbl.empty')}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+      <Dialog open={!!dialog} onClose={() => setDialog(null)} title={dialog?.mode === 'edit' ? t('tbl.editTitle', { name: dialog.table.name }) : t('tbl.add')}>
+        {dialog && <TableForm key={dialog.mode === 'edit' ? dialog.table.id : 'new'} target={dialog} onClose={() => setDialog(null)} onDone={after} />}
+      </Dialog>
+      <ConfirmDialog
+        open={!!del}
+        title={t('tbl.delTitle', { name: del?.name ?? '' })}
+        description={t('tbl.delDesc')}
+        confirmLabel={t('common.delete')}
+        onClose={() => setDel(null)}
+        onConfirm={() => del && run(() => container().admin.deleteTable(del.id))}
+      />
+    </div>
+  )
+}
+
+function MoveButton({ label, up, disabled, onClick }: { label: string; up?: boolean; disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="inline-flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent align-middle text-ink-soft hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30"
+    >
+      <Icon name="back" size={18} className={cn(up ? 'rotate-90' : '-rotate-90')} />
+    </button>
+  )
+}
+
+function TableForm({ target, onClose, onDone }: { target: Target; onClose: () => void; onDone: () => void }) {
+  const t = useT()
+  const te = useTErr()
+  const [v, setV] = useState<{ name: string; area: string; active: boolean }>(
+    target.mode === 'edit' ? { name: target.table.name, area: target.table.area ?? '', active: target.table.active } : { name: '', area: '', active: true },
+  )
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const r = tableInputSchema.safeParse(v)
+    if (!r.success) return setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])))
+    setErrors({})
+    setBusy(true)
+    try {
+      const a = container().admin
+      const input: TableInput = r.data
+      if (target.mode === 'edit') await a.updateTable(target.table.id, input)
+      else await a.createTable(input)
+      onDone()
+      onClose()
+    } catch (x) {
+      setErr(errorMessage(x))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <TextField label={t('tbl.col.name')} placeholder={t('tbl.namePlaceholder')} value={v.name} maxLength={20} onChange={(e) => setV({ ...v, name: e.target.value })} error={te(errors.name)} autoFocus />
+      <TextField label={t('tbl.areaOptional')} placeholder={t('tbl.areaPlaceholder')} value={v.area} maxLength={30} onChange={(e) => setV({ ...v, area: e.target.value })} error={te(errors.area)} />
+      <Switch label={t('tbl.active')} hint={t('tbl.activeHint')} checked={v.active} onChange={(on) => setV({ ...v, active: on })} />
+      {err && <ErrorBox text={te(err)!} />}
+      <FormButtons onClose={onClose} busy={busy} label={t('common.save')} />
+    </form>
+  )
+}

@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
-import { Badge, Button, Card, Dialog, InsetCard, SelectField, TextField } from '../../components/ui'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Badge, Button, Card, Dialog, InsetCard, Segmented, SelectField, TextField } from '../../components/ui'
+import { FormButtons, SearchBox } from './shared'
 import { ErrorBox } from '../auth/LoginPage'
 import { useZodForm } from '../../hooks/useZodForm'
 import { container } from '@/di/container'
-import { employeeInputSchema, pinSchema, type Employee } from '@/domain/entities/employee'
+import { employeeInputSchema, employeeProfileSchema, pinSchema, type Employee } from '@/domain/entities/employee'
 import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
 import { useT, useTErr } from '../../i18n/useT'
@@ -16,6 +17,13 @@ export function EmployeesPage() {
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [resetFor, setResetFor] = useState<Employee | null>(null)
+  const [editFor, setEditFor] = useState<Employee | null>(null)
+  const [q, setQ] = useState('')
+  const [status, setStatus] = useState<'all' | 'active' | 'inactive'>('active')
+  const visible = useMemo(() => {
+    const k = q.trim().toLowerCase()
+    return list.filter((e) => (status === 'all' || e.active === (status === 'active')) && (!k || e.name.toLowerCase().includes(k)))
+  }, [list, q, status])
 
   const load = useCallback(() => {
     container().admin.employees().then(setList).catch((e) => setError(errorMessage(e)))
@@ -48,6 +56,20 @@ export function EmployeesPage() {
         </Button>
       </header>
       {error && <ErrorBox text={te(error)!} />}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchBox value={q} onChange={setQ} label={t('emp.search')} />
+        <Segmented
+          size="sm"
+          label={t('common.status')}
+          value={status}
+          onChange={setStatus}
+          options={[
+            { value: 'active', label: t('emp.active') },
+            { value: 'inactive', label: t('emp.inactive') },
+            { value: 'all', label: t('emp.all') },
+          ]}
+        />
+      </div>
       <Card className="overflow-x-auto p-0">
         <table className="w-full min-w-[640px] border-collapse text-[15px]">
           <thead>
@@ -62,7 +84,7 @@ export function EmployeesPage() {
             </tr>
           </thead>
           <tbody>
-            {list.map((e) => (
+            {visible.map((e) => (
               <tr key={e.id} className="border-t border-line-soft">
                 <td className="px-[18px] py-3.5 font-bold">{e.name}</td>
                 <td className="px-[18px] py-3.5">
@@ -71,6 +93,9 @@ export function EmployeesPage() {
                 <td className="px-[18px] py-3.5 tracking-[0.2em] text-ink-soft">••••</td>
                 <td className={e.active ? 'px-[18px] py-3.5 text-sm font-bold text-success' : 'px-[18px] py-3.5 text-sm font-bold text-ink-muted'}>{e.active ? t('emp.active') : t('emp.inactive')}</td>
                 <td className="px-[18px] py-2.5 text-right whitespace-nowrap">
+                  <Button variant="secondary" size="sm" onClick={() => setEditFor(e)}>
+                    {t('common.edit')}
+                  </Button>{' '}
                   <Button variant="secondary" size="sm" onClick={() => setResetFor(e)}>
                     {t('emp.resetPin')}
                   </Button>{' '}
@@ -82,6 +107,13 @@ export function EmployeesPage() {
                 </td>
               </tr>
             ))}
+            {visible.length === 0 && (
+              <tr>
+                <td colSpan={5} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                  {t('emp.noMatch')}
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </Card>
@@ -101,7 +133,53 @@ export function EmployeesPage() {
       </Card>
       <AddDialog open={adding} onClose={() => setAdding(false)} onDone={after} />
       <ResetDialog employee={resetFor} onClose={() => setResetFor(null)} onDone={after} />
+      <Dialog open={!!editFor} onClose={() => setEditFor(null)} title={t('emp.editTitle', { name: editFor?.name ?? '' })}>
+        {editFor && <EditForm key={editFor.id} employee={editFor} onClose={() => setEditFor(null)} onDone={after} />}
+      </Dialog>
     </div>
+  )
+}
+
+/** Ubah nama dan peran. Peran pemilik tidak bisa diubah dari sini (pemilik terikat akun email). */
+function EditForm({ employee, onClose, onDone }: { employee: Employee; onClose: () => void; onDone: () => void }) {
+  const t = useT()
+  const te = useTErr()
+  const [name, setName] = useState(employee.name)
+  const [role, setRole] = useState(employee.role)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const [err, setErr] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const isOwner = employee.role === 'pemilik'
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const r = employeeProfileSchema.safeParse({ name, role })
+    if (!r.success) return setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])))
+    setErrors({})
+    setBusy(true)
+    try {
+      await container().admin.updateEmployee(employee.id, isOwner ? { name: r.data.name } : { name: r.data.name, role: r.data.role as 'kasir' | 'supervisor' })
+      onDone()
+      onClose()
+    } catch (x) {
+      setErr(errorMessage(x))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
+      <TextField label={t('common.name')} value={name} maxLength={30} onChange={(e) => setName(e.target.value)} error={te(errors.name)} autoFocus />
+      {isOwner ? (
+        <InsetCard className="text-sm text-ink-soft">{t('emp.ownerRoleFixed')}</InsetCard>
+      ) : (
+        <SelectField label={t('emp.col.role')} value={role} onChange={(e) => setRole(e.target.value as 'kasir' | 'supervisor')}>
+          <option value="kasir">{t('role.kasir')}</option>
+          <option value="supervisor">{t('role.supervisor')}</option>
+        </SelectField>
+      )}
+      {err && <ErrorBox text={te(err)!} />}
+      <FormButtons onClose={onClose} busy={busy} label={t('common.save')} />
+    </form>
   )
 }
 
