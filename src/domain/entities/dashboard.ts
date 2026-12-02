@@ -21,6 +21,8 @@ export interface DashboardSummary {
     priceChangedDiff: number
     voidCount: number
     voidAmount: number
+    /** Jumlah potongan diskon item + transaksi. */
+    discountTotal: number
   }
   unsyncedDevices: { code: string; lastSyncAt: string | null }[]
 }

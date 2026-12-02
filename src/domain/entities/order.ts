@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { idSchema, nonNegativeRupiah, rupiahSchema } from './common'
+import { appliedDiscountSchema, type AppliedDiscount } from './discount'
 
 export const orderTypeSchema = z.enum(['dine_in', 'take_away', 'online'])
 export type OrderType = z.infer<typeof orderTypeSchema>
@@ -38,6 +39,8 @@ export const orderLineSchema = z.object({
   qty: z.number().int().min(1),
   note: z.string().max(80).nullable(),
   addons: z.array(lineAddonSchema),
+  /** Diskon baris (opsional). Order lama tidak punya kolom ini. */
+  discount: appliedDiscountSchema.nullable().optional(),
 })
 export type OrderLine = z.infer<typeof orderLineSchema>
 
@@ -52,7 +55,12 @@ export const paymentSchema = z.object({
 export type Payment = z.infer<typeof paymentSchema>
 
 export const totalsSchema = z.object({
+  /** Jumlah baris (sudah dipotong diskon item) dikurangi diskon transaksi. Sama dengan order.subtotal di server. */
   subtotal: nonNegativeRupiah,
+  /** Potongan diskon transaksi. */
+  discount: nonNegativeRupiah,
+  /** Jumlah potongan diskon item (informasi; sudah termasuk di subtotal). */
+  itemDiscount: nonNegativeRupiah,
   serviceCharge: nonNegativeRupiah,
   tax: nonNegativeRupiah,
   rounding: rupiahSchema,
@@ -76,6 +84,8 @@ export interface PaidOrder extends Totals {
   channel: Channel | null
   table: string | null
   lines: OrderLine[]
+  /** Diskon transaksi yang dipakai (nama disalin). Order lama tidak punya. */
+  orderDiscount?: AppliedDiscount | null
   payments: Payment[]
   createdAt: string
   paidAt: string

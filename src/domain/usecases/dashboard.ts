@@ -1,6 +1,6 @@
 import type { DashboardSummary } from '../entities/dashboard'
 import type { Channel, PaidOrder, PaymentMethod } from '../entities/order'
-import { isPriceChanged, lineTotal } from './calculate-totals'
+import { isPriceChanged, lineDiscount, lineTotal } from './calculate-totals'
 import { isoDate } from '@/core/lib/date'
 
 /**
@@ -28,6 +28,7 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
   let customCount = 0
   let priceChangedCount = 0
   let priceChangedDiff = 0
+  let discountTotal = 0
   const days = new Set<string>()
 
   for (const o of inRange) {
@@ -35,6 +36,7 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     const key = isoDate(d)
     days.add(key)
     daily.set(key, (daily.get(key) ?? 0) + netRevenue(o))
+    discountTotal += o.discount ?? 0
     const hk = `${d.getDay()}:${d.getHours()}`
     heat.set(hk, (heat.get(hk) ?? 0) + 1)
     if (o.channel) {
@@ -47,6 +49,7 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     }
     for (const l of o.lines) {
       const t = lineTotal(l)
+      discountTotal += lineDiscount(l)
       const name = l.isCustom ? 'Item custom' : l.name
       const cur = items.get(name) ?? { name, qty: 0, omzet: 0, isCustom: l.isCustom }
       items.set(name, { ...cur, qty: cur.qty + l.qty, omzet: cur.omzet + t })
@@ -81,7 +84,7 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     }),
     payments: [...pays.entries()].map(([method, v]) => ({ method, ...v })),
     channels: [...chans.entries()].map(([channel, v]) => ({ channel, ...v })),
-    review: { customCount, customAmount, priceChangedCount, priceChangedDiff, voidCount: 0, voidAmount: 0 },
+    review: { customCount, customAmount, priceChangedCount, priceChangedDiff, voidCount: 0, voidAmount: 0, discountTotal },
     unsyncedDevices: [],
   }
 }

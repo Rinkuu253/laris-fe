@@ -23,6 +23,9 @@ export const router = createBrowserRouter([
       // Halaman pemilik dimuat terpisah agar layar kasir tetap ringan.
       { index: true, lazy: () => import('../features/dashboard/DashboardPage').then((m) => ({ Component: m.DashboardPage })) },
       { path: 'menu', lazy: () => import('../features/settings/MenuPage').then((m) => ({ Component: m.MenuPage })) },
+      { path: 'addon', lazy: () => import('../features/settings/AddonsPage').then((m) => ({ Component: m.AddonsPage })) },
+      { path: 'diskon', lazy: () => import('../features/settings/DiscountsPage').then((m) => ({ Component: m.DiscountsPage })) },
+      { path: 'outlet', lazy: () => import('../features/settings/OutletProfilePage').then((m) => ({ Component: m.OutletProfilePage })) },
       { path: 'meja', lazy: () => import('../features/settings/TablesPage').then((m) => ({ Component: m.TablesPage })) },
       { path: 'pembayaran', lazy: () => import('../features/settings/PaymentSettingsPage').then((m) => ({ Component: m.PaymentSettingsPage })) },
       { path: 'perangkat', lazy: () => import('../features/settings/DevicesPage').then((m) => ({ Component: m.DevicesPage })) },

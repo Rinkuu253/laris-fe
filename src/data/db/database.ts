@@ -1,5 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Category, MenuItem } from '@/domain/entities/menu'
+import type { Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
+import type { Discount } from '@/domain/entities/discount'
 import type { Employee } from '@/domain/entities/employee'
 import type { PaidOrder } from '@/domain/entities/order'
 import type { Shift } from '@/domain/entities/shift'
@@ -27,6 +28,8 @@ export class LarisDb extends Dexie {
   sequences!: EntityTable<SequenceRow, 'key'>
   kv!: EntityTable<KvRow, 'key'>
   diningTables!: EntityTable<DiningTable, 'id'>
+  sharedAddons!: EntityTable<SharedAddon, 'id'>
+  discounts!: EntityTable<Discount, 'id'>
 
   constructor(name = 'laris') {
     super(name)
@@ -42,6 +45,8 @@ export class LarisDb extends Dexie {
     })
     // v2: master meja (dine-in).
     this.version(2).stores({ diningTables: 'id, sort' })
+    // v3: add-on bersama dan diskon.
+    this.version(3).stores({ sharedAddons: 'id, sort', discounts: 'id, sort' })
   }
 }
 

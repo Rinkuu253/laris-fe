@@ -1,6 +1,7 @@
 import { uuidv7 } from '@/core/lib/id'
 import type { MenuItem } from '../entities/menu'
 import type { LineAddon, OrderLine, OrderType } from '../entities/order'
+import type { AppliedDiscount } from '../entities/discount'
 
 /**
  * Operasi keranjang murni (tanpa efek samping). Store Zustand memanggil ini
@@ -27,7 +28,7 @@ export function addMenuItem(lines: OrderLine[], item: MenuItem, orderType: Order
   const price = priceFor(item, orderType)
   // Gabungkan ke baris yang sama bila item menu belum diberi add-on/ubah harga.
   const idx = lines.findIndex(
-    (l) => l.menuItemId === item.id && l.addons.length === 0 && l.unitPrice === price && !l.note,
+    (l) => l.menuItemId === item.id && l.addons.length === 0 && l.unitPrice === price && !l.note && !l.discount,
   )
   if (idx >= 0) return lines.map((l, i) => (i === idx ? { ...l, qty: l.qty + 1 } : l))
   return [
@@ -72,6 +73,10 @@ export const changeQty = (lines: OrderLine[], lineId: string, delta: number): Or
 
 export const setUnitPrice = (lines: OrderLine[], lineId: string, price: number): OrderLine[] =>
   lines.map((l) => (l.id === lineId ? { ...l, unitPrice: price } : l))
+
+/** Pasang atau lepas (null) diskon satu baris. */
+export const setLineDiscount = (lines: OrderLine[], lineId: string, discount: AppliedDiscount | null): OrderLine[] =>
+  lines.map((l) => (l.id === lineId ? { ...l, discount } : l))
 
 export const addAddon = (lines: OrderLine[], lineId: string, addon: LineAddon): OrderLine[] =>
   lines.map((l) => (l.id === lineId ? { ...l, addons: [...l.addons, addon] } : l))

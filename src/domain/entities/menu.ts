@@ -4,6 +4,24 @@ import { idSchema, nonNegativeRupiah } from './common'
 export const addonSchema = z.object({ id: idSchema, name: z.string(), price: nonNegativeRupiah })
 export type Addon = z.infer<typeof addonSchema>
 
+/** Add-on bersama: satu master, dipasang ke banyak menu lewat MenuItem.addonIds. Sesuai GET /addons. */
+export const sharedAddonSchema = z.object({
+  id: idSchema,
+  name: z.string(),
+  price: nonNegativeRupiah,
+  available: z.boolean().default(true),
+  sort: z.number().int().default(0),
+  deleted: z.boolean().default(false),
+})
+export type SharedAddon = z.infer<typeof sharedAddonSchema>
+
+export const sharedAddonInputSchema = z.object({
+  name: z.string().trim().min(1, 'Nama add-on wajib diisi').max(30, 'Maksimal 30 huruf'),
+  price: nonNegativeRupiah,
+  available: z.boolean(),
+})
+export type SharedAddonInput = z.infer<typeof sharedAddonInputSchema>
+
 export const categorySchema = z.object({
   id: idSchema,
   name: z.string(),
@@ -21,7 +39,10 @@ export const menuItemSchema = z.object({
   onlinePrice: nonNegativeRupiah.nullable().default(null),
   available: z.boolean(),
   deleted: z.boolean().default(false),
+  /** Add-on khusus menu ini. */
   addons: z.array(addonSchema).default([]),
+  /** Add-on bersama yang tampil untuk menu ini. */
+  addonIds: z.array(idSchema).default([]),
 })
 export type MenuItem = z.infer<typeof menuItemSchema>
 
@@ -46,5 +67,20 @@ export const menuItemInputSchema = z.object({
       price: nonNegativeRupiah,
     }),
   ),
+  addonIds: z.array(z.string()),
 })
 export type MenuItemInput = z.infer<typeof menuItemInputSchema>
+
+/**
+ * Add-on yang ditawarkan kasir untuk satu menu: add-on bersama yang dipasang (urut sesuai master,
+ * hanya yang tersedia) lalu add-on khusus menu itu.
+ */
+export function addonsForItem(item: Pick<MenuItem, 'addons' | 'addonIds'> | undefined, shared: SharedAddon[]): Addon[] {
+  if (!item) return []
+  const ids = new Set(item.addonIds ?? [])
+  const fromShared = shared
+    .filter((a) => ids.has(a.id) && a.available && !a.deleted)
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
+    .map((a) => ({ id: a.id, name: a.name, price: a.price }))
+  return [...fromShared, ...item.addons]
+}

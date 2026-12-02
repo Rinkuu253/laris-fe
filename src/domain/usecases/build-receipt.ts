@@ -4,6 +4,8 @@ import type { PaidOrder } from '../entities/order'
 import { channelLabel, orderTypeLabel, paymentMethodLabel } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { ReceiptLine } from '../services/printer'
+import { contactLine, type OutletProfile } from '../entities/outlet-profile'
+import { lineDiscount } from './calculate-totals'
 
 /** Satu baris struk 58mm muat 32 karakter (80mm: 48). */
 export const COLS_58 = 32
@@ -42,17 +44,27 @@ export function pairLine(left: string, right: string, width: number): string {
   return l + ' '.repeat(Math.max(1, width - l.length - right.length)) + right
 }
 
-/** Menyusun struk sebagai daftar baris; dipakai untuk pratinjau layar dan printer ESC/POS. */
-export function buildReceipt(order: PaidOrder, s: ReceiptSettings, width = COLS_58): ReceiptLine[] {
+type OutletLines = Pick<OutletProfile, 'name' | 'address' | 'phone' | 'social' | 'npwp'>
+
+/** Kepala struk: identitas outlet (dari Profil outlet) lalu teks header (dari pengaturan struk). */
+export function receiptHeader(outlet: OutletLines, header: string, width = COLS_58): ReceiptLine[] {
   const L: ReceiptLine[] = []
   const center = (t: string, bold = false, big = false) =>
     wrapText(t, width).forEach((x) => L.push({ kind: 'text', text: x, align: 'center', bold, big }))
+  center(outlet.name.toUpperCase(), true, true)
+  if (outlet.address) center(outlet.address)
+  const contact = contactLine(outlet)
+  if (contact) center(contact)
+  if (outlet.npwp) center(`NPWP ${outlet.npwp}`)
+  if (header) center(header)
+  return L
+}
 
-  center(s.name.toUpperCase(), true, true)
-  if (s.address) center(s.address)
-  if (s.contact) center(s.contact)
-  if (s.npwp) center(`NPWP ${s.npwp}`)
-  if (s.header) center(s.header)
+/** Menyusun struk sebagai daftar baris; dipakai untuk pratinjau layar dan printer ESC/POS. */
+export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: OutletLines, width = COLS_58): ReceiptLine[] {
+  const L: ReceiptLine[] = receiptHeader(outlet, s.header, width)
+  const center = (t: string, bold = false, big = false) =>
+    wrapText(t, width).forEach((x) => L.push({ kind: 'text', text: x, align: 'center', bold, big }))
   L.push({ kind: 'divider' })
 
   const paid = new Date(order.paidAt)
@@ -67,6 +79,8 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, width = COLS_
     if (s.showAddons) {
       for (const a of line.addons) L.push({ kind: 'pair', left: `  + ${a.name}`, right: formatPlain(a.price * line.qty) })
     }
+    const cut = lineDiscount(line)
+    if (cut) L.push({ kind: 'pair', left: `  Diskon ${line.discount!.name}`, right: `-${formatPlain(cut)}` })
     if (line.note) wrapText(`  * ${line.note}`, width).forEach((t) => L.push({ kind: 'text', text: t }))
   }
   if (!s.showAddons) {
@@ -75,7 +89,9 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, width = COLS_
   }
   L.push({ kind: 'divider' })
 
-  L.push({ kind: 'pair', left: 'Subtotal', right: formatPlain(order.subtotal) })
+  const orderCut = order.discount ?? 0
+  L.push({ kind: 'pair', left: 'Subtotal', right: formatPlain(order.subtotal + orderCut) })
+  if (orderCut) L.push({ kind: 'pair', left: `Diskon ${order.orderDiscount?.name ?? ''}`.trim(), right: `-${formatPlain(orderCut)}` })
   if (order.serviceCharge) L.push({ kind: 'pair', left: `Service ${s.servicePct}%`, right: formatPlain(order.serviceCharge) })
   if (order.tax && !order.taxIncluded) L.push({ kind: 'pair', left: `${s.taxType} ${s.taxPct}%`, right: formatPlain(order.tax) })
   if (order.rounding) L.push({ kind: 'pair', left: 'Pembulatan', right: formatPlain(order.rounding) })

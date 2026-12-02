@@ -1,6 +1,8 @@
 import type { DiningTable } from '@/domain/entities/table'
 import { defaultPaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
-import type { Category, MenuItem } from '@/domain/entities/menu'
+import type { Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
+import type { Discount } from '@/domain/entities/discount'
+import type { OutletProfile } from '@/domain/entities/outlet-profile'
 import type { Employee } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import { hashPin } from '@/core/lib/crypto'
@@ -16,12 +18,16 @@ export const demoCategories: Category[] = [
   { id: 'snack', name: 'Snack', sort: 4, deleted: false },
 ]
 
-const shot = { id: 'a-shot', name: 'Extra shot', price: 5000 }
-const oat = { id: 'a-oat', name: 'Oat milk', price: 6000 }
+/** Add-on bersama: dipakai banyak menu kopi/susu. */
+export const demoSharedAddons: SharedAddon[] = [
+  { id: 'a-shot', name: 'Extra shot', price: 5000, available: true, sort: 1, deleted: false },
+  { id: 'a-oat', name: 'Oat milk', price: 6000, available: true, sort: 2, deleted: false },
+  { id: 'a-less', name: 'Less sugar', price: 0, available: true, sort: 3, deleted: false },
+]
 const cheese = { id: 'a-keju', name: 'Extra keju', price: 5000 }
 const egg = { id: 'a-telur', name: 'Telur ceplok', price: 5000 }
 
-const m = (id: string, name: string, price: number, categoryId: string, addons = [] as MenuItem['addons'], available = true): MenuItem => ({
+const m = (id: string, name: string, price: number, categoryId: string, addons = [] as MenuItem['addons'], available = true, addonIds: string[] = []): MenuItem => ({
   id,
   name,
   price,
@@ -29,16 +35,17 @@ const m = (id: string, name: string, price: number, categoryId: string, addons =
   onlinePrice: Math.round((price * 1.2) / 1000) * 1000,
   categoryId,
   addons,
+  addonIds,
   available,
   deleted: false,
 })
 
 export const demoMenu: MenuItem[] = [
-  m('m1', 'Kopi Susu Gula Aren', 22000, 'kopi', [shot, oat]),
-  m('m2', 'Americano', 20000, 'kopi', [shot]),
-  m('m3', 'Cafe Latte', 25000, 'kopi', [shot, oat]),
-  m('m4', 'Matcha Latte', 28000, 'nonkopi', [oat]),
-  m('m5', 'Es Teh Manis', 10000, 'nonkopi'),
+  m('m1', 'Kopi Susu Gula Aren', 22000, 'kopi', [], true, ['a-shot', 'a-oat', 'a-less']),
+  m('m2', 'Americano', 20000, 'kopi', [], true, ['a-shot', 'a-less']),
+  m('m3', 'Cafe Latte', 25000, 'kopi', [], true, ['a-shot', 'a-oat', 'a-less']),
+  m('m4', 'Matcha Latte', 28000, 'nonkopi', [], true, ['a-oat', 'a-less']),
+  m('m5', 'Es Teh Manis', 10000, 'nonkopi', [], true, ['a-less']),
   m('m6', 'Croissant Butter', 22000, 'snack', [cheese]),
   m('m7', 'Roti Bakar Cokelat', 20000, 'snack', [cheese]),
   m('m8', 'Nasi Goreng Kampung', 32000, 'makanan', [egg]),
@@ -73,13 +80,23 @@ export async function demoEmployees(ownerName = 'Mat'): Promise<Employee[]> {
   )
 }
 
-export const demoReceiptSettings: ReceiptSettings = {
-  logoUrl: null,
-  printLogo: true,
+export const demoOutletProfile: OutletProfile = {
   name: 'Kopi Mat',
   address: 'Jl. Contoh No. 12, Bandung',
-  contact: 'IG @kopimat · 0812-0000-0000',
+  phone: '0812-0000-0000',
+  social: 'IG @kopimat',
+  email: '',
   npwp: '',
+  logoUrl: null,
+}
+
+export const demoDiscounts: Discount[] = [
+  { id: 'd-member', name: 'Member 10%', kind: 'percent', value: 10, scope: 'order', maxAmount: 25000, active: true, sort: 1, deleted: false },
+  { id: 'd-happy', name: 'Happy hour', kind: 'amount', value: 5000, scope: 'item', maxAmount: null, active: true, sort: 2, deleted: false },
+]
+
+export const demoReceiptSettings: ReceiptSettings = {
+  printLogo: true,
   header: 'Buka setiap hari 08.00-23.00',
   footer: 'Terima kasih sudah mampir!\nWi-Fi: KopiMat / ngopidulu',
   serviceOn: true,

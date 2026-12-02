@@ -3,11 +3,12 @@ import { Badge, Button, Card, CardTitle, Dialog, Icon, MoneyField, SelectField, 
 import { ErrorBox } from '../auth/LoginPage'
 import { useSyncStore } from '../../stores/sync-store'
 import { container } from '@/di/container'
-import { categoryInputSchema, menuItemInputSchema, type Category, type MenuItem, type MenuItemInput } from '@/domain/entities/menu'
+import { categoryInputSchema, menuItemInputSchema, type Category, type MenuItem, type MenuItemInput, type SharedAddon } from '@/domain/entities/menu'
 import { formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 import { useT, useTErr } from '../../i18n/useT'
+import { Link } from 'react-router-dom'
 
 type ItemTarget = { mode: 'new' } | { mode: 'edit'; item: MenuItem }
 type CatTarget = { mode: 'new' } | { mode: 'edit'; cat: Category }
@@ -19,6 +20,7 @@ export function MenuPage() {
   const te = useTErr()
   const [cats, setCats] = useState<Category[]>([])
   const [items, setItems] = useState<MenuItem[]>([])
+  const [shared, setShared] = useState<SharedAddon[]>([])
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
@@ -28,10 +30,11 @@ export function MenuPage() {
 
   const load = useCallback(() => {
     const a = container().admin
-    Promise.all([a.categories(), a.menuItems()])
-      .then(([c, m]) => {
+    Promise.all([a.categories(), a.menuItems(), a.sharedAddons()])
+      .then(([c, m, sh]) => {
         setCats(c)
         setItems(m)
+        setShared(sh)
       })
       .catch((e) => setError(errorMessage(e)))
   }, [])
@@ -134,7 +137,7 @@ export function MenuPage() {
               <tr key={m.id} className="border-t border-line-soft">
                 <td className="px-[18px] py-3">
                   <span className="block font-bold">{m.name}</span>
-                  {m.addons.length > 0 && <span className="text-[13px] text-ink-muted">{t('menu.addons', { list: m.addons.map((a) => a.name).join(', ') })}</span>}
+                  {addonNames(m, shared).length > 0 && <span className="text-[13px] text-ink-muted">{t('menu.addons', { list: addonNames(m, shared).join(', ') })}</span>}
                 </td>
                 <td className="px-[18px] py-3 text-ink-soft">{catName(m.categoryId)}</td>
                 <td className="px-[18px] py-3 text-right font-semibold whitespace-nowrap">{formatRupiah(m.price)}</td>
@@ -171,7 +174,7 @@ export function MenuPage() {
         </table>
       </Card>
 
-      <ItemDialog target={itemDialog} cats={cats} defaultCat={filter !== 'all' ? filter : cats[0]?.id} onClose={() => setItemDialog(null)} onDone={after} />
+      <ItemDialog target={itemDialog} cats={cats} shared={shared} defaultCat={filter !== 'all' ? filter : cats[0]?.id} onClose={() => setItemDialog(null)} onDone={after} />
       <CategoryDialog target={catDialog} onClose={() => setCatDialog(null)} onDone={after} />
       <Dialog
         open={!!del}
@@ -201,6 +204,12 @@ export function MenuPage() {
       </Dialog>
     </div>
   )
+}
+
+/** Nama add-on bersama (urut master) lalu add-on khusus menu. */
+function addonNames(m: MenuItem, shared: SharedAddon[]) {
+  const ids = new Set(m.addonIds ?? [])
+  return [...shared.filter((a) => ids.has(a.id)).map((a) => a.name), ...m.addons.map((a) => a.name)]
 }
 
 async function swapSort(cats: Category[], i: number, j: number) {
@@ -270,22 +279,22 @@ function CategoryForm({ target, onClose, onDone }: { target: CatTarget; onClose:
   )
 }
 
-function ItemDialog({ target, cats, defaultCat, onClose, onDone }: { target: ItemTarget | null; cats: Category[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
+function ItemDialog({ target, cats, shared, defaultCat, onClose, onDone }: { target: ItemTarget | null; cats: Category[]; shared: SharedAddon[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
   const t = useT()
   return (
     <Dialog open={!!target} onClose={onClose} title={target?.mode === 'edit' ? t('menu.item.editTitle', { name: target.item.name }) : t('menu.add')} className="max-w-[560px]">
-      {target && <ItemForm key={target.mode === 'edit' ? target.item.id : 'new'} target={target} cats={cats} defaultCat={defaultCat} onClose={onClose} onDone={onDone} />}
+      {target && <ItemForm key={target.mode === 'edit' ? target.item.id : 'new'} target={target} cats={cats} shared={shared} defaultCat={defaultCat} onClose={onClose} onDone={onDone} />}
     </Dialog>
   )
 }
 
-function ItemForm({ target, cats, defaultCat, onClose, onDone }: { target: ItemTarget; cats: Category[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
+function ItemForm({ target, cats, shared, defaultCat, onClose, onDone }: { target: ItemTarget; cats: Category[]; shared: SharedAddon[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
   const t = useT()
   const te = useTErr()
   const init: MenuItemInput =
     target.mode === 'edit'
-      ? { categoryId: target.item.categoryId, name: target.item.name, price: target.item.price, onlinePrice: target.item.onlinePrice, available: target.item.available, addons: target.item.addons }
-      : { categoryId: defaultCat ?? '', name: '', price: 0, onlinePrice: null, available: true, addons: [] }
+      ? { categoryId: target.item.categoryId, name: target.item.name, price: target.item.price, onlinePrice: target.item.onlinePrice, available: target.item.available, addons: target.item.addons, addonIds: (target.item.addonIds ?? []).filter((id) => shared.some((a) => a.id === id)) }
+      : { categoryId: defaultCat ?? '', name: '', price: 0, onlinePrice: null, available: true, addons: [], addonIds: [] }
   const [v, setV] = useState<MenuItemInput>(init)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [err, setErr] = useState<string | null>(null)
@@ -345,7 +354,43 @@ function ItemForm({ target, cats, defaultCat, onClose, onDone }: { target: ItemT
       <Switch label={t('menu.available')} hint={t('menu.item.availableHint')} checked={v.available} onChange={(on) => set('available', on)} />
 
       <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold">{t('menu.item.addons')}</span>
+        <span className="text-sm font-semibold">{t('menu.item.shared')}</span>
+        {shared.length === 0 ? (
+          <span className="text-[13px] text-ink-muted">
+            <Link to="/admin/addon" className="font-semibold text-brand">
+              {t('menu.item.sharedEmpty')}
+            </Link>
+          </span>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('menu.item.shared')}>
+              {shared.map((a) => {
+                const on = v.addonIds.includes(a.id)
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => set('addonIds', on ? v.addonIds.filter((id) => id !== a.id) : [...v.addonIds, a.id])}
+                    className={cn(
+                      'flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border-2 px-3 text-sm font-bold select-none',
+                      on ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-card text-ink-soft hover:bg-sunken active:bg-sunken',
+                      !a.available && 'opacity-60',
+                    )}
+                  >
+                    {on && <Icon name="check" size={16} />}
+                    {a.name} · {formatRupiah(a.price)}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-[13px] text-ink-muted">{t('menu.item.sharedHint')}</span>
+          </>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold">{t('menu.item.own')}</span>
         {v.addons.map((a, i) => (
           <div key={a.id ?? i} className="flex items-start gap-2">
             <TextField

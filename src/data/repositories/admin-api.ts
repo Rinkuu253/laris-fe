@@ -11,7 +11,9 @@ import type { AdminRepository } from '@/domain/repositories'
 import { diningTableSchema, type TableInput } from '@/domain/entities/table'
 import { paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
 import { AppError, isAppError } from '@/core/lib/result'
-import { categorySchema, menuItemSchema, type CategoryInput, type MenuItemInput } from '@/domain/entities/menu'
+import { categorySchema, menuItemSchema, sharedAddonSchema, type CategoryInput, type MenuItemInput, type SharedAddonInput } from '@/domain/entities/menu'
+import { discountSchema, type DiscountInput } from '@/domain/entities/discount'
+import { outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
 
 const summarySchema = z.object({
   omzet: z.number(),
@@ -32,6 +34,7 @@ const summarySchema = z.object({
     priceChangedDiff: z.number(),
     voidCount: z.number(),
     voidAmount: z.number(),
+    discountTotal: z.number().default(0),
   }),
   unsyncedDevices: z.array(z.object({ code: z.string(), lastSyncAt: z.string().nullable() })).default([]),
 })
@@ -120,5 +123,50 @@ export class AdminApiRepository implements AdminRepository {
   async savePaymentSettings(s: PaymentSettings) {
     const { data } = await http.put('/settings/payment', s)
     return parseResponse(paymentSettingsSchema, data, 'pengaturan pembayaran')
+  }
+  async outletProfile() {
+    const { data } = await http.get('/settings/outlet')
+    return parseResponse(outletProfileSchema, data, 'profil outlet')
+  }
+  async saveOutletProfile(p: OutletProfile) {
+    const { data } = await http.put('/settings/outlet', p)
+    return parseResponse(outletProfileSchema, data, 'profil outlet')
+  }
+  async uploadLogo(file: File) {
+    const form = new FormData()
+    form.append('file', file)
+    // Content-Type bawaan klien JSON; multipart membuat axios mengirim FormData apa adanya (boundary otomatis).
+    const { data } = await http.post('/settings/outlet/logo', form, { headers: { 'Content-Type': 'multipart/form-data' } })
+    return parseResponse(z.object({ logoUrl: z.string() }), data, 'logo').logoUrl
+  }
+  async sharedAddons() {
+    const { data } = await http.get('/addons')
+    return parseResponse(z.array(sharedAddonSchema), data, 'add-on').filter((a) => !a.deleted)
+  }
+  async createSharedAddon(input: SharedAddonInput) {
+    const { data } = await http.post('/addons', input)
+    return parseResponse(sharedAddonSchema, data, 'add-on')
+  }
+  async updateSharedAddon(id: string, patch: Partial<SharedAddonInput> & { sort?: number }) {
+    const { data } = await http.patch(`/addons/${id}`, patch)
+    return parseResponse(sharedAddonSchema, data, 'add-on')
+  }
+  async deleteSharedAddon(id: string) {
+    await http.delete(`/addons/${id}`)
+  }
+  async discounts() {
+    const { data } = await http.get('/discounts')
+    return parseResponse(z.array(discountSchema), data, 'diskon').filter((d) => !d.deleted)
+  }
+  async createDiscount(input: DiscountInput) {
+    const { data } = await http.post('/discounts', input)
+    return parseResponse(discountSchema, data, 'diskon')
+  }
+  async updateDiscount(id: string, patch: Partial<DiscountInput>) {
+    const { data } = await http.patch(`/discounts/${id}`, patch)
+    return parseResponse(discountSchema, data, 'diskon')
+  }
+  async deleteDiscount(id: string) {
+    await http.delete(`/discounts/${id}`)
   }
 }

@@ -39,6 +39,19 @@ describe('payOrder', () => {
     expect(entry?.type).toBe('order.paid')
   })
 
+  it('diskon item dan pesanan masuk ke payload sesuai kontrak', async () => {
+    const { setLineDiscount } = await import('./cart')
+    const repo = new OrderLocalRepository()
+    let lines = addCustomItem([], { name: 'Teh tarik', price: 20000, qty: 2 })
+    lines = setLineDiscount(lines, lines[0].id, { discountId: 'd-happy', name: 'Happy hour', kind: 'amount', value: 5000, maxAmount: null })
+    const order = await payOrder(repo, { ...base, lines, orderDiscount: { discountId: null, name: 'Teman', kind: 'percent', value: 10, maxAmount: null }, method: 'cash', received: 50000 })
+    // 40.000 − 5.000 = 35.000; 10% = 3.500 → 31.500
+    expect(order).toMatchObject({ subtotal: 31500, discount: 3500, itemDiscount: 5000, total: 31500 })
+    const p = (await db.outbox.get({ entityId: order.id }))!.payload as { order: Record<string, unknown>; items: Record<string, unknown>[] }
+    expect(p.order).toMatchObject({ subtotal: 31500, discount: 3500, discountName: 'Teman', discountId: null })
+    expect(p.items[0]).toMatchObject({ discount: 5000, discountName: 'Happy hour', discountId: 'd-happy', lineTotal: 35000 })
+  })
+
   it('menolak tunai yang kurang', async () => {
     const repo = new OrderLocalRepository()
     const lines = addCustomItem([], { name: 'Teh tarik', price: 18000, qty: 1 })

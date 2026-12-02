@@ -62,6 +62,9 @@ const paths = {
   card: <path d="M3 6h18v12H3zM3 10h18M7 15h4" />,
   tablet: <path d="M6 3h12v18H6zM11 18h2" />,
   menu: <path d="M4 7h16M4 12h16M4 17h10" />,
+  store: <path d="M4 9h16l-1.5-5h-13zM5 9v11h14V9M10 20v-6h4v6" />,
+  tag: <path d="M3 12V4h8l10 10-8 8zM7.5 8.5h.01" />,
+  layers: <path d="M12 3 3 8l9 5 9-5zM3 13l9 5 9-5" />,
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />

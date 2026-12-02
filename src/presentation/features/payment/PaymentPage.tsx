@@ -10,12 +10,13 @@ import { useSessionStore } from '../../stores/session-store'
 import { usePrinterStore } from '../../stores/printer-store'
 import { useSyncStore } from '../../stores/sync-store'
 import { container } from '@/di/container'
-import { calculateTotals, lineTotal } from '@/domain/usecases/calculate-totals'
+import { calculateTotals, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
 import { buildReceipt } from '@/domain/usecases/build-receipt'
 import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
+import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
 import { defaultPaymentSettings, directMethods, edcReference } from '@/domain/entities/payment-settings'
 import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
@@ -36,6 +37,7 @@ export function PaymentPage() {
   const navigate = useNavigate()
   const c = container()
   const settings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
+  const outlet = useLiveQuery(() => c.catalog.outletProfile(), []) ?? defaultOutletProfile()
   const cart = useCartStore()
   const { cashier, shiftId } = useCashierStore()
   const device = useSessionStore((s) => s.device)
@@ -59,7 +61,7 @@ export function PaymentPage() {
   const [paid, setPaid] = useState<PaidOrder | null>(null)
   const [printState, setPrintState] = useState<{ ok: boolean; count: number; message?: string }>({ ok: true, count: 0 })
 
-  const totals = calculateTotals(cart.lines, settings, cart.orderType)
+  const totals = calculateTotals(cart.lines, settings, cart.orderType, cart.orderDiscount)
   const received = receivedInput ?? totals.total
   const check = checkPayment(method, totals.total, received)
   const quick = useMemo(() => quickCashOptions(totals.total), [totals.total])
@@ -77,13 +79,13 @@ export function PaymentPage() {
     setReceived(v)
     setFreshEntry(true)
   }
-  const receipt = useMemo(() => (paid ? buildReceipt(paid, settings) : []), [paid, settings])
+  const receipt = useMemo(() => (paid ? buildReceipt(paid, settings, outlet) : []), [paid, settings, outlet])
 
   if (!paid && cart.lines.length === 0) return <Navigate to="/kasir" replace />
 
   const doPrint = async (order: PaidOrder) => {
     try {
-      await printer.print(buildReceipt(order, settings))
+      await printer.print(buildReceipt(order, settings, outlet))
       setPrintState((p) => ({ ok: true, count: p.count + 1 }))
     } catch (e) {
       // Transaksi tetap sah walau printer gagal.
@@ -98,6 +100,7 @@ export function PaymentPage() {
     try {
       const order = await payOrder(c.orders, {
         lines: cart.lines,
+        orderDiscount: cart.orderDiscount,
         orderType: cart.orderType,
         channel: cart.channel,
         table: cart.table?.trim() || null,
@@ -182,12 +185,19 @@ export function PaymentPage() {
               <span>
                 {l.qty}× {l.name}
                 {l.addons.length ? <span className="text-ink-muted"> + {l.addons.map((a) => a.name).join(', ')}</span> : null}
+                {lineDiscount(l) > 0 && <span className="block text-[13px] font-semibold text-success">Diskon {l.discount?.name} −{formatRupiah(lineDiscount(l))}</span>}
               </span>
               <span className="font-semibold">{formatRupiah(lineTotal(l))}</span>
             </div>
           ))}
           <div className="my-1.5 h-px bg-line-soft" />
-          <SumRow label="Subtotal" value={totals.subtotal} />
+          <SumRow label="Subtotal" value={totals.subtotal + totals.discount} />
+          {totals.discount > 0 && (
+            <div className="flex justify-between font-semibold text-success">
+              <span>Diskon {cart.orderDiscount?.name}</span>
+              <span>−{formatRupiah(totals.discount)}</span>
+            </div>
+          )}
           {settings.serviceOn && !online && <SumRow label={`Service charge ${settings.servicePct}%`} value={totals.serviceCharge} />}
           {settings.taxOn && !settings.priceIncludesTax && <SumRow label={`${settings.taxType} ${settings.taxPct}%`} value={totals.tax} />}
           {totals.rounding !== 0 && <SumRow label="Pembulatan" value={totals.rounding} />}

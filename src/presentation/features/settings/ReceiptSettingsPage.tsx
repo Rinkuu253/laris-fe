@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { Button, Card, CardTitle, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { usePrinterStore } from '../../stores/printer-store'
 import { container } from '@/di/container'
 import { defaultReceiptSettings, receiptSettingsSchema, type ReceiptSettings } from '@/domain/entities/receipt-settings'
+import { defaultOutletProfile, type OutletProfile } from '@/domain/entities/outlet-profile'
 import { buildReceipt } from '@/domain/usecases/build-receipt'
 import { calculateTotals } from '@/domain/usecases/calculate-totals'
 import type { OrderLine, PaidOrder } from '@/domain/entities/order'
@@ -16,6 +18,7 @@ import { useT, useTErr } from '../../i18n/useT'
 const sampleLines: OrderLine[] = [
   { id: '1', menuItemId: 'm1', isCustom: false, name: 'Kopi Susu Gula Aren', unitPrice: 22000, menuPrice: 22000, qty: 2, note: null, addons: [{ addonId: 'a', name: 'Extra shot', price: 5000, isCustom: false }] },
   { id: '2', menuItemId: null, isCustom: true, name: 'Teh tarik less sugar', unitPrice: 18000, menuPrice: null, qty: 1, note: null, addons: [] },
+  { id: '3', menuItemId: 'm6', isCustom: false, name: 'Croissant Butter', unitPrice: 22000, menuPrice: 22000, qty: 1, note: null, addons: [], discount: { discountId: 'd', name: 'Happy hour', kind: 'amount', value: 5000, maxAmount: null } },
 ]
 
 function sampleOrder(s: ReceiptSettings): PaidOrder {
@@ -28,13 +31,13 @@ function sampleOrder(s: ReceiptSettings): PaidOrder {
   }
 }
 
-/** Pengaturan struk custom (nama, alamat, header, footer, service, pajak) dan printer thermal perangkat ini. */
+/** Pengaturan struk custom (header, footer, service, pajak) dan printer thermal perangkat ini. Identitas dari Profil outlet. */
 export function ReceiptSettingsPage() {
   const [s, setS] = useState<ReceiptSettings>(defaultReceiptSettings)
+  const [outlet, setOutlet] = useState<OutletProfile>(defaultOutletProfile())
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
-  const [errors, setErrors] = useState<Record<string, string>>({})
   const printer = usePrinterStore()
   const t = useT()
   const te = useTErr()
@@ -45,18 +48,21 @@ export function ReceiptSettingsPage() {
       .then((r) => setS(r))
       .catch(async () => setS(await container().catalog.receiptSettings()))
       .finally(() => setLoaded(true))
+    container()
+      .admin.outletProfile()
+      .then(setOutlet)
+      .catch(async () => setOutlet(await container().catalog.outletProfile()))
   }, [])
 
   const set = <K extends keyof ReceiptSettings>(k: K, v: ReceiptSettings[K]) => setS((x) => ({ ...x, [k]: v }))
-  const preview = useMemo(() => buildReceipt(sampleOrder(s), s), [s])
+  const preview = useMemo(() => buildReceipt(sampleOrder(s), s, outlet), [s, outlet])
 
   const save = async () => {
     const r = receiptSettingsSchema.safeParse(s)
     if (!r.success) {
-      setErrors(Object.fromEntries(r.error.issues.map((i) => [String(i.path[0]), i.message])))
+      setMsg({ ok: false, text: r.error.issues[0].message })
       return
     }
-    setErrors({})
     setSaving(true)
     setMsg(null)
     try {
@@ -114,13 +120,13 @@ export function ReceiptSettingsPage() {
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
           <Card className="flex flex-col gap-4">
             <CardTitle>{t('rcp.identity')}</CardTitle>
+            <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-page px-3.5 py-3 text-sm text-ink-soft">
+              {t('rcp.identityMoved')}
+              <Link to="/admin/outlet" className="font-semibold text-brand">
+                {t('rcp.openOutlet')}
+              </Link>
+            </p>
             <Switch label={t('rcp.printLogo')} hint={t('rcp.printLogoHint')} checked={s.printLogo} onChange={(v) => set('printLogo', v)} />
-            <div className="grid gap-4 md:grid-cols-2">
-              <TextField label={t('rcp.name')} value={s.name} onChange={(e) => set('name', e.target.value)} error={te(errors.name)} maxLength={32} />
-              <TextField label={t('rcp.contact')} value={s.contact} onChange={(e) => set('contact', e.target.value)} maxLength={64} />
-              <TextField label={t('rcp.address')} value={s.address} onChange={(e) => set('address', e.target.value)} maxLength={96} />
-              <TextField label={t('rcp.npwp')} value={s.npwp} onChange={(e) => set('npwp', e.target.value)} maxLength={32} />
-            </div>
           </Card>
           <Card className="flex flex-col gap-4">
             <CardTitle>{t('rcp.texts')}</CardTitle>

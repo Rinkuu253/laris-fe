@@ -1,7 +1,9 @@
 import { z } from 'zod'
 import { http } from '../api/http'
 import { parseResponse } from '../api/parse'
-import { categorySchema, menuItemSchema } from '@/domain/entities/menu'
+import { categorySchema, menuItemSchema, sharedAddonSchema } from '@/domain/entities/menu'
+import { discountSchema } from '@/domain/entities/discount'
+import { defaultOutletProfile, outletProfileSchema } from '@/domain/entities/outlet-profile'
 import { employeeSchema } from '@/domain/entities/employee'
 import { receiptSettingsSchema } from '@/domain/entities/receipt-settings'
 import { tenantSchema } from '@/domain/entities/auth'
@@ -21,6 +23,10 @@ const pullSchema = z.object({
   // Server lama belum mengirim dua field ini.
   tables: z.array(diningTableSchema).default([]),
   paymentSettings: paymentSettingsSchema.default(defaultPaymentSettings),
+  // Profil outlet, add-on bersama, dan diskon (backend migrasi 0003).
+  outletProfile: outletProfileSchema.optional(),
+  addons: z.array(sharedAddonSchema).default([]),
+  discounts: z.array(discountSchema).default([]),
 })
 
 const pushSchema = z.object({
@@ -32,7 +38,8 @@ const pushSchema = z.object({
 export class SyncApiGateway implements SyncGateway {
   async pull(since: string | null): Promise<PullResult> {
     const { data } = await http.get('/sync/pull', { params: since ? { since } : {}, authMode: 'device' })
-    return parseResponse(pullSchema, data, 'sync pull')
+    const r = parseResponse(pullSchema, data, 'sync pull')
+    return { ...r, outletProfile: r.outletProfile ?? defaultOutletProfile(r.tenant.name) }
   }
   async push(entries: OutboxEntry[]): Promise<PushResult[]> {
     const body = { entries: entries.map(({ id, type, entityId, payload, createdAt }) => ({ id, type, entityId, payload, createdAt })) }

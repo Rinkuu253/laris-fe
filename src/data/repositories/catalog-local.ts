@@ -4,9 +4,12 @@ import type { CatalogRepository } from '@/domain/repositories'
 import type { PullResult } from '@/domain/entities/sync'
 import { pickableTables } from '@/domain/entities/table'
 import { defaultPaymentSettings, paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
+import { defaultOutletProfile, outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
+import type { Tenant } from '@/domain/entities/auth'
 
 const SETTINGS_KEY = 'receiptSettings'
 const PAYMENT_KEY = 'paymentSettings'
+const OUTLET_KEY = 'outletProfile'
 export const CURSOR_KEY = 'syncCursor'
 
 /** Salinan lokal data master. Kasir hanya membaca; server sumber kebenaran. */
@@ -34,11 +37,31 @@ export class CatalogLocalRepository implements CatalogRepository {
     const parsed = paymentSettingsSchema.safeParse(row?.value)
     return parsed.success ? parsed.data : defaultPaymentSettings
   }
+  /** Add-on bersama yang masih hidup (termasuk yang sedang tidak tersedia). */
+  async sharedAddons() {
+    return (await db.sharedAddons.orderBy('sort').toArray()).filter((a) => !a.deleted)
+  }
+  async discounts() {
+    return (await db.discounts.orderBy('sort').toArray()).filter((d) => !d.deleted)
+  }
+  async outletProfile(): Promise<OutletProfile> {
+    const row = await db.kv.get(OUTLET_KEY)
+    const parsed = outletProfileSchema.safeParse(row?.value)
+    if (parsed.success) return parsed.data
+    // Salinan dari versi sebelum profil outlet: identitas masih ada di pengaturan struk.
+    const old = (await db.kv.get(SETTINGS_KEY))?.value as { name?: string; address?: string; contact?: string; npwp?: string } | undefined
+    const tenant = (await db.kv.get('tenant'))?.value as Tenant | undefined
+    const base = defaultOutletProfile(old?.name || tenant?.name || undefined)
+    return { ...base, address: old?.address ?? '', social: old?.contact ?? '', npwp: old?.npwp ?? '' }
+  }
+  async saveOutletProfile(p: OutletProfile) {
+    await db.kv.put({ key: OUTLET_KEY, value: p })
+  }
   async saveReceiptSettings(s: ReceiptSettings) {
     await db.kv.put({ key: SETTINGS_KEY, value: s })
   }
   async applyPull(r: PullResult) {
-    await db.transaction('rw', [db.categories, db.menuItems, db.employees, db.diningTables, db.kv], async () => {
+    await db.transaction('rw', [db.categories, db.menuItems, db.employees, db.diningTables, db.sharedAddons, db.discounts, db.kv], async () => {
       const alive = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted)
       const dead = <T extends { id: string; deleted?: boolean }>(xs: T[]) => xs.filter((x) => x.deleted).map((x) => x.id)
       await db.categories.bulkPut(alive(r.categories))
@@ -48,6 +71,11 @@ export class CatalogLocalRepository implements CatalogRepository {
       await db.employees.bulkPut(r.employees)
       await db.diningTables.bulkPut(alive(r.tables))
       await db.diningTables.bulkDelete(dead(r.tables))
+      await db.sharedAddons.bulkPut(alive(r.addons))
+      await db.sharedAddons.bulkDelete(dead(r.addons))
+      await db.discounts.bulkPut(alive(r.discounts))
+      await db.discounts.bulkDelete(dead(r.discounts))
+      await db.kv.put({ key: OUTLET_KEY, value: r.outletProfile })
       await db.kv.put({ key: PAYMENT_KEY, value: r.paymentSettings })
       await db.kv.put({ key: SETTINGS_KEY, value: r.receiptSettings })
       await db.kv.put({ key: CURSOR_KEY, value: r.cursor })

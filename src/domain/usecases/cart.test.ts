@@ -3,7 +3,7 @@ import { addCustomItem, addMenuItem, changeQty, setUnitPrice } from './cart'
 import { isPriceChanged } from './calculate-totals'
 import type { MenuItem } from '../entities/menu'
 
-const latte: MenuItem = { id: 'm3', categoryId: 'kopi', name: 'Cafe Latte', price: 25000, onlinePrice: 30000, available: true, deleted: false, addons: [] }
+const latte: MenuItem = { id: 'm3', categoryId: 'kopi', name: 'Cafe Latte', price: 25000, onlinePrice: 30000, available: true, deleted: false, addons: [], addonIds: [] }
 
 describe('keranjang', () => {
   it('menggabungkan item menu yang sama', () => {
@@ -45,5 +45,26 @@ describe('harga ojol', () => {
     let lines = addMenuItem([], latte)
     lines = setUnitPrice(lines, lines[0].id, 20000)
     expect(repriceForOrderType(lines, [latte], 'online')[0].unitPrice).toBe(20000)
+  })
+})
+
+describe('diskon dan add-on bersama', () => {
+  it('baris berdiskon tidak digabung dengan tambahan baru', async () => {
+    const { setLineDiscount } = await import('./cart')
+    let lines = addMenuItem([], latte)
+    lines = setLineDiscount(lines, lines[0].id, { discountId: null, name: 'Teman', kind: 'amount', value: 5000, maxAmount: null })
+    lines = addMenuItem(lines, latte)
+    expect(lines).toHaveLength(2)
+  })
+
+  it('add-on bersama tampil sesuai urutan master, yang habis disembunyikan', async () => {
+    const { addonsForItem } = await import('../entities/menu')
+    const shared = [
+      { id: 'oat', name: 'Oat milk', price: 6000, available: true, sort: 2, deleted: false },
+      { id: 'shot', name: 'Extra shot', price: 5000, available: true, sort: 1, deleted: false },
+      { id: 'soy', name: 'Soy', price: 6000, available: false, sort: 3, deleted: false },
+    ]
+    const item = { ...latte, addonIds: ['oat', 'shot', 'soy', 'gone'], addons: [{ id: 'x', name: 'Khusus', price: 1000 }] }
+    expect(addonsForItem(item, shared).map((a) => a.name)).toEqual(['Extra shot', 'Oat milk', 'Khusus'])
   })
 })

@@ -1,5 +1,5 @@
 import { db } from '../db/database'
-import { demoCategories, demoEmployees, demoMenu, demoOwner, demoPaymentSettings, demoReceiptSettings, demoTables, demoTenant } from './seed'
+import { demoCategories, demoDiscounts, demoEmployees, demoMenu, demoOutletProfile, demoOwner, demoPaymentSettings, demoReceiptSettings, demoSharedAddons, demoTables, demoTenant } from './seed'
 import { summarize } from '@/domain/usecases/dashboard'
 import { isoDate } from '@/core/lib/date'
 import { randomSaltHex, hashPin, safeEqual } from '@/core/lib/crypto'
@@ -8,7 +8,9 @@ import type { AdminRepository, AuthRepository, DeviceRepository, SyncGateway } f
 import type { AuthSession, LoginInput, RegisterInput, Owner, Tenant } from '@/domain/entities/auth'
 import type { Employee, EmployeeInput } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
-import type { Category, CategoryInput, MenuItem, MenuItemInput } from '@/domain/entities/menu'
+import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '@/domain/entities/menu'
+import type { Discount, DiscountInput } from '@/domain/entities/discount'
+import { defaultOutletProfile, normalizeOutletProfile, type OutletProfile } from '@/domain/entities/outlet-profile'
 import type { OutboxEntry } from '@/domain/entities/sync'
 import type { Device } from '@/domain/entities/device'
 import type { DiningTable, TableInput } from '@/domain/entities/table'
@@ -44,9 +46,10 @@ async function activeAccount(): Promise<LocalAccount | undefined> {
 /** Ganti akun aktif. Bila berganti akun, data transaksi akun sebelumnya dihapus dari perangkat. */
 async function setActive(which: 'local' | 'demo') {
   const prev = (await db.kv.get(ACTIVE_KEY))?.value
-  await db.transaction('rw', [db.kv, db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables], async () => {
+  const tables = [db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables, db.sharedAddons, db.discounts]
+  await db.transaction('rw', [db.kv, ...tables], async () => {
     if (prev !== undefined && prev !== which) {
-      await Promise.all([db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables].map((t) => t.clear()))
+      await Promise.all(tables.map((t) => t.clear()))
     }
     await db.kv.put({ key: ACTIVE_KEY, value: which })
   })
@@ -131,7 +134,42 @@ async function serverSettings(): Promise<ReceiptSettings> {
   const saved = (await db.kv.get(await settingsKey()))?.value as ReceiptSettings | undefined
   if (saved) return saved
   const acc = await activeAccount()
-  return acc ? { ...demoReceiptSettings, name: acc.tenant.name, address: '', contact: '', header: '', footer: 'Terima kasih!' } : demoReceiptSettings
+  return acc ? { ...demoReceiptSettings, header: '', footer: 'Terima kasih!' } : demoReceiptSettings
+}
+
+// Profil outlet, add-on bersama, dan diskon "server" per akun. Akun lokal baru mulai kosong.
+const outletKey = async () => ((await activeAccount()) ? 'localOutlet' : 'demoOutletStore')
+const addonKey = async () => ((await activeAccount()) ? 'localAddons' : 'demoAddonsStore')
+const discountKey = async () => ((await activeAccount()) ? 'localDiscounts' : 'demoDiscountsStore')
+
+async function serverOutlet(): Promise<OutletProfile> {
+  const row = await db.kv.get(await outletKey())
+  if (row) return row.value as OutletProfile
+  const acc = await activeAccount()
+  if (!acc) return demoOutletProfile
+  // Akun lokal dari versi sebelumnya: identitas masih tersimpan di pengaturan struk.
+  const old = (await db.kv.get(await settingsKey()))?.value as { name?: string; address?: string; contact?: string; npwp?: string } | undefined
+  return { ...defaultOutletProfile(old?.name || acc.tenant.name), address: old?.address ?? '', social: old?.contact ?? '', npwp: old?.npwp ?? '' }
+}
+async function serverAddons(): Promise<SharedAddon[]> {
+  const row = await db.kv.get(await addonKey())
+  if (row) return row.value as SharedAddon[]
+  return (await activeAccount()) ? [] : demoSharedAddons
+}
+async function serverDiscounts(): Promise<Discount[]> {
+  const row = await db.kv.get(await discountKey())
+  if (row) return row.value as Discount[]
+  return (await activeAccount()) ? [] : demoDiscounts
+}
+const nextSort = (xs: { sort: number }[]) => Math.max(0, ...xs.map((x) => x.sort)) + 1
+
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader()
+    r.onload = () => resolve(String(r.result))
+    r.onerror = () => reject(new Error('Logo gagal dibaca'))
+    r.readAsDataURL(file)
+  })
 }
 
 // Menu "server" per akun. Data yang dihapus disimpan sebagai tombstone (deleted: true)
@@ -165,6 +203,14 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 
 const withAddonIds = (addons: MenuItemInput['addons']) => addons.map((a) => ({ id: a.id ?? uuidv7(), name: a.name, price: a.price }))
 
+/** Sama dengan server: id unik, urutan tetap, semua harus add-on bersama yang hidup. */
+async function liveAddonIds(ids: string[] = []): Promise<string[]> {
+  const unique = [...new Set(ids)]
+  const alive = new Set((await serverAddons()).filter((a) => !a.deleted).map((a) => a.id))
+  if (unique.some((id) => !alive.has(id))) throw new Error('Add-on tidak ditemukan')
+  return unique
+}
+
 export class DemoSyncGateway implements SyncGateway {
   async pull() {
     return {
@@ -177,6 +223,9 @@ export class DemoSyncGateway implements SyncGateway {
       receiptSettings: await serverSettings(),
       tables: await serverTables(),
       paymentSettings: await serverPayment(),
+      outletProfile: await serverOutlet(),
+      addons: await serverAddons(),
+      discounts: await serverDiscounts(),
     }
   }
   async push(entries: OutboxEntry[]) {
@@ -268,7 +317,7 @@ export class DemoAdminRepository implements AdminRepository {
   }
   async createMenuItem(input: MenuItemInput) {
     const list = await serverMenu()
-    const item: MenuItem = { id: uuidv7(), ...input, addons: withAddonIds(input.addons), deleted: false }
+    const item: MenuItem = { id: uuidv7(), ...input, addons: withAddonIds(input.addons), addonIds: await liveAddonIds(input.addonIds), deleted: false }
     await db.kv.put({ key: await menuKey(), value: [...list, item] })
     return item
   }
@@ -276,7 +325,12 @@ export class DemoAdminRepository implements AdminRepository {
     const list = await serverMenu()
     const cur = list.find((m) => m.id === id && !m.deleted)
     if (!cur) throw new Error('Menu tidak ditemukan')
-    const next: MenuItem = { ...cur, ...patch, addons: patch.addons ? withAddonIds(patch.addons) : cur.addons }
+    const next: MenuItem = {
+      ...cur,
+      ...patch,
+      addons: patch.addons ? withAddonIds(patch.addons) : cur.addons,
+      addonIds: patch.addonIds ? await liveAddonIds(patch.addonIds) : (cur.addonIds ?? []),
+    }
     await db.kv.put({ key: await menuKey(), value: list.map((m) => (m.id === id ? next : m)) })
     return next
   }
@@ -314,5 +368,67 @@ export class DemoAdminRepository implements AdminRepository {
     const clean = normalizePaymentSettings(s)
     await db.kv.put({ key: await paymentKey(), value: clean })
     return clean
+  }
+  async outletProfile() {
+    return serverOutlet()
+  }
+  async saveOutletProfile(p: OutletProfile) {
+    const clean = normalizeOutletProfile(p)
+    if (!clean.name) throw new Error('Nama outlet wajib diisi')
+    await db.kv.put({ key: await outletKey(), value: clean })
+    // Nama outlet = nama kafe (sama dengan server).
+    const acc = await activeAccount()
+    if (acc) await db.kv.put({ key: ACCOUNT_KEY, value: { ...acc, tenant: { ...acc.tenant, name: clean.name } } })
+    return clean
+  }
+  async uploadLogo(file: File) {
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) throw new Error('Logo harus PNG, JPEG, atau WebP')
+    if (file.size > 512 * 1024) throw new Error('Logo maksimal 512 KB')
+    const logoUrl = await fileToDataUrl(file)
+    await db.kv.put({ key: await outletKey(), value: { ...(await serverOutlet()), logoUrl } })
+    return logoUrl
+  }
+  async sharedAddons() {
+    return (await serverAddons()).filter((a) => !a.deleted).sort((a, b) => a.sort - b.sort)
+  }
+  async createSharedAddon(input: SharedAddonInput) {
+    const list = await serverAddons()
+    const a: SharedAddon = { id: uuidv7(), name: input.name.trim(), price: input.price, available: input.available, sort: nextSort(list), deleted: false }
+    await db.kv.put({ key: await addonKey(), value: [...list, a] })
+    return a
+  }
+  async updateSharedAddon(id: string, patch: Partial<SharedAddonInput> & { sort?: number }) {
+    const list = await serverAddons()
+    const cur = list.find((a) => a.id === id && !a.deleted)
+    if (!cur) throw new Error('Add-on tidak ditemukan')
+    const next = { ...cur, ...patch, name: patch.name?.trim() ?? cur.name }
+    await db.kv.put({ key: await addonKey(), value: list.map((a) => (a.id === id ? next : a)) })
+    return next
+  }
+  async deleteSharedAddon(id: string) {
+    const list = await serverAddons()
+    await db.kv.put({ key: await addonKey(), value: list.map((a) => (a.id === id ? { ...a, deleted: true } : a)) })
+  }
+  async discounts() {
+    return (await serverDiscounts()).filter((d) => !d.deleted).sort((a, b) => a.sort - b.sort)
+  }
+  async createDiscount(input: DiscountInput) {
+    const list = await serverDiscounts()
+    const d: Discount = { id: uuidv7(), ...input, name: input.name.trim(), maxAmount: input.kind === 'percent' ? input.maxAmount : null, sort: nextSort(list), deleted: false }
+    await db.kv.put({ key: await discountKey(), value: [...list, d] })
+    return d
+  }
+  async updateDiscount(id: string, patch: Partial<DiscountInput>) {
+    const list = await serverDiscounts()
+    const cur = list.find((d) => d.id === id && !d.deleted)
+    if (!cur) throw new Error('Diskon tidak ditemukan')
+    const merged = { ...cur, ...patch, name: patch.name?.trim() ?? cur.name }
+    const next = { ...merged, maxAmount: merged.kind === 'percent' ? merged.maxAmount : null }
+    await db.kv.put({ key: await discountKey(), value: list.map((d) => (d.id === id ? next : d)) })
+    return next
+  }
+  async deleteDiscount(id: string) {
+    const list = await serverDiscounts()
+    await db.kv.put({ key: await discountKey(), value: list.map((d) => (d.id === id ? { ...d, deleted: true } : d)) })
   }
 }

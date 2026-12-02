@@ -1,12 +1,8 @@
 import { z } from 'zod'
 
+/** Isi dan aturan struk. Nama, alamat, kontak, NPWP, dan logo ada di profil outlet. */
 export const receiptSettingsSchema = z.object({
-  logoUrl: z.string().nullable().default(null),
   printLogo: z.boolean().default(true),
-  name: z.string().trim().min(1, 'Nama kafe wajib diisi').max(32),
-  address: z.string().max(96).default(''),
-  contact: z.string().max(64).default(''),
-  npwp: z.string().max(32).default(''),
   header: z.string().max(128).default(''),
   footer: z.string().max(160).default(''),
   serviceOn: z.boolean().default(false),
@@ -22,4 +18,4 @@ export const receiptSettingsSchema = z.object({
 })
 export type ReceiptSettings = z.infer<typeof receiptSettingsSchema>
 
-export const defaultReceiptSettings: ReceiptSettings = receiptSettingsSchema.parse({ name: 'Kafe Saya' })
+export const defaultReceiptSettings: ReceiptSettings = receiptSettingsSchema.parse({})

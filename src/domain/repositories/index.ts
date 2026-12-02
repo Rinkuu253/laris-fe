@@ -5,7 +5,9 @@
 import type { AuthSession, LoginInput, RegisterInput } from '../entities/auth'
 import type { Device, DeviceRegistration, RegisterDeviceInput } from '../entities/device'
 import type { Employee, EmployeeInput } from '../entities/employee'
-import type { Category, CategoryInput, MenuItem, MenuItemInput } from '../entities/menu'
+import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '../entities/menu'
+import type { Discount, DiscountInput } from '../entities/discount'
+import type { OutletProfile } from '../entities/outlet-profile'
 import type { PaidOrder } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { Shift } from '../entities/shift'
@@ -35,6 +37,9 @@ export interface CatalogRepository {
   receiptSettings(): Promise<ReceiptSettings>
   tables(): Promise<DiningTable[]>
   paymentSettings(): Promise<PaymentSettings>
+  outletProfile(): Promise<OutletProfile>
+  sharedAddons(): Promise<SharedAddon[]>
+  discounts(): Promise<Discount[]>
   /** Menimpa salinan lokal dengan hasil tarik dari server. */
   applyPull(result: PullResult): Promise<void>
 }
@@ -90,4 +95,19 @@ export interface AdminRepository {
   /** Metode bayar, bank EDC, dan kanal ojol yang tampil di kasir. */
   paymentSettings(): Promise<PaymentSettings>
   savePaymentSettings(s: PaymentSettings): Promise<PaymentSettings>
+  /** Profil outlet: nama, alamat, kontak, NPWP, logo. Nama ikut mengganti nama kafe. */
+  outletProfile(): Promise<OutletProfile>
+  saveOutletProfile(p: OutletProfile): Promise<OutletProfile>
+  /** Unggah logo (PNG/JPEG/WebP maks 512 KB); profil langsung memakai logo baru. */
+  uploadLogo(file: File): Promise<string>
+  /** Add-on bersama, dipasang ke menu lewat MenuItemInput.addonIds. */
+  sharedAddons(): Promise<SharedAddon[]>
+  createSharedAddon(input: SharedAddonInput): Promise<SharedAddon>
+  updateSharedAddon(id: string, patch: Partial<SharedAddonInput> & { sort?: number }): Promise<SharedAddon>
+  deleteSharedAddon(id: string): Promise<void>
+  /** Master diskon yang bisa dipilih kasir. */
+  discounts(): Promise<Discount[]>
+  createDiscount(input: DiscountInput): Promise<Discount>
+  updateDiscount(id: string, patch: Partial<DiscountInput>): Promise<Discount>
+  deleteDiscount(id: string): Promise<void>
 }

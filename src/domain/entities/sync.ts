@@ -1,4 +1,6 @@
-import type { Category, MenuItem } from './menu'
+import type { Category, MenuItem, SharedAddon } from './menu'
+import type { Discount } from './discount'
+import type { OutletProfile } from './outlet-profile'
 import type { Employee } from './employee'
 import type { ReceiptSettings } from './receipt-settings'
 import type { Tenant } from './auth'
@@ -37,4 +39,7 @@ export interface PullResult {
   receiptSettings: ReceiptSettings
   tables: DiningTable[]
   paymentSettings: PaymentSettings
+  outletProfile: OutletProfile
+  addons: SharedAddon[]
+  discounts: Discount[]
 }

@@ -111,7 +111,7 @@ export function DashboardPage() {
 
           <Card>
             <CardTitle className="mb-3">{t('dash.review')}</CardTitle>
-            <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
               <InsetCard>
                 <strong className="block">{t('dash.review.custom', { count: data.review.customCount })}</strong>
                 <span className="text-sm text-ink-soft">{formatRupiah(data.review.customAmount)}</span>
@@ -123,6 +123,10 @@ export function DashboardPage() {
               <InsetCard>
                 <strong className="block">{t('dash.review.void', { count: data.review.voidCount })}</strong>
                 <span className="text-sm text-ink-soft">{formatRupiah(data.review.voidAmount)}</span>
+              </InsetCard>
+              <InsetCard>
+                <strong className="block">{t('dash.review.discount')} {formatRupiah(data.review.discountTotal ?? 0)}</strong>
+                <span className="text-sm text-ink-soft">{t('dash.review.discountHint')}</span>
               </InsetCard>
             </div>
           </Card>

@@ -3,13 +3,16 @@ import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PosHeader } from './PosHeader'
 import { LineDialogs, type LineDialogTarget } from './LineDialogs'
+import { DiscountDialog, type DiscountTarget } from './DiscountDialog'
 import { Badge, Button, Icon, Segmented } from '../../components/ui'
 import { useCartStore } from '../../stores/cart-store'
 import { useCashierStore } from '../../stores/cashier-store'
 import { container } from '@/di/container'
-import { calculateTotals, isPriceChanged, lineTotal } from '@/domain/usecases/calculate-totals'
+import { calculateTotals, isPriceChanged, lineDiscount, lineGross, lineTotal } from '@/domain/usecases/calculate-totals'
 import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
 import { channelLabel, orderTypeLabel, type Channel, type OrderType } from '@/domain/entities/order'
+import { addonsForItem } from '@/domain/entities/menu'
+import { pickableDiscounts } from '@/domain/entities/discount'
 import { activeChannels, defaultPaymentSettings } from '@/domain/entities/payment-settings'
 import { TablePicker } from './TablePicker'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
@@ -34,6 +37,8 @@ export function PosPage() {
   const settings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
   const payment = useLiveQuery(() => c.catalog.paymentSettings(), []) ?? defaultPaymentSettings
   const tables = useLiveQuery(() => c.catalog.tables(), []) ?? []
+  const sharedAddons = useLiveQuery(() => c.catalog.sharedAddons(), []) ?? []
+  const discounts = useLiveQuery(() => c.catalog.discounts(), []) ?? []
   const cart = useCartStore()
   // Ojol dan kanal mengikuti pengaturan Metode bayar di dashboard.
   const channels = activeChannels(payment).map((v) => ({ value: v, label: channelLabel[v] }))
@@ -42,13 +47,15 @@ export function PosPage() {
   const [cat, setCat] = useState<string>('all')
   const [q, setQ] = useState('')
   const [dialog, setDialog] = useState<LineDialogTarget | null>(null)
+  const [discountDialog, setDiscountDialog] = useState<DiscountTarget | null>(null)
 
   const visible = useMemo(
     () => menu.filter((m) => (cat === 'all' || m.categoryId === cat) && m.name.toLowerCase().includes(q.trim().toLowerCase())),
     [menu, cat, q],
   )
   const tintOf = (categoryId: string) => tints[Math.max(0, categories.findIndex((x) => x.id === categoryId)) % tints.length]
-  const totals = calculateTotals(cart.lines, settings, cart.orderType)
+  const totals = calculateTotals(cart.lines, settings, cart.orderType, cart.orderDiscount)
+  const itemsTotal = totals.subtotal + totals.discount
   const online = cart.orderType === 'online'
   const needChannel = online && !cart.channel
 
@@ -164,6 +171,17 @@ export function PosPage() {
                       </div>
                       <span className="text-[15px] font-bold whitespace-nowrap">{formatRupiah(lineTotal(l))}</span>
                     </div>
+                    {l.discount && lineDiscount(l) > 0 && (
+                      <div className="flex items-center justify-between gap-2 pl-2 text-[13px] font-semibold text-success">
+                        <span>Diskon {l.discount.name}</span>
+                        <span className="flex items-center gap-1">
+                          −{formatRupiah(lineDiscount(l))}
+                          <button type="button" aria-label={`Hapus diskon ${l.name}`} onClick={() => cart.setLineDiscount(l.id, null)} className="-my-2 -mr-2 flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken active:bg-sunken">
+                            <Icon name="x" size={16} />
+                          </button>
+                        </span>
+                      </div>
+                    )}
                     {l.addons.map((a, i) => (
                       <div key={i} className="flex items-center justify-between gap-2 pl-2 text-[13px] text-ink-soft">
                         <span className="flex items-center gap-1.5">
@@ -177,16 +195,26 @@ export function PosPage() {
                         </span>
                       </div>
                     ))}
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="-ml-2 flex min-w-0">
-                        <Button variant="ghost" size="sm" className="px-2 whitespace-nowrap" onClick={() => setDialog({ kind: 'addon', lineId: l.id, lineName: l.name, menuAddons: menuItem?.addons ?? [] })}>
+                    {/* Tombol aksi satu baris; di kolom sempit tombol jumlah turun ke baris berikutnya. */}
+                    <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                      <div className="-ml-2 flex">
+                        <Button variant="ghost" size="sm" className="px-2 whitespace-nowrap" onClick={() => setDialog({ kind: 'addon', lineId: l.id, lineName: l.name, menuAddons: addonsForItem(menuItem, sharedAddons) })}>
                           + Add-on
                         </Button>
                         <Button variant="ghost" size="sm" className="gap-1.5 px-2 whitespace-nowrap" aria-label={`Ubah harga ${l.name}`} onClick={() => setDialog({ kind: 'price', lineId: l.id, lineName: l.name, current: l.unitPrice, menuPrice: l.menuPrice })}>
                           <Icon name="edit" size={16} /> Harga
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="gap-1.5 px-2 whitespace-nowrap"
+                          aria-label={`Diskon ${l.name}`}
+                          onClick={() => setDiscountDialog({ kind: 'line', lineId: l.id, lineName: l.name, base: lineGross(l), current: l.discount ?? null })}
+                        >
+                          <Icon name="tag" size={16} /> Diskon
+                        </Button>
                       </div>
-                      <div className="flex flex-none items-center gap-0.5">
+                      <div className="ml-auto flex flex-none items-center gap-0.5">
                         <QtyButton label={`Kurangi ${l.name}`} icon="minus" onClick={() => cart.changeQty(l.id, -1)} />
                         <span className="w-8 text-center text-lg font-extrabold" aria-live="polite">
                           {l.qty}
@@ -200,7 +228,33 @@ export function PosPage() {
             )}
           </div>
           <div className="flex flex-col gap-1.5 border-t border-line p-4 text-sm">
-            <Row label="Subtotal" value={formatRupiah(totals.subtotal)} />
+            <Row label="Subtotal" value={formatRupiah(itemsTotal)} />
+            {cart.orderDiscount && totals.discount > 0 ? (
+              <div className="-my-2 flex items-center justify-between font-semibold text-success">
+                <button
+                  type="button"
+                  onClick={() => setDiscountDialog({ kind: 'order', base: itemsTotal, current: cart.orderDiscount })}
+                  className="flex min-h-11 cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 text-left font-semibold text-success"
+                >
+                  <Icon name="tag" size={16} /> Diskon {cart.orderDiscount.name}
+                </button>
+                <span className="flex items-center gap-1">
+                  −{formatRupiah(totals.discount)}
+                  <button type="button" aria-label="Hapus diskon pesanan" onClick={() => cart.setOrderDiscount(null)} className="-mr-2 flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken active:bg-sunken">
+                    <Icon name="x" size={16} />
+                  </button>
+                </span>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={!cart.lines.length}
+                onClick={() => setDiscountDialog({ kind: 'order', base: itemsTotal, current: null })}
+                className="-my-1.5 flex min-h-11 cursor-pointer items-center gap-1.5 self-start border-0 bg-transparent p-0 text-sm font-bold text-brand disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <Icon name="tag" size={16} /> Diskon pesanan
+              </button>
+            )}
             {settings.serviceOn && !online && <Row label={`Service charge ${settings.servicePct}%`} value={formatRupiah(totals.serviceCharge)} />}
             {settings.taxOn && !settings.priceIncludesTax && <Row label={`${settings.taxType} ${settings.taxPct}%`} value={formatRupiah(totals.tax)} />}
             {totals.rounding !== 0 && <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />}
@@ -218,6 +272,13 @@ export function PosPage() {
         </aside>
       </div>
 
+      <DiscountDialog
+        target={discountDialog}
+        presets={pickableDiscounts(discounts, discountDialog?.kind === 'order' ? 'order' : 'item')}
+        cashierName={cashier?.name ?? 'kasir'}
+        onClose={() => setDiscountDialog(null)}
+        onApply={(target, d) => (target.kind === 'order' ? cart.setOrderDiscount(d) : cart.setLineDiscount(target.lineId, d))}
+      />
       <LineDialogs
         target={dialog}
         cashierName={cashier?.name ?? 'kasir'}

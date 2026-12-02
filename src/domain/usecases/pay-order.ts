@@ -3,8 +3,9 @@ import { toLocalIso } from '@/core/lib/date'
 import type { Channel, OrderLine, OrderType, PaidOrder, PaymentMethod } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { OutboxEntry } from '../entities/sync'
+import type { AppliedDiscount } from '../entities/discount'
 import type { OrderRepository } from '../repositories'
-import { calculateTotals, isPriceChanged, lineTotal } from './calculate-totals'
+import { calculateTotals, isPriceChanged, lineDiscount, lineTotal } from './calculate-totals'
 import { checkPayment } from './payment'
 import { formatReceiptNumber } from './receipt-number'
 import { isoDate } from '@/core/lib/date'
@@ -12,6 +13,7 @@ import { AppError } from '@/core/lib/result'
 
 export interface PayOrderInput {
   lines: OrderLine[]
+  orderDiscount?: AppliedDiscount | null
   orderType: OrderType
   channel: Channel | null
   table: string | null
@@ -34,7 +36,8 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
   const online = input.orderType === 'online'
   if (online && !input.channel) throw new AppError('CHANNEL_REQUIRED', 'Pilih kanal ojol: GoFood, GrabFood, atau ShopeeFood.')
   if (input.method === 'ojol' && !online) throw new AppError('OJOL_ONLY_ONLINE', 'Metode Ojol hanya untuk pesanan ojek online.')
-  const totals = calculateTotals(input.lines, input.settings, input.orderType)
+  const orderDiscount = input.orderDiscount ?? null
+  const totals = calculateTotals(input.lines, input.settings, input.orderType, orderDiscount)
   const check = checkPayment(input.method, totals.total, input.received)
   if (!check.ok) throw new AppError('CASH_SHORT', 'Uang yang diterima kurang dari total.')
 
@@ -51,6 +54,8 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
     channel: online ? input.channel : null,
     table: input.table,
     lines: input.lines,
+    // Diskon yang potongannya 0 (mis. pesanan berubah jadi gratis) tidak dicatat.
+    orderDiscount: totals.discount > 0 ? orderDiscount : null,
     payments: [
       {
         id: uuidv7(now.getTime()),
@@ -94,6 +99,9 @@ export function toPaidPayload(o: PaidOrder) {
       channel: o.channel,
       table: o.table,
       subtotal: o.subtotal,
+      discount: o.discount ?? 0,
+      discountName: o.orderDiscount && o.discount ? o.orderDiscount.name : null,
+      discountId: o.orderDiscount && o.discount ? o.orderDiscount.discountId : null,
       serviceCharge: o.serviceCharge,
       tax: o.tax,
       rounding: o.rounding,
@@ -102,19 +110,25 @@ export function toPaidPayload(o: PaidOrder) {
       createdAt: o.createdAt,
       paidAt: o.paidAt,
     },
-    items: o.lines.map((l) => ({
-      id: l.id,
-      menuItemId: l.menuItemId,
-      isCustom: l.isCustom,
-      name: l.name,
-      unitPrice: l.unitPrice,
-      menuPrice: l.menuPrice,
-      priceChanged: isPriceChanged(l),
-      qty: l.qty,
-      note: l.note,
-      addons: l.addons,
-      lineTotal: lineTotal(l),
-    })),
+    items: o.lines.map((l) => {
+      const discount = lineDiscount(l)
+      return {
+        id: l.id,
+        menuItemId: l.menuItemId,
+        isCustom: l.isCustom,
+        name: l.name,
+        unitPrice: l.unitPrice,
+        menuPrice: l.menuPrice,
+        priceChanged: isPriceChanged(l),
+        qty: l.qty,
+        note: l.note,
+        addons: l.addons,
+        discount,
+        discountName: discount ? l.discount!.name : null,
+        discountId: discount ? l.discount!.discountId : null,
+        lineTotal: lineTotal(l),
+      }
+    }),
     payments: o.payments,
   }
 }
