@@ -30,7 +30,7 @@ export function PosHeader() {
         <SyncBadge />
         <Pill tone={printer.kind === 'browser' || printer.connectedName ? 'neutral' : 'warning'}>
           <Icon name="printer" size={16} />
-          {printer.kind === 'browser' ? 'Cetak lewat browser' : printer.connectedName ? `${printer.connectedName} siap` : 'Printer belum tersambung'}
+          {printer.kind === 'browser' ? 'Cetak lewat browser' : printer.connectedName ? `${printer.connectedName} siap` : printer.kind === 'windows' ? 'Printer Windows belum dipilih' : 'Printer belum tersambung'}
         </Pill>
         {cashier && cashier.role !== 'kasir' && (
           <Button variant="secondary" size="sm" onClick={() => navigate('/admin')}>

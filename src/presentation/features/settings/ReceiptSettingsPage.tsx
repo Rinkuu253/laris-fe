@@ -8,6 +8,7 @@ import { defaultReceiptSettings, receiptSettingsSchema, type ReceiptSettings } f
 import { buildReceipt } from '@/domain/usecases/build-receipt'
 import { calculateTotals } from '@/domain/usecases/calculate-totals'
 import type { OrderLine, PaidOrder } from '@/domain/entities/order'
+import type { PrinterKind, SystemPrinter } from '@/domain/services/printer'
 import { errorMessage } from '@/core/lib/result'
 import { toLocalIso } from '@/core/lib/date'
 import { useT, useTErr } from '../../i18n/useT'
@@ -66,6 +67,24 @@ export function ReceiptSettingsPage() {
       setMsg({ ok: false, text: errorMessage(e) })
     } finally {
       setSaving(false)
+    }
+  }
+
+  const [winList, setWinList] = useState<SystemPrinter[]>([])
+  const [finding, setFinding] = useState(false)
+  const findWindowsPrinters = async () => {
+    setFinding(true)
+    setMsg(null)
+    try {
+      const list = await printer.listWindowsPrinters()
+      setWinList(list)
+      // Belum ada pilihan: pakai printer default Windows.
+      if (!printer.windowsPrinter && list.length) printer.setWindowsPrinter((list.find((p) => p.isDefault) ?? list[0]).name)
+      setMsg({ ok: true, text: t('rcp.winFound', { count: list.length }) })
+    } catch (e) {
+      setMsg({ ok: false, text: errorMessage(e) })
+    } finally {
+      setFinding(false)
     }
   }
 
@@ -131,10 +150,35 @@ export function ReceiptSettingsPage() {
           </Card>
           <Card className="flex flex-col gap-4">
             <CardTitle>{t('rcp.printer')}</CardTitle>
-            <SelectField label={t('rcp.printMode')} value={printer.kind} onChange={(e) => printer.setKind(e.target.value as 'bluetooth' | 'browser')}>
+            <SelectField label={t('rcp.printMode')} value={printer.kind} onChange={(e) => printer.setKind(e.target.value as PrinterKind)}>
+              <option value="windows">{t('rcp.windows')}</option>
               <option value="bluetooth">{t('rcp.bt')}</option>
               <option value="browser">{t('rcp.browser')}</option>
             </SelectField>
+            {printer.kind === 'windows' && (
+              <div className="flex flex-col gap-3">
+                <div className="flex flex-wrap items-end gap-2">
+                  <SelectField
+                    wrapperClassName="min-w-0 flex-[1_1_260px]"
+                    label={t('rcp.winPrinter')}
+                    value={printer.windowsPrinter ?? ''}
+                    onChange={(e) => printer.setWindowsPrinter(e.target.value || null)}
+                  >
+                    <option value="">{t('rcp.winNone')}</option>
+                    {printer.windowsPrinter && !winList.some((p) => p.name === printer.windowsPrinter) && <option value={printer.windowsPrinter}>{printer.windowsPrinter}</option>}
+                    {winList.map((p) => (
+                      <option key={p.name} value={p.name}>
+                        {p.isDefault ? t('rcp.winDefault', { name: p.name }) : p.name}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <Button variant="secondary" className="h-12" onClick={findWindowsPrinters} loading={finding}>
+                    {t('rcp.winRefresh')}
+                  </Button>
+                </div>
+                <TextField label={t('rcp.bridgeUrl')} value={printer.bridgeUrl} onChange={(e) => printer.setBridgeUrl(e.target.value)} inputMode="url" spellCheck={false} />
+              </div>
+            )}
             <Switch label={t('rcp.autoPrint')} checked={printer.autoPrint} onChange={printer.setAutoPrint} />
             <div className="flex flex-wrap gap-2">
               {printer.kind === 'bluetooth' && (
@@ -146,7 +190,7 @@ export function ReceiptSettingsPage() {
                 {t('rcp.testPrint')}
               </Button>
             </div>
-            <p className="m-0 text-[13px] text-ink-muted">{t('rcp.btNote')}</p>
+            <p className="m-0 text-[13px] text-ink-muted">{printer.kind === 'windows' ? t('rcp.winNote') : t('rcp.btNote')}</p>
           </Card>
         </div>
         <div className="flex-none lg:sticky lg:top-6">

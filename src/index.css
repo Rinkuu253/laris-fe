@@ -170,6 +170,11 @@ html.kasir-mode svg {
 }
 
 @media print {
+  /* Kertas thermal 58mm tanpa margin browser, supaya struk tidak mengecil atau terpotong. */
+  @page {
+    size: 58mm auto;
+    margin: 0;
+  }
   body * {
     visibility: hidden;
   }
@@ -178,10 +183,13 @@ html.kasir-mode svg {
     visibility: visible;
   }
   .print-area {
-    position: absolute;
+    position: fixed;
     left: 0;
     top: 0;
     width: 58mm;
+    margin: 0;
+    padding: 2mm 2mm 4mm;
+    box-shadow: none;
   }
 }
 

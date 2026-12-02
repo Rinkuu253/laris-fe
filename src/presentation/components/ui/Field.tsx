@@ -119,11 +119,12 @@ export function TextAreaField({ label, error, hint, className, ...rest }: TextAr
 export interface SelectFieldProps extends SelectHTMLAttributes<HTMLSelectElement> {
   label: ReactNode
   error?: string
+  wrapperClassName?: string
 }
 
-export function SelectField({ label, error, className, children, ...rest }: SelectFieldProps) {
+export function SelectField({ label, error, className, wrapperClassName, children, ...rest }: SelectFieldProps) {
   return (
-    <FieldShell label={label} error={error}>
+    <FieldShell label={label} error={error} className={wrapperClassName}>
       {(id, desc) => (
         <select id={id} aria-describedby={desc} className={cn(control, 'h-12', className)} {...rest}>
           {children}

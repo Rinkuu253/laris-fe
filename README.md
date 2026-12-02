@@ -28,6 +28,14 @@ npm run preview           # coba PWA hasil build
 
 Belum ada backend? Di layar masuk pilih **Coba mode demo tanpa server**. Semua data contoh tersimpan di perangkat. PIN demo tampil di layar PIN.
 
+## Cetak struk
+
+Tiga cara cetak, dipilih per perangkat di **Pengaturan > Struk dan printer**:
+
+- **Printer Windows (USB, tanpa dialog)**: lewat [Laris Print Bridge](print-bridge/README.md) yang dijalankan di komputer kasir Windows.
+- **Bluetooth (ESC/POS 58mm)**: Chrome di Android atau laptop.
+- **Dialog cetak browser**: cadangan untuk perangkat lain.
+
 ## Arsitektur (clean architecture)
 
 ```
@@ -42,7 +50,7 @@ src/
     api/           Axios + parse respons dengan Zod
     db/            skema Dexie, storage Zustand di IndexedDB
     repositories/  *-api (server) dan *-local (IndexedDB)
-    printer/       ESC/POS + Web Bluetooth, cadangan dialog cetak browser
+    printer/       ESC/POS + Web Bluetooth, printer Windows lewat bridge, cadangan dialog cetak browser
     demo/          implementasi mode demo
   di/              container: satu-satunya tempat yang merangkai implementasi konkret
   presentation/    React

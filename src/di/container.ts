@@ -8,7 +8,7 @@ import type {
   ShiftRepository,
   SyncGateway,
 } from '@/domain/repositories'
-import type { ReceiptPrinter } from '@/domain/services/printer'
+import type { ReceiptPrinter, SystemPrinterBridge } from '@/domain/services/printer'
 import { AuthApiRepository } from '@/data/repositories/auth-api'
 import { DeviceApiRepository } from '@/data/repositories/device-api'
 import { SyncApiGateway } from '@/data/repositories/sync-api'
@@ -20,6 +20,7 @@ import { OutboxLocalRepository } from '@/data/repositories/outbox-local'
 import { DemoAdminRepository, DemoAuthRepository, DemoDeviceRepository, DemoSyncGateway } from '@/data/demo/demo-repositories'
 import { BluetoothPrinter } from '@/data/printer/bluetooth-printer'
 import { BrowserPrinter } from '@/data/printer/browser-printer'
+import { WindowsPrinter } from '@/data/printer/windows-printer'
 import { env } from '@/core/config/env'
 
 export type AppMode = 'api' | 'demo'
@@ -33,7 +34,7 @@ export interface Container {
   orders: OrderRepository
   shifts: ShiftRepository
   outbox: OutboxRepository
-  printers: { bluetooth: ReceiptPrinter; browser: ReceiptPrinter }
+  printers: { bluetooth: ReceiptPrinter; browser: ReceiptPrinter; windows: SystemPrinterBridge }
 }
 
 /** Komposisi: satu-satunya tempat yang tahu implementasi konkret tiap port. */
@@ -42,7 +43,7 @@ const local = {
   orders: new OrderLocalRepository(),
   shifts: new ShiftLocalRepository(),
   outbox: new OutboxLocalRepository(),
-  printers: { bluetooth: new BluetoothPrinter(), browser: new BrowserPrinter() },
+  printers: { bluetooth: new BluetoothPrinter(), browser: new BrowserPrinter(), windows: new WindowsPrinter() },
 }
 
 const remote: Record<AppMode, Pick<Container, 'auth' | 'devices' | 'sync' | 'admin'>> = {
