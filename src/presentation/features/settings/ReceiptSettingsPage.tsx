@@ -8,7 +8,7 @@ import { defaultReceiptSettings, receiptSettingsSchema, type ReceiptSettings } f
 import { buildReceipt } from '@/domain/usecases/build-receipt'
 import { calculateTotals } from '@/domain/usecases/calculate-totals'
 import type { OrderLine, PaidOrder } from '@/domain/entities/order'
-import type { PrinterKind, SystemPrinter } from '@/domain/services/printer'
+import type { PrinterKind, SystemPrintMode, SystemPrinter } from '@/domain/services/printer'
 import { errorMessage } from '@/core/lib/result'
 import { toLocalIso } from '@/core/lib/date'
 import { useT, useTErr } from '../../i18n/useT'
@@ -176,6 +176,10 @@ export function ReceiptSettingsPage() {
                     {t('rcp.winRefresh')}
                   </Button>
                 </div>
+                <SelectField label={t('rcp.winMode')} value={printer.windowsMode} onChange={(e) => printer.setWindowsMode(e.target.value as SystemPrintMode)}>
+                  <option value="driver">{t('rcp.winModeDriver')}</option>
+                  <option value="escpos">{t('rcp.winModeRaw')}</option>
+                </SelectField>
                 <TextField label={t('rcp.bridgeUrl')} value={printer.bridgeUrl} onChange={(e) => printer.setBridgeUrl(e.target.value)} inputMode="url" spellCheck={false} />
               </div>
             )}

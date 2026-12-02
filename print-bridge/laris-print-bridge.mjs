@@ -16,7 +16,12 @@
  * Endpoint:
  *   GET  /health    -> { ok, version, platform, dryRun }
  *   GET  /printers  -> { printers: [{ name, isDefault }] }
- *   POST /print     <- { printerName, lines: ReceiptLine[], paperWidth: '58mm'|'80mm', title? }
+ *   POST /print     <- { printerName, mode?: 'driver'|'escpos', lines: ReceiptLine[], data?: base64, paperWidth: '58mm'|'80mm', title? }
+ *
+ * mode 'driver' (bawaan): struk digambar lewat driver Windows.
+ * mode 'escpos': byte ESC/POS dari Laris (data, base64) dikirim mentah ke spooler
+ *   Windows. Cocok untuk printer Bluetooth/USB yang dipasang sebagai
+ *   "Generic / Text Only" atau lewat port COM Bluetooth.
  */
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -27,10 +32,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
-const VERSION = '1.0.0'
+const VERSION = '1.1.0'
 const run = promisify(execFile)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const SCRIPT = path.join(here, 'print-receipt.ps1')
+const RAW_SCRIPT = path.join(here, 'print-raw.ps1')
 const HOST = process.env.HOST || '127.0.0.1'
 const PORT = Number(process.env.PORT || 9123)
 const DRY_RUN = process.argv.includes('--dry-run')
@@ -65,27 +71,45 @@ class BadRequest extends Error {}
 
 function validate(body) {
   if (!body || typeof body !== 'object') throw new BadRequest('Data cetak tidak valid.')
-  const { printerName, lines, paperWidth = '58mm', title = 'Struk Laris' } = body
+  const { printerName, lines, paperWidth = '58mm', title = 'Struk Laris', mode = 'driver', data } = body
   if (typeof printerName !== 'string' || !printerName.trim()) throw new BadRequest('Printer belum dipilih.')
   if (!Array.isArray(lines) || lines.length === 0 || lines.length > 500) throw new BadRequest('Isi struk kosong atau terlalu panjang.')
   for (const l of lines) {
     if (!l || !LINE_KINDS.has(l.kind)) throw new BadRequest('Baris struk tidak dikenal.')
   }
   if (paperWidth !== '58mm' && paperWidth !== '80mm') throw new BadRequest('Lebar kertas harus 58mm atau 80mm.')
-  return { printerName: printerName.trim(), lines, paperWidth, title: String(title).slice(0, 64) }
+  if (mode !== 'driver' && mode !== 'escpos') throw new BadRequest('Mode cetak tidak dikenal.')
+  let raw = null
+  if (mode === 'escpos') {
+    if (typeof data !== 'string' || !data) throw new BadRequest('Data ESC/POS kosong.')
+    raw = Buffer.from(data, 'base64')
+    if (!raw.length || raw.length > 256 * 1024) throw new BadRequest('Data ESC/POS tidak valid.')
+  }
+  return { printerName: printerName.trim(), lines, paperWidth, title: String(title).slice(0, 64), mode, raw }
 }
 
 async function printReceipt(body) {
-  const payload = validate(body)
+  const { raw, ...payload } = validate(body)
   if (DRY_RUN) {
-    console.log(`[dry-run] cetak ${payload.lines.length} baris ke "${payload.printerName}"`)
-    return { ok: true, printerName: payload.printerName, dryRun: true }
+    console.log(`[dry-run] cetak ${payload.mode} ${raw ? raw.length + ' byte' : payload.lines.length + ' baris'} ke "${payload.printerName}"`)
+    return { ok: true, printerName: payload.printerName, mode: payload.mode, dryRun: true }
   }
-  const tmp = path.join(os.tmpdir(), `laris-receipt-${randomUUID()}.json`)
+  const id = randomUUID()
+  if (payload.mode === 'escpos') {
+    const bin = path.join(os.tmpdir(), `laris-receipt-${id}.bin`)
+    try {
+      await writeFile(bin, raw)
+      await powershell(['-ExecutionPolicy', 'Bypass', '-File', RAW_SCRIPT, '-PrinterName', payload.printerName, '-DataPath', bin, '-Title', payload.title], 20000)
+      return { ok: true, printerName: payload.printerName, mode: 'escpos' }
+    } finally {
+      await unlink(bin).catch(() => {})
+    }
+  }
+  const tmp = path.join(os.tmpdir(), `laris-receipt-${id}.json`)
   try {
     await writeFile(tmp, JSON.stringify(payload), 'utf8')
     await powershell(['-ExecutionPolicy', 'Bypass', '-File', SCRIPT, '-PayloadPath', tmp], 20000)
-    return { ok: true, printerName: payload.printerName }
+    return { ok: true, printerName: payload.printerName, mode: 'driver' }
   } finally {
     await unlink(tmp).catch(() => {})
   }

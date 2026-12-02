@@ -6,6 +6,8 @@ export interface ReceiptPrinter {
   connect(): Promise<string>
   isConnected(): boolean
   deviceName(): string | null
+  /** Menyambung ulang tanpa dialog ke printer yang pernah dipilih (bila didukung). */
+  restore?(): Promise<string | null>
   /** Mencetak baris teks yang sudah diformat 32 karakter. */
   print(lines: ReceiptLine[]): Promise<void>
 }
@@ -16,6 +18,13 @@ export type ReceiptLine =
   | { kind: 'divider' }
   | { kind: 'feed'; lines: number }
 
+/**
+ * driver: digambar lewat driver Windows (cocok untuk driver resmi printer).
+ * escpos: perintah ESC/POS mentah dikirim apa adanya (cocok untuk printer Bluetooth
+ * atau USB yang dipasang dengan driver "Generic / Text Only" atau port COM).
+ */
+export type SystemPrintMode = 'driver' | 'escpos'
+
 /** Printer yang terpasang di Windows, dilaporkan oleh Laris Print Bridge. */
 export interface SystemPrinter {
   name: string
@@ -25,6 +34,6 @@ export interface SystemPrinter {
 /** Cetak langsung (tanpa dialog) ke printer Windows lewat bridge lokal di komputer kasir. */
 export interface SystemPrinterBridge extends ReceiptPrinter {
   readonly kind: 'windows'
-  configure(opts: { url: string; printerName: string | null }): void
+  configure(opts: { url: string; printerName: string | null; mode: SystemPrintMode }): void
   listPrinters(): Promise<SystemPrinter[]>
 }

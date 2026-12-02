@@ -1,5 +1,6 @@
-import type { ReceiptLine, SystemPrinter, SystemPrinterBridge } from '@/domain/services/printer'
+import type { ReceiptLine, SystemPrintMode, SystemPrinter, SystemPrinterBridge } from '@/domain/services/printer'
 import { AppError } from '@/core/lib/result'
+import { encodeEscPos } from './escpos'
 
 const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:9123'
 
@@ -15,10 +16,12 @@ export class WindowsPrinter implements SystemPrinterBridge {
   readonly kind = 'windows' as const
   private url = DEFAULT_BRIDGE_URL
   private printerName: string | null = null
+  private mode: SystemPrintMode = 'driver'
 
-  configure({ url, printerName }: { url: string; printerName: string | null }) {
+  configure({ url, printerName, mode }: { url: string; printerName: string | null; mode: SystemPrintMode }) {
     this.url = (url.trim() || DEFAULT_BRIDGE_URL).replace(/\/+$/, '')
     this.printerName = printerName
+    this.mode = mode
   }
   isAvailable() {
     return typeof fetch === 'function'
@@ -65,7 +68,21 @@ export class WindowsPrinter implements SystemPrinterBridge {
     await this.request('/print', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ printerName: this.printerName, lines, paperWidth: '58mm', title: 'Struk Laris' }),
+      body: JSON.stringify({
+        printerName: this.printerName,
+        mode: this.mode,
+        lines,
+        // Mode ESC/POS: byte yang sama persis dengan jalur Bluetooth.
+        data: this.mode === 'escpos' ? toBase64(encodeEscPos(lines)) : undefined,
+        paperWidth: '58mm',
+        title: 'Struk Laris',
+      }),
     }, 25000)
   }
+}
+
+function toBase64(bytes: Uint8Array): string {
+  let bin = ''
+  for (const b of bytes) bin += String.fromCharCode(b)
+  return btoa(bin)
 }

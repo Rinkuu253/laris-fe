@@ -16,6 +16,16 @@ lalu server mencetak lewat driver printer Windows (PowerShell + System.Drawing).
 4. Di Laris buka **Pengaturan > Struk dan printer**, pilih cara cetak
    **Printer Windows (USB, tanpa dialog)**, tekan **Cari printer**, pilih printernya, lalu **Tes cetak**.
 
+### Printer Bluetooth di Windows
+
+1. Pair printer di **Settings > Bluetooth & devices**. Windows biasanya membuat port COM
+   (lihat **More Bluetooth settings > COM Ports**, pakai yang *Outgoing*).
+2. Kalau printer belum muncul sebagai printer Windows: **Add a printer > The printer that I want isn't listed >
+   Add a local printer**, pilih port COM tadi, driver **Generic > Generic / Text Only**.
+3. Di Laris pilih printer itu dan atur **Cara kirim ke printer** ke **ESC/POS langsung**.
+   Mode ini mengirim byte ESC/POS yang sama dengan jalur Web Bluetooth, jadi tebal, huruf besar,
+   dan potong kertas ikut jalan. Untuk printer dengan driver resmi, pakai **Lewat driver Windows**.
+
 Chrome bisa menanyakan izin "akses perangkat di jaringan lokal" saat pertama kali. Pilih **Izinkan**.
 
 ## Opsi
@@ -32,5 +42,6 @@ Uji ke PDF: pilih printer "Microsoft Print to PDF".
 
 - `GET /health` status bridge
 - `GET /printers` daftar printer Windows (`name`, `isDefault`)
-- `POST /print` `{ printerName, lines, paperWidth: "58mm" | "80mm", title? }`
+- `POST /print` `{ printerName, mode?: "driver" | "escpos", lines, data?, paperWidth: "58mm" | "80mm", title? }`
+  (`data` = byte ESC/POS base64, wajib untuk mode `escpos`)
   dengan `lines` berformat `ReceiptLine` dari `src/domain/services/printer.ts`.
