@@ -15,6 +15,7 @@ import type { OutboxEntry, PullResult, PushResult } from '../entities/sync'
 import type { DashboardSummary } from '../entities/dashboard'
 import type { DiningTable, TableInput } from '../entities/table'
 import type { PaymentSettings } from '../entities/payment-settings'
+import type { Member, MemberDetail, MemberInput, MemberSettings } from '../entities/member'
 
 export interface AuthRepository {
   login(input: LoginInput): Promise<AuthSession>
@@ -42,6 +43,15 @@ export interface CatalogRepository {
   discounts(): Promise<Discount[]>
   /** Menimpa salinan lokal dengan hasil tarik dari server. */
   applyPull(result: PullResult): Promise<void>
+}
+
+/** Salinan member di perangkat: dicari kasir saat offline, member baru menunggu di outbox. */
+export interface MemberRepository {
+  list(): Promise<Member[]>
+  settings(): Promise<MemberSettings>
+  findByPhone(phone: string): Promise<Member | undefined>
+  /** Simpan member baru + entri outbox member.created dalam satu transaksi. */
+  register(member: Member, outbox: OutboxEntry): Promise<void>
 }
 
 export interface OrderRepository {
@@ -110,4 +120,12 @@ export interface AdminRepository {
   createDiscount(input: DiscountInput): Promise<Discount>
   updateDiscount(id: string, patch: Partial<DiscountInput>): Promise<Discount>
   deleteDiscount(id: string): Promise<void>
+  /** Member pelanggan (opsional di setiap transaksi). */
+  members(q?: string): Promise<Member[]>
+  memberDetail(id: string): Promise<MemberDetail>
+  createMember(input: MemberInput): Promise<Member>
+  updateMember(id: string, patch: Partial<MemberInput>): Promise<Member>
+  deleteMember(id: string): Promise<void>
+  memberSettings(): Promise<MemberSettings>
+  saveMemberSettings(s: MemberSettings): Promise<MemberSettings>
 }

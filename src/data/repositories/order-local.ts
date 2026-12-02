@@ -6,9 +6,18 @@ import type { OrderRepository } from '@/domain/repositories'
 export class OrderLocalRepository implements OrderRepository {
   async savePaid(order: PaidOrder, outbox: OutboxEntry) {
     // Satu transaksi IndexedDB: gagal satu, gagal semua.
-    await db.transaction('rw', db.orders, db.outbox, async () => {
+    await db.transaction('rw', db.orders, db.outbox, db.members, async () => {
       await db.orders.add(order)
       await db.outbox.add(outbox)
+      // Statistik member di perangkat ikut naik sampai tarik berikutnya membawa angka server.
+      if (order.member) {
+        await db.members.where('id').equals(order.member.id).modify((m) => {
+          m.points += order.pointsEarned ?? 0
+          m.visitCount += 1
+          m.totalSpent += order.total - order.tax
+          m.lastVisitAt = order.paidAt
+        })
+      }
     })
   }
   async recent(limit: number) {

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { idSchema, nonNegativeRupiah, rupiahSchema } from './common'
 import { appliedDiscountSchema, type AppliedDiscount } from './discount'
+import type { OrderMember } from './member'
 
 export const orderTypeSchema = z.enum(['dine_in', 'take_away', 'online'])
 export type OrderType = z.infer<typeof orderTypeSchema>
@@ -86,6 +87,12 @@ export interface PaidOrder extends Totals {
   lines: OrderLine[]
   /** Diskon transaksi yang dipakai (nama disalin). Order lama tidak punya. */
   orderDiscount?: AppliedDiscount | null
+  /** Member pelanggan (opsional). Order lama tidak punya. */
+  member?: OrderMember | null
+  /** Poin yang didapat member dari order ini. */
+  pointsEarned?: number
+  /** Saldo poin member setelah order ini (perkiraan perangkat), untuk struk. */
+  memberPointsTotal?: number
   payments: Payment[]
   createdAt: string
   paidAt: string

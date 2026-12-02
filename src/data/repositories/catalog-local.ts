@@ -6,6 +6,8 @@ import { pickableTables } from '@/domain/entities/table'
 import { defaultPaymentSettings, paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
 import { defaultOutletProfile, outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
 import type { Tenant } from '@/domain/entities/auth'
+import type { Member } from '@/domain/entities/member'
+import { MEMBER_SETTINGS_KEY } from './member-local'
 
 const SETTINGS_KEY = 'receiptSettings'
 const PAYMENT_KEY = 'paymentSettings'
@@ -61,7 +63,20 @@ export class CatalogLocalRepository implements CatalogRepository {
     await db.kv.put({ key: SETTINGS_KEY, value: s })
   }
   async applyPull(r: PullResult) {
-    await db.transaction('rw', [db.categories, db.menuItems, db.employees, db.diningTables, db.sharedAddons, db.discounts, db.kv], async () => {
+    // Order yang belum terkirim belum dihitung server: tambahkan lagi ke statistik member dari server.
+    const pending = r.members.length ? (await db.orders.toArray()).filter((o) => o.member && o.syncStatus !== 'sent') : []
+    const withPending = (m: Member): Member => {
+      const mine = pending.filter((o) => o.member!.id === m.id)
+      if (!mine.length) return m
+      return {
+        ...m,
+        points: m.points + mine.reduce((s, o) => s + (o.pointsEarned ?? 0), 0),
+        visitCount: m.visitCount + mine.length,
+        totalSpent: m.totalSpent + mine.reduce((s, o) => s + o.total - o.tax, 0),
+        lastVisitAt: mine.map((o) => o.paidAt).sort().at(-1) ?? m.lastVisitAt,
+      }
+    }
+    await db.transaction('rw', [db.categories, db.menuItems, db.employees, db.diningTables, db.sharedAddons, db.discounts, db.members, db.kv], async () => {
       const alive = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted)
       const dead = <T extends { id: string; deleted?: boolean }>(xs: T[]) => xs.filter((x) => x.deleted).map((x) => x.id)
       await db.categories.bulkPut(alive(r.categories))
@@ -75,6 +90,9 @@ export class CatalogLocalRepository implements CatalogRepository {
       await db.sharedAddons.bulkDelete(dead(r.addons))
       await db.discounts.bulkPut(alive(r.discounts))
       await db.discounts.bulkDelete(dead(r.discounts))
+      await db.members.bulkPut(alive(r.members).map(withPending))
+      await db.members.bulkDelete(dead(r.members))
+      await db.kv.put({ key: MEMBER_SETTINGS_KEY, value: r.memberSettings })
       await db.kv.put({ key: OUTLET_KEY, value: r.outletProfile })
       await db.kv.put({ key: PAYMENT_KEY, value: r.paymentSettings })
       await db.kv.put({ key: SETTINGS_KEY, value: r.receiptSettings })

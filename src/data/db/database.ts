@@ -6,6 +6,7 @@ import type { PaidOrder } from '@/domain/entities/order'
 import type { Shift } from '@/domain/entities/shift'
 import type { OutboxEntry } from '@/domain/entities/sync'
 import type { DiningTable } from '@/domain/entities/table'
+import type { Member } from '@/domain/entities/member'
 
 export interface KvRow {
   key: string
@@ -30,6 +31,7 @@ export class LarisDb extends Dexie {
   diningTables!: EntityTable<DiningTable, 'id'>
   sharedAddons!: EntityTable<SharedAddon, 'id'>
   discounts!: EntityTable<Discount, 'id'>
+  members!: EntityTable<Member, 'id'>
 
   constructor(name = 'laris') {
     super(name)
@@ -47,6 +49,8 @@ export class LarisDb extends Dexie {
     this.version(2).stores({ diningTables: 'id, sort' })
     // v3: add-on bersama dan diskon.
     this.version(3).stores({ sharedAddons: 'id, sort', discounts: 'id, sort' })
+    // v4: member pelanggan (salinan untuk cari dan daftar offline di kasir).
+    this.version(4).stores({ members: 'id, phone, name' })
   }
 }
 

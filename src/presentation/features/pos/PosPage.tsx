@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { PosHeader } from './PosHeader'
 import { LineDialogs, type LineDialogTarget } from './LineDialogs'
 import { DiscountDialog, type DiscountTarget } from './DiscountDialog'
+import { MemberDialog } from './MemberDialog'
 import { Badge, Button, Icon, Segmented } from '../../components/ui'
 import { useCartStore } from '../../stores/cart-store'
 import { useCashierStore } from '../../stores/cashier-store'
@@ -12,7 +13,8 @@ import { calculateTotals, isPriceChanged, lineDiscount, lineGross, lineTotal } f
 import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
 import { channelLabel, orderTypeLabel, type Channel, type OrderType } from '@/domain/entities/order'
 import { addonsForItem } from '@/domain/entities/menu'
-import { pickableDiscounts } from '@/domain/entities/discount'
+import { memberOnlyIds, pickableDiscounts } from '@/domain/entities/discount'
+import { defaultMemberSettings, pointsFor } from '@/domain/entities/member'
 import { activeChannels, defaultPaymentSettings } from '@/domain/entities/payment-settings'
 import { TablePicker } from './TablePicker'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
@@ -39,6 +41,8 @@ export function PosPage() {
   const tables = useLiveQuery(() => c.catalog.tables(), []) ?? []
   const sharedAddons = useLiveQuery(() => c.catalog.sharedAddons(), []) ?? []
   const discounts = useLiveQuery(() => c.catalog.discounts(), []) ?? []
+  const members = useLiveQuery(() => c.members.list(), []) ?? []
+  const memberSettings = useLiveQuery(() => c.members.settings(), []) ?? defaultMemberSettings
   const cart = useCartStore()
   // Ojol dan kanal mengikuti pengaturan Metode bayar di dashboard.
   const channels = activeChannels(payment).map((v) => ({ value: v, label: channelLabel[v] }))
@@ -48,6 +52,7 @@ export function PosPage() {
   const [q, setQ] = useState('')
   const [dialog, setDialog] = useState<LineDialogTarget | null>(null)
   const [discountDialog, setDiscountDialog] = useState<DiscountTarget | null>(null)
+  const [memberOpen, setMemberOpen] = useState(false)
 
   const visible = useMemo(
     () => menu.filter((m) => (cat === 'all' || m.categoryId === cat) && m.name.toLowerCase().includes(q.trim().toLowerCase())),
@@ -143,6 +148,25 @@ export function PosPage() {
                 <span className="text-[13px] font-semibold text-ink-soft">Kanal ojol (input manual dari aplikasi mitra)</span>
                 <Segmented block size="sm" label="Kanal ojol" value={cart.channel ?? ('' as Channel)} options={channels} onChange={cart.setChannel} />
               </div>
+            )}
+            {cart.member ? (
+              <div className="flex items-center gap-2 rounded-control border border-brand bg-brand-soft py-1 pr-1 pl-3">
+                <Icon name="star" size={18} className="flex-none text-brand" />
+                <button type="button" onClick={() => setMemberOpen(true)} className="flex min-h-11 min-w-0 flex-1 cursor-pointer flex-col items-start justify-center border-0 bg-transparent p-0 text-left text-ink">
+                  <span className="truncate text-[15px] font-bold">{cart.member.name}</span>
+                  <span className="text-[13px] text-ink-soft">
+                    {members.find((m) => m.id === cart.member!.id)?.points ?? 0} poin
+                    {memberSettings.pointsOn && pointsFor(totals.subtotal, memberSettings) > 0 && ` · +${pointsFor(totals.subtotal, memberSettings)} dari pesanan ini`}
+                  </span>
+                </button>
+                <button type="button" aria-label="Lepas member" onClick={() => cart.setMember(null, memberOnlyIds(discounts))} className="flex size-11 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted active:bg-sunken">
+                  <Icon name="x" size={18} />
+                </button>
+              </div>
+            ) : (
+              <Button variant="secondary" size="sm" className="justify-start" onClick={() => setMemberOpen(true)}>
+                <Icon name="star" size={16} /> Member <span className="font-normal text-ink-muted">(opsional)</span>
+              </Button>
             )}
           </div>
           <div className="scroll-touch flex min-h-[160px] flex-1 flex-col">
@@ -274,11 +298,12 @@ export function PosPage() {
 
       <DiscountDialog
         target={discountDialog}
-        presets={pickableDiscounts(discounts, discountDialog?.kind === 'order' ? 'order' : 'item')}
+        presets={pickableDiscounts(discounts, discountDialog?.kind === 'order' ? 'order' : 'item', !!cart.member)}
         cashierName={cashier?.name ?? 'kasir'}
         onClose={() => setDiscountDialog(null)}
         onApply={(target, d) => (target.kind === 'order' ? cart.setOrderDiscount(d) : cart.setLineDiscount(target.lineId, d))}
       />
+      <MemberDialog open={memberOpen} members={members} current={cart.member} onClose={() => setMemberOpen(false)} onPick={(m) => cart.setMember(m, memberOnlyIds(discounts))} />
       <LineDialogs
         target={dialog}
         cashierName={cashier?.name ?? 'kasir'}

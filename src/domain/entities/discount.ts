@@ -15,6 +15,8 @@ export const discountSchema = z.object({
   value: z.number().int(),
   scope: discountScopeSchema,
   maxAmount: z.number().int().nullable().default(null),
+  /** Hanya bisa dipakai bila pesanan punya member. */
+  membersOnly: z.boolean().default(false),
   active: z.boolean().default(true),
   sort: z.number().int().default(0),
   deleted: z.boolean().default(false),
@@ -28,6 +30,7 @@ export const discountInputSchema = z
     value: z.number().int().min(1, 'Nilai diskon wajib diisi'),
     scope: discountScopeSchema,
     maxAmount: z.number().int().min(1, 'Batas harus lebih dari 0').nullable(),
+    membersOnly: z.boolean(),
     active: z.boolean(),
   })
   .refine((d) => d.kind !== 'percent' || d.value <= 100, { path: ['value'], message: 'Diskon persen maksimal 100' })
@@ -60,9 +63,14 @@ export function discountAmount(d: Pick<AppliedDiscount, 'kind' | 'value'> & { ma
 
 export const fromMaster = (d: Discount): AppliedDiscount => ({ discountId: d.id, name: d.name, kind: d.kind, value: d.value, maxAmount: d.maxAmount })
 
-/** Diskon aktif untuk satu cakupan, urut sesuai dashboard. */
-export const pickableDiscounts = (list: Discount[], scope: DiscountScope): Discount[] =>
-  list.filter((d) => d.active && !d.deleted && d.scope === scope).sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
+/** Diskon aktif untuk satu cakupan, urut sesuai dashboard. Diskon khusus member hanya bila pesanan punya member. */
+export const pickableDiscounts = (list: Discount[], scope: DiscountScope, hasMember = false): Discount[] =>
+  list
+    .filter((d) => d.active && !d.deleted && d.scope === scope && (hasMember || !d.membersOnly))
+    .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name))
+
+/** Id diskon master yang khusus member; dipakai untuk melepas diskon itu saat member dilepas. */
+export const memberOnlyIds = (list: Discount[]): Set<string> => new Set(list.filter((d) => d.membersOnly).map((d) => d.id))
 
 /** Label singkat: "10%" atau "Rp5.000". */
 export const discountValueLabel = (d: Pick<AppliedDiscount, 'kind' | 'value'>, rupiah: (n: number) => string): string =>

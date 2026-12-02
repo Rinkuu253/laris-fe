@@ -1,5 +1,5 @@
 import { db } from '../db/database'
-import { demoCategories, demoDiscounts, demoEmployees, demoMenu, demoOutletProfile, demoOwner, demoPaymentSettings, demoReceiptSettings, demoSharedAddons, demoTables, demoTenant } from './seed'
+import { demoCategories, demoDiscounts, demoMembers, demoEmployees, demoMenu, demoOutletProfile, demoOwner, demoPaymentSettings, demoReceiptSettings, demoSharedAddons, demoTables, demoTenant } from './seed'
 import { summarize } from '@/domain/usecases/dashboard'
 import { isoDate } from '@/core/lib/date'
 import { randomSaltHex, hashPin, safeEqual } from '@/core/lib/crypto'
@@ -15,6 +15,9 @@ import type { OutboxEntry } from '@/domain/entities/sync'
 import type { Device } from '@/domain/entities/device'
 import type { DiningTable, TableInput } from '@/domain/entities/table'
 import { defaultPaymentSettings, normalizePaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
+import { defaultMemberSettings, memberSettingsSchema, searchMembers, type Member, type MemberInput, type MemberOrder, type MemberSettings } from '@/domain/entities/member'
+import type { PaidOrder } from '@/domain/entities/order'
+import { MEMBER_SETTINGS_KEY } from '../repositories/member-local'
 
 /**
  * Implementasi port untuk mode lokal: semua jalan di perangkat (IndexedDB), tanpa backend.
@@ -46,7 +49,7 @@ async function activeAccount(): Promise<LocalAccount | undefined> {
 /** Ganti akun aktif. Bila berganti akun, data transaksi akun sebelumnya dihapus dari perangkat. */
 async function setActive(which: 'local' | 'demo') {
   const prev = (await db.kv.get(ACTIVE_KEY))?.value
-  const tables = [db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables, db.sharedAddons, db.discounts]
+  const tables = [db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables, db.sharedAddons, db.discounts, db.members]
   await db.transaction('rw', [db.kv, ...tables], async () => {
     if (prev !== undefined && prev !== which) {
       await Promise.all(tables.map((t) => t.clear()))
@@ -211,6 +214,42 @@ async function liveAddonIds(ids: string[] = []): Promise<string[]> {
   return unique
 }
 
+// Member: di mode lokal kasir dan dashboard satu perangkat, jadi tabel members dipakai langsung
+// sebagai data "server". Statistik dihitung dari transaksi seperti server (hanya yang sudah terkirim,
+// karena tarik menambahkan sendiri transaksi yang belum terkirim).
+const memberSettingsKey = async () => ((await activeAccount()) ? 'localMemberSettings' : 'demoMemberSettingsStore')
+const DEMO_MEMBERS_SEEDED = 'demoMembersSeeded'
+
+async function serverMemberSettings(): Promise<MemberSettings> {
+  const parsed = memberSettingsSchema.safeParse((await db.kv.get(await memberSettingsKey()))?.value)
+  return parsed.success ? parsed.data : defaultMemberSettings
+}
+async function seedDemoMembers() {
+  if ((await activeAccount()) || (await db.kv.get(DEMO_MEMBERS_SEEDED))) return
+  await db.members.bulkPut(demoMembers)
+  await db.kv.put({ key: DEMO_MEMBERS_SEEDED, value: true })
+}
+function memberStats(m: Member, orders: PaidOrder[]): Member {
+  const mine = orders.filter((o) => o.member?.id === m.id)
+  return {
+    ...m,
+    points: mine.reduce((s, o) => s + (o.pointsEarned ?? 0), 0),
+    visitCount: mine.length,
+    totalSpent: mine.reduce((s, o) => s + o.total - o.tax, 0),
+    lastVisitAt: mine.map((o) => o.paidAt).sort().at(-1) ?? null,
+  }
+}
+async function serverMembers(includeDeleted = false): Promise<Member[]> {
+  await seedDemoMembers()
+  const orders = await db.orders.toArray()
+  const list = (await db.members.toArray()).filter((m) => includeDeleted || !m.deleted)
+  return list.map((m) => memberStats(m, orders)).sort((a, b) => a.name.localeCompare(b.name))
+}
+async function assertPhoneFree(phone: string, exceptId?: string) {
+  const other = (await db.members.where('phone').equals(phone).toArray()).find((m) => !m.deleted && m.id !== exceptId)
+  if (other) throw new Error(`No HP sudah terdaftar atas nama ${other.name}`)
+}
+
 export class DemoSyncGateway implements SyncGateway {
   async pull() {
     return {
@@ -226,6 +265,12 @@ export class DemoSyncGateway implements SyncGateway {
       outletProfile: await serverOutlet(),
       addons: await serverAddons(),
       discounts: await serverDiscounts(),
+      members: await (async () => {
+        await seedDemoMembers()
+        const sent = (await db.orders.toArray()).filter((o) => o.syncStatus === 'sent')
+        return (await db.members.toArray()).map((m) => memberStats(m, sent))
+      })(),
+      memberSettings: await serverMemberSettings(),
     }
   }
   async push(entries: OutboxEntry[]) {
@@ -430,5 +475,53 @@ export class DemoAdminRepository implements AdminRepository {
   async deleteDiscount(id: string) {
     const list = await serverDiscounts()
     await db.kv.put({ key: await discountKey(), value: list.map((d) => (d.id === id ? { ...d, deleted: true } : d)) })
+  }
+  async members(q?: string) {
+    const all = await serverMembers()
+    return q?.trim() ? searchMembers(all, q, 1000) : all
+  }
+  async memberDetail(id: string) {
+    const member = (await serverMembers()).find((m) => m.id === id)
+    if (!member) throw new Error('Member tidak ditemukan')
+    const orders = (await db.orders.toArray())
+      .filter((o) => o.member?.id === id)
+      .sort((a, b) => b.paidAt.localeCompare(a.paidAt))
+      .slice(0, 50)
+      .map((o): MemberOrder => ({
+        id: o.id,
+        number: o.number,
+        paidAt: o.paidAt,
+        total: o.total,
+        pointsEarned: o.pointsEarned ?? 0,
+        itemCount: o.lines.reduce((s, l) => s + l.qty, 0),
+        voided: false,
+        refunded: 0,
+      }))
+    return { member, orders }
+  }
+  async createMember(input: MemberInput) {
+    await assertPhoneFree(input.phone)
+    const m: Member = { id: uuidv7(), ...input, points: 0, visitCount: 0, totalSpent: 0, lastVisitAt: null, joinedAt: new Date().toISOString(), deleted: false }
+    await db.members.add(m)
+    return m
+  }
+  async updateMember(id: string, patch: Partial<MemberInput>) {
+    const cur = await db.members.get(id)
+    if (!cur || cur.deleted) throw new Error('Member tidak ditemukan')
+    if (patch.phone && patch.phone !== cur.phone) await assertPhoneFree(patch.phone, id)
+    await db.members.update(id, patch)
+    return (await serverMembers()).find((m) => m.id === id)!
+  }
+  async deleteMember(id: string) {
+    await db.members.update(id, { deleted: true })
+  }
+  async memberSettings() {
+    return serverMemberSettings()
+  }
+  async saveMemberSettings(s: MemberSettings) {
+    await db.kv.put({ key: await memberSettingsKey(), value: s })
+    // Satu perangkat: salinan kasir langsung ikut.
+    await db.kv.put({ key: MEMBER_SETTINGS_KEY, value: s })
+    return s
   }
 }

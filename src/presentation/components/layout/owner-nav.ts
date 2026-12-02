@@ -7,6 +7,7 @@ export const ownerNav: Array<{ to: string; label: MessageKey; icon: IconName }> 
   { to: '/admin/menu', label: 'nav.menu', icon: 'menu' },
   { to: '/admin/addon', label: 'nav.addons', icon: 'layers' },
   { to: '/admin/diskon', label: 'nav.discounts', icon: 'tag' },
+  { to: '/admin/member', label: 'nav.members', icon: 'star' },
   { to: '/admin/meja', label: 'nav.tables', icon: 'table' },
   { to: '/admin/pembayaran', label: 'nav.payment', icon: 'card' },
   { to: '/admin/karyawan', label: 'nav.employees', icon: 'users' },

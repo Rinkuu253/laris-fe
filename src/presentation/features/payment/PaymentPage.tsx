@@ -13,6 +13,7 @@ import { container } from '@/di/container'
 import { calculateTotals, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
+import { defaultMemberSettings } from '@/domain/entities/member'
 import { buildReceipt } from '@/domain/usecases/build-receipt'
 import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
@@ -37,6 +38,7 @@ export function PaymentPage() {
   const navigate = useNavigate()
   const c = container()
   const settings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
+  const memberSettings = useLiveQuery(() => c.members.settings(), []) ?? defaultMemberSettings
   const outlet = useLiveQuery(() => c.catalog.outletProfile(), []) ?? defaultOutletProfile()
   const cart = useCartStore()
   const { cashier, shiftId } = useCashierStore()
@@ -101,6 +103,9 @@ export function PaymentPage() {
       const order = await payOrder(c.orders, {
         lines: cart.lines,
         orderDiscount: cart.orderDiscount,
+        member: cart.member,
+        memberSettings,
+        memberPointsBefore: cart.member ? ((await c.members.list()).find((m) => m.id === cart.member!.id)?.points ?? 0) : undefined,
         orderType: cart.orderType,
         channel: cart.channel,
         table: cart.table?.trim() || null,
@@ -174,7 +179,7 @@ export function PaymentPage() {
           <Icon name="back" size={18} /> Kembali ke pesanan
         </Link>
         <span className="text-sm text-ink-muted">
-          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]}{cart.table ? ` · Meja ${cart.table}` : ''} · {cashier?.name}
+          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]}{cart.table ? ` · Meja ${cart.table}` : ''}{cart.member ? ` · Member ${cart.member.name}` : ''} · {cashier?.name}
         </span>
       </header>
       <div className="flex flex-1 flex-wrap items-start gap-4 p-4 md:gap-5 md:p-5">

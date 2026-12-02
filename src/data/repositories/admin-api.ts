@@ -14,6 +14,7 @@ import { AppError, isAppError } from '@/core/lib/result'
 import { categorySchema, menuItemSchema, sharedAddonSchema, type CategoryInput, type MenuItemInput, type SharedAddonInput } from '@/domain/entities/menu'
 import { discountSchema, type DiscountInput } from '@/domain/entities/discount'
 import { outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
+import { memberOrderSchema, memberSchema, memberSettingsSchema, type MemberInput, type MemberSettings } from '@/domain/entities/member'
 
 const summarySchema = z.object({
   omzet: z.number(),
@@ -43,6 +44,13 @@ const summarySchema = z.object({
 const tableErrors = (e: unknown): never => {
   if (isAppError(e) && e.code === 'TABLE_NAME_TAKEN') throw new AppError(e.code, 'Nama meja sudah dipakai', { status: e.status })
   if (isAppError(e) && e.code === 'NOT_FOUND') throw new AppError(e.code, 'Meja tidak ditemukan', { status: e.status })
+  throw e
+}
+
+const memberErrors = (e: unknown): never => {
+  if (isAppError(e) && e.code === 'MEMBER_PHONE_TAKEN') throw new AppError(e.code, 'No HP sudah dipakai member lain', { status: e.status })
+  if (isAppError(e) && e.code === 'INVALID_PHONE') throw new AppError(e.code, 'No HP tidak valid', { status: e.status })
+  if (isAppError(e) && e.code === 'NOT_FOUND') throw new AppError(e.code, 'Member tidak ditemukan', { status: e.status })
   throw e
 }
 
@@ -168,5 +176,32 @@ export class AdminApiRepository implements AdminRepository {
   }
   async deleteDiscount(id: string) {
     await http.delete(`/discounts/${id}`)
+  }
+  async members(q?: string) {
+    const { data } = await http.get('/members', { params: q?.trim() ? { q: q.trim() } : {} })
+    return parseResponse(z.array(memberSchema), data, 'member')
+  }
+  async memberDetail(id: string) {
+    const { data } = await http.get(`/members/${id}`).catch(memberErrors)
+    return parseResponse(z.object({ member: memberSchema, orders: z.array(memberOrderSchema) }), data, 'member')
+  }
+  async createMember(input: MemberInput) {
+    const { data } = await http.post('/members', input).catch(memberErrors)
+    return parseResponse(memberSchema, data, 'member')
+  }
+  async updateMember(id: string, patch: Partial<MemberInput>) {
+    const { data } = await http.patch(`/members/${id}`, patch).catch(memberErrors)
+    return parseResponse(memberSchema, data, 'member')
+  }
+  async deleteMember(id: string) {
+    await http.delete(`/members/${id}`).catch(memberErrors)
+  }
+  async memberSettings() {
+    const { data } = await http.get('/settings/member')
+    return parseResponse(memberSettingsSchema, data, 'pengaturan member')
+  }
+  async saveMemberSettings(s: MemberSettings) {
+    const { data } = await http.put('/settings/member', s)
+    return parseResponse(memberSettingsSchema, data, 'pengaturan member')
   }
 }

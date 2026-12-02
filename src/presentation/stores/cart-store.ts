@@ -3,6 +3,7 @@ import { createJSONStorage, persist } from 'zustand/middleware'
 import type { Channel, LineAddon, OrderLine, OrderType } from '@/domain/entities/order'
 import type { MenuItem } from '@/domain/entities/menu'
 import type { AppliedDiscount } from '@/domain/entities/discount'
+import type { OrderMember } from '@/domain/entities/member'
 import * as cart from '@/domain/usecases/cart'
 import { toLocalIso } from '@/core/lib/date'
 import { indexedDbStorage } from '@/data/db/kv-storage'
@@ -15,6 +16,10 @@ interface CartState {
   startedAt: string | null
   /** Diskon transaksi (seluruh pesanan). */
   orderDiscount: AppliedDiscount | null
+  /** Member pelanggan (opsional). */
+  member: OrderMember | null
+  /** Pasang/lepas member. Saat dilepas, diskon khusus member (id di `memberOnly`) ikut dilepas. */
+  setMember: (m: OrderMember | null, memberOnly?: Set<string>) => void
   addMenuItem: (item: MenuItem) => void
   setChannel: (c: Channel | null) => void
   addCustomItem: (input: { name: string; price: number; qty: number }) => void
@@ -41,6 +46,17 @@ export const useCartStore = create<CartState>()(
       table: null,
       startedAt: null,
       orderDiscount: null,
+      member: null,
+      setMember: (member, memberOnly) =>
+        set((s) => {
+          if (member || !memberOnly?.size) return { member }
+          const drop = (d: AppliedDiscount | null | undefined) => !!d?.discountId && memberOnly.has(d.discountId)
+          return {
+            member,
+            orderDiscount: drop(s.orderDiscount) ? null : s.orderDiscount,
+            lines: s.lines.map((l) => (drop(l.discount) ? { ...l, discount: null } : l)),
+          }
+        }),
       addMenuItem: (item) => set((s) => ({ lines: cart.addMenuItem(s.lines, item, s.orderType), startedAt: touch(s) })),
       setChannel: (channel) => set({ channel }),
       addCustomItem: (input) => set((s) => ({ lines: cart.addCustomItem(s.lines, input), startedAt: touch(s) })),
@@ -53,7 +69,7 @@ export const useCartStore = create<CartState>()(
       setOrderType: (orderType, menu) =>
         set((s) => ({ orderType, channel: orderType === 'online' ? s.channel : null, table: orderType === 'dine_in' ? s.table : null, lines: cart.repriceForOrderType(s.lines, menu, orderType) })),
       setTable: (table) => set({ table }),
-      clear: () => set({ lines: [], table: null, startedAt: null, orderType: 'dine_in', channel: null, orderDiscount: null }),
+      clear: () => set({ lines: [], table: null, startedAt: null, orderType: 'dine_in', channel: null, orderDiscount: null, member: null }),
     }),
     { name: 'laris.cart', storage: createJSONStorage(() => indexedDbStorage) },
   ),

@@ -6,8 +6,9 @@ import type { ReceiptSettings } from './receipt-settings'
 import type { Tenant } from './auth'
 import type { DiningTable } from './table'
 import type { PaymentSettings } from './payment-settings'
+import type { Member, MemberSettings } from './member'
 
-export type OutboxType = 'order.paid' | 'order.voided' | 'order.refunded' | 'shift.opened' | 'shift.closed'
+export type OutboxType = 'order.paid' | 'order.voided' | 'order.refunded' | 'shift.opened' | 'shift.closed' | 'member.created'
 export type OutboxStatus = 'pending' | 'sent' | 'failed'
 
 export interface OutboxEntry {
@@ -42,4 +43,6 @@ export interface PullResult {
   outletProfile: OutletProfile
   addons: SharedAddon[]
   discounts: Discount[]
+  members: Member[]
+  memberSettings: MemberSettings
 }

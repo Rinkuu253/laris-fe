@@ -1,6 +1,7 @@
 import type { DiningTable } from '@/domain/entities/table'
 import { defaultPaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
 import type { Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
+import type { Member } from '@/domain/entities/member'
 import type { Discount } from '@/domain/entities/discount'
 import type { OutletProfile } from '@/domain/entities/outlet-profile'
 import type { Employee } from '@/domain/entities/employee'
@@ -91,8 +92,8 @@ export const demoOutletProfile: OutletProfile = {
 }
 
 export const demoDiscounts: Discount[] = [
-  { id: 'd-member', name: 'Member 10%', kind: 'percent', value: 10, scope: 'order', maxAmount: 25000, active: true, sort: 1, deleted: false },
-  { id: 'd-happy', name: 'Happy hour', kind: 'amount', value: 5000, scope: 'item', maxAmount: null, active: true, sort: 2, deleted: false },
+  { id: 'd-member', name: 'Member 10%', kind: 'percent', value: 10, scope: 'order', maxAmount: 25000, membersOnly: true, active: true, sort: 1, deleted: false },
+  { id: 'd-happy', name: 'Happy hour', kind: 'amount', value: 5000, scope: 'item', maxAmount: null, membersOnly: false, active: true, sort: 2, deleted: false },
 ]
 
 export const demoReceiptSettings: ReceiptSettings = {
@@ -123,3 +124,9 @@ export const demoPaymentSettings: PaymentSettings = {
   qrisLabel: 'Kopi Mat',
   edcBanks: ['BCA', 'Mandiri'],
 }
+
+/** Member contoh untuk akun demo. Statistik dihitung dari transaksi di perangkat. */
+export const demoMembers: Member[] = [
+  { id: 'm-rina', name: 'Rina Kartika', phone: '081355556666', email: null, birthDate: null, note: 'Oat milk, less sugar', points: 0, visitCount: 0, totalSpent: 0, lastVisitAt: null, joinedAt: '2026-11-01T09:00:00+07:00', deleted: false },
+  { id: 'm-budi', name: 'Budi Santoso', phone: '081211112222', email: 'budi@contoh.id', birthDate: '1992-05-01', note: null, points: 0, visitCount: 0, totalSpent: 0, lastVisitAt: null, joinedAt: '2026-11-10T10:00:00+07:00', deleted: false },
+]

@@ -67,7 +67,9 @@ export function DiscountsPage() {
           <tbody>
             {list.map((d) => (
               <tr key={d.id} className="border-t border-line-soft">
-                <td className="px-[18px] py-3 font-bold">{d.name}</td>
+                <td className="px-[18px] py-3 font-bold">
+                  {d.name} {d.membersOnly && <Badge tone="brand">{t('disc.memberBadge')}</Badge>}
+                </td>
                 <td className="px-[18px] py-3 whitespace-nowrap">
                   <span className="font-semibold">{discountValueLabel(d, formatRupiah)}</span>
                   {d.kind === 'percent' && d.maxAmount !== null && <span className="text-[13px] text-ink-muted"> · {t('disc.maxLabel', { amount: formatRupiah(d.maxAmount) })}</span>}
@@ -128,8 +130,8 @@ function DiscountForm({ target, onClose, onDone }: { target: Target; onClose: ()
   const te = useTErr()
   const [v, setV] = useState<DiscountInput>(
     target.mode === 'edit'
-      ? { name: target.discount.name, kind: target.discount.kind, value: target.discount.value, scope: target.discount.scope, maxAmount: target.discount.maxAmount, active: target.discount.active }
-      : { name: '', kind: 'percent', value: 10, scope: 'order', maxAmount: null, active: true },
+      ? { name: target.discount.name, kind: target.discount.kind, value: target.discount.value, scope: target.discount.scope, maxAmount: target.discount.maxAmount, membersOnly: target.discount.membersOnly, active: target.discount.active }
+      : { name: '', kind: 'percent', value: 10, scope: 'order', maxAmount: null, membersOnly: false, active: true },
   )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [err, setErr] = useState<string | null>(null)
@@ -201,6 +203,7 @@ function DiscountForm({ target, onClose, onDone }: { target: Target; onClose: ()
           {v.maxAmount !== null && <MoneyField label={t('disc.maxField')} value={v.maxAmount} onValueChange={(n) => setV({ ...v, maxAmount: n })} error={te(errors.maxAmount)} />}
         </>
       )}
+      <Switch label={t('disc.membersOnly')} hint={t('disc.membersOnlyHint')} checked={v.membersOnly} onChange={(on) => setV({ ...v, membersOnly: on })} />
       <Switch label={t('disc.active')} hint={t('disc.activeHint')} checked={v.active} onChange={(on) => setV({ ...v, active: on })} />
       {err && <ErrorBox text={te(err)!} />}
       <FormButtons onClose={onClose} busy={busy} label={t('common.save')} />

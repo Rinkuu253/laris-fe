@@ -3,6 +3,7 @@ import type {
   AuthRepository,
   CatalogRepository,
   DeviceRepository,
+  MemberRepository,
   OrderRepository,
   OutboxRepository,
   ShiftRepository,
@@ -14,6 +15,7 @@ import { DeviceApiRepository } from '@/data/repositories/device-api'
 import { SyncApiGateway } from '@/data/repositories/sync-api'
 import { AdminApiRepository } from '@/data/repositories/admin-api'
 import { CatalogLocalRepository } from '@/data/repositories/catalog-local'
+import { MemberLocalRepository } from '@/data/repositories/member-local'
 import { OrderLocalRepository } from '@/data/repositories/order-local'
 import { ShiftLocalRepository } from '@/data/repositories/shift-local'
 import { OutboxLocalRepository } from '@/data/repositories/outbox-local'
@@ -32,6 +34,7 @@ export interface Container {
   admin: AdminRepository
   catalog: CatalogLocalRepository & CatalogRepository
   orders: OrderRepository
+  members: MemberRepository
   shifts: ShiftRepository
   outbox: OutboxRepository
   printers: { bluetooth: ReceiptPrinter; browser: ReceiptPrinter; windows: SystemPrinterBridge }
@@ -41,6 +44,7 @@ export interface Container {
 const local = {
   catalog: new CatalogLocalRepository(),
   orders: new OrderLocalRepository(),
+  members: new MemberLocalRepository(),
   shifts: new ShiftLocalRepository(),
   outbox: new OutboxLocalRepository(),
   printers: { bluetooth: new BluetoothPrinter(), browser: new BrowserPrinter(), windows: new WindowsPrinter() },

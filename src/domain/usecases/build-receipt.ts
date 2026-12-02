@@ -101,6 +101,12 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
     if (p.method === 'cash' && p.change !== null) L.push({ kind: 'pair', left: 'Kembali', right: formatPlain(p.change) })
     if (p.reference) L.push({ kind: 'pair', left: '  Ref', right: p.reference })
   }
+  if (order.member) {
+    L.push({ kind: 'divider' })
+    L.push({ kind: 'pair', left: 'Member', right: order.member.name.slice(0, width - 8) })
+    if (order.pointsEarned) L.push({ kind: 'pair', left: 'Poin didapat', right: `+${order.pointsEarned}` })
+    if (order.memberPointsTotal !== undefined) L.push({ kind: 'pair', left: 'Total poin', right: String(order.memberPointsTotal) })
+  }
   if (order.taxIncluded) center(`Termasuk ${s.taxType} ${s.taxPct}% ${formatPlain(order.tax)}`)
   if (s.footer) {
     L.push({ kind: 'divider' })

@@ -25,6 +25,7 @@ export const router = createBrowserRouter([
       { path: 'menu', lazy: () => import('../features/settings/MenuPage').then((m) => ({ Component: m.MenuPage })) },
       { path: 'addon', lazy: () => import('../features/settings/AddonsPage').then((m) => ({ Component: m.AddonsPage })) },
       { path: 'diskon', lazy: () => import('../features/settings/DiscountsPage').then((m) => ({ Component: m.DiscountsPage })) },
+      { path: 'member', lazy: () => import('../features/settings/MembersPage').then((m) => ({ Component: m.MembersPage })) },
       { path: 'outlet', lazy: () => import('../features/settings/OutletProfilePage').then((m) => ({ Component: m.OutletProfilePage })) },
       { path: 'meja', lazy: () => import('../features/settings/TablesPage').then((m) => ({ Component: m.TablesPage })) },
       { path: 'pembayaran', lazy: () => import('../features/settings/PaymentSettingsPage').then((m) => ({ Component: m.PaymentSettingsPage })) },

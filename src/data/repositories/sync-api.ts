@@ -3,6 +3,7 @@ import { http } from '../api/http'
 import { parseResponse } from '../api/parse'
 import { categorySchema, menuItemSchema, sharedAddonSchema } from '@/domain/entities/menu'
 import { discountSchema } from '@/domain/entities/discount'
+import { defaultMemberSettings, memberSchema, memberSettingsSchema } from '@/domain/entities/member'
 import { defaultOutletProfile, outletProfileSchema } from '@/domain/entities/outlet-profile'
 import { employeeSchema } from '@/domain/entities/employee'
 import { receiptSettingsSchema } from '@/domain/entities/receipt-settings'
@@ -27,6 +28,9 @@ const pullSchema = z.object({
   outletProfile: outletProfileSchema.optional(),
   addons: z.array(sharedAddonSchema).default([]),
   discounts: z.array(discountSchema).default([]),
+  // Member (backend migrasi 0004).
+  members: z.array(memberSchema).default([]),
+  memberSettings: memberSettingsSchema.default(defaultMemberSettings),
 })
 
 const pushSchema = z.object({

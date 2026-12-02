@@ -4,6 +4,7 @@ import type { Channel, OrderLine, OrderType, PaidOrder, PaymentMethod } from '..
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { OutboxEntry } from '../entities/sync'
 import type { AppliedDiscount } from '../entities/discount'
+import { pointsFor, type MemberSettings, type OrderMember } from '../entities/member'
 import type { OrderRepository } from '../repositories'
 import { calculateTotals, isPriceChanged, lineDiscount, lineTotal } from './calculate-totals'
 import { checkPayment } from './payment'
@@ -14,6 +15,11 @@ import { AppError } from '@/core/lib/result'
 export interface PayOrderInput {
   lines: OrderLine[]
   orderDiscount?: AppliedDiscount | null
+  /** Member pelanggan, opsional. */
+  member?: OrderMember | null
+  memberSettings?: MemberSettings
+  /** Poin member sebelum order ini (salinan perangkat), untuk saldo di struk. */
+  memberPointsBefore?: number
   orderType: OrderType
   channel: Channel | null
   table: string | null
@@ -56,6 +62,9 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
     lines: input.lines,
     // Diskon yang potongannya 0 (mis. pesanan berubah jadi gratis) tidak dicatat.
     orderDiscount: totals.discount > 0 ? orderDiscount : null,
+    member: input.member ?? null,
+    pointsEarned: input.member && input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0,
+    memberPointsTotal: input.member && input.memberPointsBefore !== undefined ? input.memberPointsBefore + (input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0) : undefined,
     payments: [
       {
         id: uuidv7(now.getTime()),
@@ -102,6 +111,9 @@ export function toPaidPayload(o: PaidOrder) {
       discount: o.discount ?? 0,
       discountName: o.orderDiscount && o.discount ? o.orderDiscount.name : null,
       discountId: o.orderDiscount && o.discount ? o.orderDiscount.discountId : null,
+      memberId: o.member?.id ?? null,
+      memberName: o.member?.name ?? null,
+      pointsEarned: o.member ? (o.pointsEarned ?? 0) : 0,
       serviceCharge: o.serviceCharge,
       tax: o.tax,
       rounding: o.rounding,
