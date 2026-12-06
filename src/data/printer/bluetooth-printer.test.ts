@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BluetoothPrinter } from './bluetooth-printer'
 import { encodeEscPos } from './escpos'
 import type { ReceiptLine } from '@/domain/services/printer'
+import { isAppError } from '@/core/lib/result'
 
 const lines: ReceiptLine[] = [
   { kind: 'text', text: 'KOPI MAT', align: 'center', bold: true, big: true },
@@ -59,10 +60,44 @@ function fakeDevice(opts: { failFirstWrite?: boolean } = {}) {
   return { device, writes }
 }
 
+function fakeSerialPort() {
+  const writes: Uint8Array[] = []
+  let opened = false
+  const target = new EventTarget()
+  const port = Object.defineProperties(target, {
+    readable: { get: () => null },
+    writable: {
+      get: () =>
+        opened
+          ? {
+              getWriter: () => ({
+                async write(chunk: Uint8Array) {
+                  writes.push(chunk)
+                },
+                releaseLock() {},
+              }),
+            }
+          : null,
+    },
+    getInfo: { value: () => ({ bluetoothServiceClassId: '00001101-0000-1000-8000-00805f9b34fb' }) },
+    open: {
+      value: async () => {
+        opened = true
+      },
+    },
+    close: {
+      value: async () => {
+        opened = false
+      },
+    },
+  })
+  return { port: port as unknown as SerialPort, writes, isOpened: () => opened }
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('BluetoothPrinter', () => {
-  it('mengirim ESC/POS dalam potongan maksimal 20 byte, utuh dan berurutan', async () => {
+  it('mengirim ESC/POS lewat BLE dalam potongan maksimal 20 byte, utuh dan berurutan', async () => {
     const { device, writes } = fakeDevice()
     vi.stubGlobal('navigator', { bluetooth: { requestDevice: async () => device } })
     vi.stubGlobal('localStorage', { setItem() {}, getItem: () => null })
@@ -74,7 +109,7 @@ describe('BluetoothPrinter', () => {
     expect(all).toEqual(encodeEscPos(lines))
   })
 
-  it('menyambung ulang dan mengirim ulang bila koneksi putus di tengah', async () => {
+  it('menyambung ulang BLE dan mengirim ulang bila koneksi putus di tengah', async () => {
     const { device, writes } = fakeDevice({ failFirstWrite: true })
     vi.stubGlobal('navigator', { bluetooth: { requestDevice: async () => device } })
     vi.stubGlobal('localStorage', { setItem() {}, getItem: () => null })
@@ -84,7 +119,7 @@ describe('BluetoothPrinter', () => {
     expect(new Uint8Array(writes.flatMap((w) => Array.from(w)))).toEqual(encodeEscPos(lines))
   })
 
-  it('memakai printer tersimpan tanpa dialog lewat getDevices', async () => {
+  it('memakai printer BLE tersimpan tanpa dialog lewat getDevices', async () => {
     const { device, writes } = fakeDevice()
     const requestDevice = vi.fn()
     vi.stubGlobal('navigator', { bluetooth: { requestDevice, getDevices: async () => [device] } })
@@ -93,5 +128,75 @@ describe('BluetoothPrinter', () => {
     await p.print(lines)
     expect(requestDevice).not.toHaveBeenCalled()
     expect(writes.length).toBeGreaterThan(0)
+  })
+
+  it('menyimpan dan mencetak ESC/POS lewat Bluetooth Klasik SPP (Web Serial) di tablet Android', async () => {
+    const { port, writes, isOpened } = fakeSerialPort()
+    const saved: Record<string, string> = {}
+    vi.stubGlobal('navigator', {
+      serial: {
+        requestPort: async () => port,
+        getPorts: async () => [port],
+      },
+    })
+    vi.stubGlobal('localStorage', {
+      setItem: (k: string, v: string) => {
+        saved[k] = v
+      },
+      getItem: (k: string) => saved[k] ?? null,
+    })
+    const p = new BluetoothPrinter()
+    p.configure({ transport: 'spp' })
+    // Pilih printer menyimpan port seketika walau printer belum dinyalakan saat pengaturan disimpan.
+    expect(await p.connect()).toBe('Printer Bluetooth (SPP)')
+    expect(p.isConnected()).toBe(true)
+    expect(isOpened()).toBe(false)
+
+    await p.print(lines)
+    expect(new Uint8Array(writes.flatMap((w) => Array.from(w)))).toEqual(encodeEscPos(lines))
+    // Soket RFCOMM ditutup kembali setelah selesai agar hemat baterai dan siap sambung ulang.
+    expect(isOpened()).toBe(false)
+  })
+
+  it('memulihkan printer Bluetooth Klasik SPP tanpa dialog lewat navigator.serial.getPorts', async () => {
+    const { port, writes } = fakeSerialPort()
+    const requestPort = vi.fn()
+    vi.stubGlobal('navigator', {
+      serial: {
+        requestPort,
+        getPorts: async () => [port],
+      },
+    })
+    vi.stubGlobal('localStorage', {
+      setItem() {},
+      getItem: () => JSON.stringify({ transport: 'spp', name: 'Printer Bluetooth (SPP)', portIndex: 0 }),
+    })
+    const p = new BluetoothPrinter()
+    p.configure({ transport: 'spp' })
+    expect(await p.restore()).toBe('Printer Bluetooth (SPP)')
+    await p.print(lines)
+    expect(requestPort).not.toHaveBeenCalled()
+    expect(new Uint8Array(writes.flatMap((w) => Array.from(w)))).toEqual(encodeEscPos(lines))
+  })
+
+  it('menandai pembatalan dialog pemilih printer sebagai PICKER_CANCELLED', async () => {
+    vi.stubGlobal('navigator', {
+      serial: {
+        requestPort: async () => {
+          const err = new Error("Failed to execute 'requestPort' on 'Serial': No port selected by the user.")
+          err.name = 'NotFoundError'
+          throw err
+        },
+        getPorts: async () => [],
+      },
+    })
+    const p = new BluetoothPrinter()
+    let caught: unknown
+    try {
+      await p.connect()
+    } catch (e) {
+      caught = e
+    }
+    expect(isAppError(caught) && caught.code === 'PICKER_CANCELLED').toBe(true)
   })
 })

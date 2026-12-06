@@ -1,10 +1,13 @@
-import type { ReceiptLine, ReceiptPrinter } from '@/domain/services/printer'
-import { AppError } from '@/core/lib/result'
+import type { BluetoothTransport, ReceiptLine, ThermalBluetoothPrinter } from '@/domain/services/printer'
+import { AppError, isAppError } from '@/core/lib/result'
 import { encodeEscPos } from './escpos'
 
+/** UUID standar Serial Port Profile (SPP / RFCOMM) untuk printer thermal Bluetooth Klasik. */
+const SPP_UUID = '00001101-0000-1000-8000-00805f9b34fb'
+
 /**
- * Pasangan layanan GATT dan karakteristik tulis printer thermal Bluetooth murah
- * (RPP02N, MTP-II, PT-210, Goojprt, Xprinter, dsb). Karakteristik yang dikenal
+ * Pasangan layanan GATT dan karakteristik tulis printer thermal Bluetooth LE
+ * (RPP02N BLE, MTP-II, PT-210, Goojprt, Xprinter, dsb). Karakteristik yang dikenal
  * dipilih lebih dulu; yang lain hanya cadangan.
  */
 const KNOWN: Array<{ service: BluetoothServiceUUID; char: BluetoothServiceUUID }> = [
@@ -21,61 +24,210 @@ const SERVICES = [...KNOWN.map((k) => k.service), 0xae30, 0x1101]
  * BLE tanpa negosiasi MTU hanya memuat 20 byte per tulis. Potongan lebih besar
  * membuat banyak printer murah diam saja atau mencetak setengah struk.
  */
-const CHUNK = 20
-/** Jeda antar potongan supaya buffer printer tidak luber (tulis tanpa respons). */
-const GAP_MS = 12
+const BLE_CHUNK = 20
+const BLE_GAP_MS = 12
+
+/** Potongan tulis RFCOMM / USB Serial supaya buffer UART printer murah tidak meluber. */
+const SPP_CHUNK = 256
+const SPP_GAP_MS = 15
+const SPP_FLUSH_MS = 350
+
 const STORE_KEY = 'laris.printer.bt'
+
+type SavedBt =
+  | {
+      transport: 'spp'
+      name: string
+      portIndex?: number
+      usbVendorId?: number
+      usbProductId?: number
+      bluetoothServiceClassId?: string
+    }
+  | {
+      transport?: 'ble'
+      id: string
+      name: string | null
+    }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const withTimeout = <T,>(p: Promise<T>, ms: number, msg: string) =>
   Promise.race([p, new Promise<never>((_, rej) => setTimeout(() => rej(new AppError('BT_TIMEOUT', msg)), ms))])
 
-export class BluetoothPrinter implements ReceiptPrinter {
+/** Deteksi pembatalan dialog pemilih printer oleh pengguna agar tidak dianggap galat sistem. */
+export function isPickerCancelled(e: unknown): boolean {
+  if (!e || typeof e !== 'object') return false
+  const name = (e as { name?: string }).name
+  const msg = String((e as { message?: string }).message ?? '')
+  return (
+    name === 'AbortError' ||
+    (name === 'NotFoundError' && /cancel|no port selected|no device selected/i.test(msg)) ||
+    /user cancelled/i.test(msg)
+  )
+}
+
+export class BluetoothPrinter implements ThermalBluetoothPrinter {
   readonly kind = 'bluetooth' as const
+  private transport: BluetoothTransport = 'spp'
+  private port: SerialPort | null = null
+  private portLabel: string | null = null
   private device: BluetoothDevice | null = null
   private ch: BluetoothRemoteGATTCharacteristic | null = null
   /** Antrean: dua struk tidak boleh tercampur di tengah pengiriman. */
   private queue: Promise<unknown> = Promise.resolve()
 
-  isAvailable() {
-    return typeof navigator !== 'undefined' && !!navigator.bluetooth
+  configure({ transport }: { transport: BluetoothTransport }) {
+    this.transport = transport
   }
+
+  supportedTransports() {
+    return {
+      spp: typeof navigator !== 'undefined' && !!navigator.serial,
+      ble: typeof navigator !== 'undefined' && !!navigator.bluetooth,
+    }
+  }
+
+  private effectiveTransport(): BluetoothTransport {
+    const sup = this.supportedTransports()
+    if (this.transport === 'spp' && !sup.spp && sup.ble) return 'ble'
+    if (this.transport === 'ble' && !sup.ble && sup.spp) return 'spp'
+    return this.transport
+  }
+
+  isAvailable() {
+    const sup = this.supportedTransports()
+    return sup.spp || sup.ble
+  }
+
   isConnected() {
+    if (this.effectiveTransport() === 'spp') return !!this.port
     return !!this.device?.gatt?.connected && !!this.ch
   }
+
   deviceName() {
+    if (this.effectiveTransport() === 'spp') return this.portLabel
     return this.device?.name ?? null
   }
 
   async connect(): Promise<string> {
-    if (!navigator.bluetooth) throw new AppError('NO_BLUETOOTH', 'Browser ini tidak mendukung Bluetooth. Pakai Chrome di Android atau laptop.')
-    const device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES })
-    this.use(device)
-    await this.attach()
+    if (!this.isAvailable()) {
+      throw new AppError('NO_BLUETOOTH', 'Browser ini tidak mendukung Bluetooth. Pakai Chrome di Android atau laptop.')
+    }
+    return this.effectiveTransport() === 'spp' ? this.connectSpp() : this.connectBle()
+  }
+
+  private async connectSpp(): Promise<string> {
+    if (!navigator.serial) {
+      throw new AppError('NO_BLUETOOTH', 'Browser ini tidak mendukung Bluetooth Serial. Pakai Chrome di Android atau laptop.')
+    }
+    let port: SerialPort
+    try {
+      port = await navigator.serial.requestPort({
+        allowedBluetoothServiceClassIds: [SPP_UUID],
+      })
+    } catch (e) {
+      if (isPickerCancelled(e)) throw new AppError('PICKER_CANCELLED', 'Pemilihan printer dibatalkan.')
+      throw e
+    }
+    const prev = this.port
+    this.port = port
+    if (prev && prev !== port) {
+      await prev.close().catch(() => {})
+      await prev.forget?.().catch(() => {})
+    }
+    const info = port.getInfo?.() ?? {}
+    const ports = await navigator.serial.getPorts().catch((): SerialPort[] => [])
+    const idx = ports.indexOf(port)
+    const label = info.usbVendorId ? 'Printer USB Serial' : 'Printer Bluetooth (SPP)'
+    this.portLabel = label
+    writeSaved({
+      transport: 'spp',
+      name: label,
+      portIndex: idx >= 0 ? idx : undefined,
+      usbVendorId: info.usbVendorId,
+      usbProductId: info.usbProductId,
+      bluetoothServiceClassId: info.bluetoothServiceClassId ? String(info.bluetoothServiceClassId) : SPP_UUID,
+    })
+    return label
+  }
+
+  private async connectBle(): Promise<string> {
+    if (!navigator.bluetooth) {
+      throw new AppError('NO_BLUETOOTH', 'Browser ini tidak mendukung Bluetooth LE. Pakai Chrome di Android atau laptop.')
+    }
+    let device: BluetoothDevice
+    try {
+      device = await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: SERVICES })
+    } catch (e) {
+      if (isPickerCancelled(e)) throw new AppError('PICKER_CANCELLED', 'Pemilihan printer dibatalkan.')
+      throw e
+    }
+    this.useBle(device)
+    try {
+      await this.attachBle()
+    } catch (e) {
+      const name = device.name ?? 'Printer'
+      if (this.supportedTransports().spp) {
+        throw new AppError(
+          'BLE_CONNECT_FAILED',
+          `Gagal menyambung ke "${name}" lewat Bluetooth LE. Bila printer ini sudah di-pair di Pengaturan Bluetooth (seperti RPP02N, MTP-II, atau Eppos), pilih jenis "Bluetooth Klasik (SPP)" lalu pilih ulang printernya.`,
+        )
+      }
+      throw e
+    }
     return device.name ?? 'Printer'
   }
 
   /**
    * Menyambung ulang ke printer yang pernah dipilih tanpa dialog (setelah aplikasi
-   * dibuka ulang). Butuh navigator.bluetooth.getDevices; bila tidak ada, kembali null.
+   * dibuka ulang). Di mode SPP memakai navigator.serial.getPorts(); di mode BLE memakai
+   * navigator.bluetooth.getDevices() bila tersedia.
    */
   async restore(): Promise<string | null> {
-    if (this.isConnected()) return this.deviceName()
+    return this.effectiveTransport() === 'spp' ? this.restoreSpp() : this.restoreBle()
+  }
+
+  private async restoreSpp(): Promise<string | null> {
+    if (this.port && this.portLabel) return this.portLabel
+    if (!navigator.serial?.getPorts) return null
+    const ports = await navigator.serial.getPorts().catch((): SerialPort[] => [])
+    if (!ports.length) return null
     const saved = readSaved()
-    if (!saved || !navigator.bluetooth?.getDevices) return null
+    const sppSaved = saved?.transport === 'spp' ? saved : null
+    let port: SerialPort | undefined
+    if (sppSaved?.usbVendorId !== undefined) {
+      port = ports.find((p) => {
+        const info = p.getInfo?.() ?? {}
+        return info.usbVendorId === sppSaved.usbVendorId && info.usbProductId === sppSaved.usbProductId
+      })
+    }
+    if (!port && sppSaved?.portIndex !== undefined && ports[sppSaved.portIndex]) {
+      port = ports[sppSaved.portIndex]
+    }
+    if (!port) port = ports[ports.length - 1]
+    this.port = port
+    const info = port.getInfo?.() ?? {}
+    this.portLabel = sppSaved?.name ?? (info.usbVendorId ? 'Printer USB Serial' : 'Printer Bluetooth (SPP)')
+    return this.portLabel
+  }
+
+  private async restoreBle(): Promise<string | null> {
+    if (this.device?.gatt?.connected && this.ch) return this.device.name ?? 'Printer'
+    const saved = readSaved()
+    if (!saved || saved.transport === 'spp') return null
+    if (!navigator.bluetooth?.getDevices) return null
     const devices = await navigator.bluetooth.getDevices().catch(() => [])
     const device = devices.find((d) => d.id === saved.id) ?? devices.find((d) => !!saved.name && d.name === saved.name)
     if (!device) return null
-    this.use(device)
+    this.useBle(device)
     try {
-      await this.attach()
+      await this.attachBle()
       return device.name ?? saved.name ?? 'Printer'
     } catch {
       return null
     }
   }
 
-  private use(device: BluetoothDevice) {
+  private useBle(device: BluetoothDevice) {
     if (this.device !== device) {
       device.addEventListener('gattserverdisconnected', () => {
         this.ch = null
@@ -83,14 +235,10 @@ export class BluetoothPrinter implements ReceiptPrinter {
     }
     this.device = device
     this.ch = null
-    try {
-      localStorage.setItem(STORE_KEY, JSON.stringify({ id: device.id, name: device.name ?? null }))
-    } catch {
-      // localStorage bisa ditolak (mode privat); printer tetap bisa dipakai sesi ini.
-    }
+    writeSaved({ transport: 'ble', id: device.id, name: device.name ?? null })
   }
 
-  private async attach() {
+  private async attachBle() {
     const gatt = this.device?.gatt
     if (!gatt) throw new AppError('PRINTER_NOT_CONNECTED', 'Printer belum tersambung.')
     const server = await withTimeout(gatt.connect(), 10000, 'Printer Bluetooth tidak menjawab. Nyalakan printer dan dekatkan ke perangkat.')
@@ -116,14 +264,31 @@ export class BluetoothPrinter implements ReceiptPrinter {
     throw new AppError('NO_CHARACTERISTIC', 'Printer tersambung, tetapi tidak menerima data cetak.')
   }
 
-  /** Sambung ulang otomatis (maks 2 kali) bila koneksi putus, mis. printer sempat tidur. */
-  private async ensure() {
+  /** Sambung ulang otomatis (maks 2 kali) bila koneksi BLE putus, mis. printer sempat tidur. */
+  private async ensureBle() {
     if (!this.device) {
-      if (!(await this.restore())) throw new AppError('PRINTER_NOT_CONNECTED', 'Printer belum tersambung. Buka pengaturan Struk dan printer, lalu Cari printer.')
+      const restored = await this.restoreBle()
+      if (!restored) {
+        const saved = readSaved()
+        if (saved && saved.transport !== 'spp' && navigator.bluetooth) {
+          try {
+            const opts = saved.name
+              ? { filters: [{ name: saved.name }], optionalServices: SERVICES }
+              : { acceptAllDevices: true, optionalServices: SERVICES }
+            const device = await navigator.bluetooth.requestDevice(opts)
+            this.useBle(device)
+          } catch (e) {
+            if (isPickerCancelled(e)) throw new AppError('PICKER_CANCELLED', 'Pemilihan printer dibatalkan.')
+            throw new AppError('PRINTER_NOT_CONNECTED', 'Printer belum tersambung. Buka pengaturan Struk dan printer, lalu Pilih printer.')
+          }
+        } else {
+          throw new AppError('PRINTER_NOT_CONNECTED', 'Printer belum tersambung. Buka pengaturan Struk dan printer, lalu Pilih printer.')
+        }
+      }
     }
-    for (let i = 0; !this.isConnected(); i++) {
+    for (let i = 0; !(this.device?.gatt?.connected && this.ch); i++) {
       try {
-        await this.attach()
+        await this.attachBle()
       } catch (e) {
         if (i >= 1) throw e
         await sleep(600)
@@ -131,30 +296,76 @@ export class BluetoothPrinter implements ReceiptPrinter {
     }
   }
 
-  private async send(data: Uint8Array) {
+  private async sendBle(data: Uint8Array) {
     const ch = this.ch!
     const noResponse = ch.properties.writeWithoutResponse
-    for (let i = 0; i < data.length; i += CHUNK) {
-      const part = data.slice(i, i + CHUNK)
+    for (let i = 0; i < data.length; i += BLE_CHUNK) {
+      const part = data.slice(i, i + BLE_CHUNK)
       if (noResponse) {
         await ch.writeValueWithoutResponse(part)
-        await sleep(GAP_MS)
+        await sleep(BLE_GAP_MS)
       } else if (ch.writeValueWithResponse) await ch.writeValueWithResponse(part)
       else await ch.writeValue(part)
     }
   }
 
+  private async sendSpp(data: Uint8Array) {
+    if (!this.port) {
+      const restored = await this.restoreSpp()
+      if (!restored || !this.port) {
+        throw new AppError('PRINTER_NOT_CONNECTED', 'Printer Bluetooth belum dipilih. Buka pengaturan Struk dan printer, lalu Pilih printer.')
+      }
+    }
+    const port = this.port
+    if (!port.writable) {
+      try {
+        await withTimeout(
+          port.open({ baudRate: 9600 }),
+          15000,
+          'Printer Bluetooth tidak menjawab. Pastikan printer menyala dan dekat dengan perangkat.',
+        )
+      } catch (e) {
+        if (isAppError(e)) throw e
+        throw new AppError(
+          'PRINTER_OFFLINE',
+          'Printer Bluetooth tidak merespons. Pastikan printer menyala, kertas terpasang, sudah di-pair di Pengaturan Bluetooth perangkat ini, dan tidak sedang tersambung ke perangkat lain.',
+        )
+      }
+    }
+    try {
+      if (!port.writable) {
+        throw new AppError('PRINTER_OFFLINE', 'Port printer belum siap menulis data. Coba nyalakan ulang printer.')
+      }
+      const writer = port.writable.getWriter()
+      try {
+        for (let i = 0; i < data.length; i += SPP_CHUNK) {
+          await writer.write(data.slice(i, i + SPP_CHUNK))
+          if (i + SPP_CHUNK < data.length) await sleep(SPP_GAP_MS)
+        }
+        await sleep(SPP_FLUSH_MS)
+      } finally {
+        writer.releaseLock()
+      }
+    } finally {
+      await port.close().catch(() => {})
+    }
+  }
+
   print(lines: ReceiptLine[]) {
     const job = this.queue.then(async () => {
-      await this.ensure()
       const data = encodeEscPos(lines)
+      if (this.effectiveTransport() === 'spp') {
+        await this.sendSpp(data)
+        return
+      }
+      await this.ensureBle()
       try {
-        await this.send(data)
+        await this.sendBle(data)
       } catch {
-        // Koneksi putus di tengah jalan: sambung ulang dan kirim ulang sekali.
+        // Koneksi BLE putus di tengah jalan: sambung ulang dan kirim ulang sekali.
         this.ch = null
-        await this.ensure()
-        await this.send(data)
+        await this.ensureBle()
+        await this.sendBle(data)
       }
     })
     this.queue = job.catch(() => {})
@@ -162,10 +373,18 @@ export class BluetoothPrinter implements ReceiptPrinter {
   }
 }
 
-function readSaved(): { id: string; name: string | null } | null {
+function writeSaved(value: SavedBt) {
+  try {
+    localStorage.setItem(STORE_KEY, JSON.stringify(value))
+  } catch {
+    // localStorage bisa ditolak (mode privat); printer tetap bisa dipakai sesi ini.
+  }
+}
+
+function readSaved(): SavedBt | null {
   try {
     const raw = localStorage.getItem(STORE_KEY)
-    return raw ? (JSON.parse(raw) as { id: string; name: string | null }) : null
+    return raw ? (JSON.parse(raw) as SavedBt) : null
   } catch {
     return null
   }

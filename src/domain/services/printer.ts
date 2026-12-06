@@ -1,5 +1,12 @@
 export type PrinterKind = 'bluetooth' | 'browser' | 'windows'
 
+/**
+ * spp: Bluetooth Klasik (Serial Port Profile 00001101) atau USB Serial (OTG) lewat Web Serial.
+ *   Cocok untuk printer thermal yang di-pair di Pengaturan Bluetooth Android/laptop (RPP02N, MTP-II, Eppos, dsb).
+ * ble: Bluetooth Low Energy (GATT) lewat Web Bluetooth.
+ */
+export type BluetoothTransport = 'spp' | 'ble'
+
 export interface ReceiptPrinter {
   readonly kind: PrinterKind
   isAvailable(): boolean
@@ -10,6 +17,13 @@ export interface ReceiptPrinter {
   restore?(): Promise<string | null>
   /** Mencetak baris teks yang sudah diformat 32 karakter. */
   print(lines: ReceiptLine[]): Promise<void>
+}
+
+export interface ThermalBluetoothPrinter extends ReceiptPrinter {
+  readonly kind: 'bluetooth'
+  configure(opts: { transport: BluetoothTransport }): void
+  supportedTransports(): { spp: boolean; ble: boolean }
+  restore(): Promise<string | null>
 }
 
 export type ReceiptLine =

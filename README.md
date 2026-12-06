@@ -33,7 +33,7 @@ Belum ada backend? Di layar masuk pilih **Coba mode demo tanpa server**. Semua d
 Tiga cara cetak, dipilih per perangkat di **Pengaturan > Struk dan printer**:
 
 - **Printer Windows (USB, tanpa dialog)**: lewat [Laris Print Bridge](print-bridge/README.md) yang dijalankan di komputer kasir Windows.
-- **Bluetooth (ESC/POS 58mm)**: Chrome di Android atau laptop.
+- **Bluetooth (ESC/POS 58mm)**: Chrome di Android atau laptop (mendukung Bluetooth Klasik SPP / USB OTG maupun Bluetooth LE).
 - **Dialog cetak browser**: cadangan untuk perangkat lain.
 
 ## Arsitektur (clean architecture)

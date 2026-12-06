@@ -9,7 +9,7 @@ import type {
   ShiftRepository,
   SyncGateway,
 } from '@/domain/repositories'
-import type { ReceiptPrinter, SystemPrinterBridge } from '@/domain/services/printer'
+import type { ReceiptPrinter, SystemPrinterBridge, ThermalBluetoothPrinter } from '@/domain/services/printer'
 import { AuthApiRepository } from '@/data/repositories/auth-api'
 import { DeviceApiRepository } from '@/data/repositories/device-api'
 import { SyncApiGateway } from '@/data/repositories/sync-api'
@@ -37,7 +37,7 @@ export interface Container {
   members: MemberRepository
   shifts: ShiftRepository
   outbox: OutboxRepository
-  printers: { bluetooth: ReceiptPrinter; browser: ReceiptPrinter; windows: SystemPrinterBridge }
+  printers: { bluetooth: ThermalBluetoothPrinter; browser: ReceiptPrinter; windows: SystemPrinterBridge }
 }
 
 /** Komposisi: satu-satunya tempat yang tahu implementasi konkret tiap port. */

@@ -20,7 +20,7 @@ import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
 import { defaultPaymentSettings, directMethods, edcReference } from '@/domain/entities/payment-settings'
 import { formatPlain, formatRupiah } from '@/core/lib/money'
-import { errorMessage } from '@/core/lib/result'
+import { errorMessage, isAppError } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
@@ -90,6 +90,7 @@ export function PaymentPage() {
       await printer.print(buildReceipt(order, settings, outlet))
       setPrintState((p) => ({ ok: true, count: p.count + 1 }))
     } catch (e) {
+      if (isAppError(e) && e.code === 'PICKER_CANCELLED') return
       // Transaksi tetap sah walau printer gagal.
       setPrintState((p) => ({ ok: false, count: p.count, message: errorMessage(e) }))
     }
