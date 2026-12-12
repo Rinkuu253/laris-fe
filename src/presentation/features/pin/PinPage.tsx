@@ -8,7 +8,7 @@ import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useClock } from '../../hooks/useClock'
 import { container } from '@/di/container'
-import { canManage, roleLabel, type Employee } from '@/domain/entities/employee'
+import { canAccessAdminRoute, roleLabel, type Employee } from '@/domain/entities/employee'
 import { verifyPin } from '@/domain/usecases/verify-pin'
 import { openShift } from '@/domain/usecases/shift'
 import { clock, longDate } from '@/core/lib/date'
@@ -56,8 +56,8 @@ export function PinPage() {
       setPin('')
       return
     }
-    if (adminTarget && !canManage(sel.role)) {
-      // PIN benar tapi peran kasir: tidak boleh ke pengaturan. Tidak dihitung sebagai PIN salah.
+    if (adminTarget && !canAccessAdminRoute(sel.role, adminTarget)) {
+      // PIN benar tapi peran tidak punya akses ke halaman ini. Tidak dihitung sebagai PIN salah.
       setDenied(true)
       setPin('')
       return

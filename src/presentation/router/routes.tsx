@@ -20,8 +20,9 @@ export const router = createBrowserRouter([
     path: '/admin',
     element: <RequireOwner><OwnerLayout /></RequireOwner>,
     children: [
-      // Halaman pemilik dimuat terpisah agar layar kasir tetap ringan.
+      // Halaman kelola dimuat terpisah agar layar kasir tetap ringan.
       { index: true, lazy: () => import('../features/dashboard/DashboardPage').then((m) => ({ Component: m.DashboardPage })) },
+      { path: 'rekap', lazy: () => import('../features/settings/CashRecapPage').then((m) => ({ Component: m.CashRecapPage })) },
       { path: 'menu', lazy: () => import('../features/settings/MenuPage').then((m) => ({ Component: m.MenuPage })) },
       { path: 'addon', lazy: () => import('../features/settings/AddonsPage').then((m) => ({ Component: m.AddonsPage })) },
       { path: 'diskon', lazy: () => import('../features/settings/DiscountsPage').then((m) => ({ Component: m.DiscountsPage })) },

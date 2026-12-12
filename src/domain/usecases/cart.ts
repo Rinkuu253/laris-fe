@@ -47,7 +47,8 @@ export function addMenuItem(lines: OrderLine[], item: MenuItem, orderType: Order
   ]
 }
 
-export function addCustomItem(lines: OrderLine[], input: { name: string; price: number; qty: number }): OrderLine[] {
+export function addCustomItem(lines: OrderLine[], input: { name: string; price: number; qty: number; note?: string | null }): OrderLine[] {
+  const cleanNote = input.note?.trim() || null
   return [
     ...lines,
     {
@@ -58,11 +59,86 @@ export function addCustomItem(lines: OrderLine[], input: { name: string; price: 
       unitPrice: input.price,
       menuPrice: null,
       qty: input.qty,
-      note: null,
+      note: cleanNote,
       addons: [],
     },
   ]
 }
+
+/** Tambah item menu dari pop-up Opsi Produk (dengan add-on, diskon item, harga nego, dan catatan). */
+export function addConfiguredMenuItem(
+  lines: OrderLine[],
+  input: {
+    item: MenuItem
+    orderType: OrderType
+    qty: number
+    unitPrice: number
+    addons: LineAddon[]
+    discount: AppliedDiscount | null
+    note: string | null
+  },
+): OrderLine[] {
+  const menuPrice = priceFor(input.item, input.orderType)
+  const cleanNote = input.note?.trim() || null
+  const addonKey = (list: LineAddon[]) =>
+    list
+      .map((a) => `${a.addonId ?? a.name}:${a.price}`)
+      .sort()
+      .join('|')
+  const discKey = (d: AppliedDiscount | null | undefined) => (d ? `${d.discountId ?? 'm'}:${d.kind}:${d.value}:${d.name}` : '')
+  const targetAddonKey = addonKey(input.addons)
+  const targetDiscKey = discKey(input.discount)
+
+  const idx = lines.findIndex(
+    (l) =>
+      l.menuItemId === input.item.id &&
+      l.unitPrice === input.unitPrice &&
+      (l.note ?? null) === cleanNote &&
+      addonKey(l.addons) === targetAddonKey &&
+      discKey(l.discount) === targetDiscKey,
+  )
+  if (idx >= 0) {
+    return lines.map((l, i) => (i === idx ? { ...l, qty: l.qty + input.qty } : l))
+  }
+  return [
+    ...lines,
+    {
+      id: uuidv7(),
+      menuItemId: input.item.id,
+      isCustom: false,
+      name: input.item.name,
+      unitPrice: input.unitPrice,
+      menuPrice,
+      qty: input.qty,
+      note: cleanNote,
+      addons: input.addons,
+      discount: input.discount,
+    },
+  ]
+}
+
+export function updateLine(
+  lines: OrderLine[],
+  lineId: string,
+  patch: { qty: number; unitPrice: number; addons: LineAddon[]; discount: AppliedDiscount | null; note: string | null },
+): OrderLine[] {
+  if (patch.qty <= 0) return lines.filter((l) => l.id !== lineId)
+  const cleanNote = patch.note?.trim() || null
+  return lines.map((l) =>
+    l.id === lineId
+      ? {
+          ...l,
+          qty: patch.qty,
+          unitPrice: patch.unitPrice,
+          addons: patch.addons,
+          discount: patch.discount,
+          note: cleanNote,
+        }
+      : l,
+  )
+}
+
+export const removeLine = (lines: OrderLine[], lineId: string): OrderLine[] => lines.filter((l) => l.id !== lineId)
 
 export const changeQty = (lines: OrderLine[], lineId: string, delta: number): OrderLine[] =>
   lines.flatMap((l) => {

@@ -4,6 +4,8 @@ import { Button, Card, CardTitle, Icon, Segmented, SelectField, Switch, TextArea
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { usePrinterStore } from '../../stores/printer-store'
+import { useCashierStore } from '../../stores/cashier-store'
+import { canEditReceiptSettings, roleLabel } from '@/domain/entities/employee'
 import { container } from '@/di/container'
 import { defaultReceiptSettings, receiptSettingsSchema, type ReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile, type OutletProfile } from '@/domain/entities/outlet-profile'
@@ -40,6 +42,8 @@ export function ReceiptSettingsPage() {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const [printerMsg, setPrinterMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const printer = usePrinterStore()
+  const cashier = useCashierStore((st) => st.cashier)
+  const fullAccess = canEditReceiptSettings(cashier?.role)
   const t = useT()
   const te = useTErr()
   const btSup = useMemo(() => container().printers.bluetooth.supportedTransports(), [])
@@ -144,53 +148,70 @@ export function ReceiptSettingsPage() {
     <div className="mx-auto flex max-w-[1200px] flex-col gap-5">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{t('rcp.title')}</h1>
-          <span className="text-[15px] text-ink-muted">{t('rcp.sub')}</span>
+          <h1 className="m-0 text-2xl font-extrabold tracking-tight md:text-[28px]">
+            {fullAccess ? t('rcp.title') : 'Perangkat printer'}
+          </h1>
+          <span className="text-sm text-ink-muted md:text-[15px]">
+            {fullAccess
+              ? t('rcp.sub')
+              : `Akses ${cashier ? roleLabel[cashier.role] : 'petugas'}: hanya dapat mengganti perangkat printer.`}
+          </span>
         </div>
-        <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
-          {t('rcp.save')}
-        </Button>
+        {fullAccess && (
+          <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
+            {t('rcp.save')}
+          </Button>
+        )}
       </header>
+      {!fullAccess && (
+        <div className="rounded-control bg-core-soft px-4 py-3 text-sm font-semibold text-core">
+          Pengaturan identitas, teks struk, pajak, dan service charge hanya dapat diubah oleh <strong>Pemilik</strong>.
+        </div>
+      )}
       {msg && (msg.ok ? <StatusBox text={msg.text} /> : <ErrorBox text={te(msg.text)!} />)}
 
       <div className="flex flex-wrap items-start gap-5">
         <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
-          <Card className="flex flex-col gap-4">
-            <CardTitle>{t('rcp.identity')}</CardTitle>
-            <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-page px-3.5 py-3 text-sm text-ink-soft">
-              {t('rcp.identityMoved')}
-              <Link to="/admin/outlet" className="font-semibold text-brand">
-                {t('rcp.openOutlet')}
-              </Link>
-            </p>
-            <Switch label={t('rcp.printLogo')} hint={t('rcp.printLogoHint')} checked={s.printLogo} onChange={(v) => set('printLogo', v)} />
-          </Card>
-          <Card className="flex flex-col gap-4">
-            <CardTitle>{t('rcp.texts')}</CardTitle>
-            <TextAreaField label={t('rcp.header')} value={s.header} onChange={(e) => set('header', e.target.value)} maxLength={128} />
-            <TextAreaField label={t('rcp.footer')} value={s.footer} onChange={(e) => set('footer', e.target.value)} maxLength={160} hint={t('rcp.footerHint')} />
-          </Card>
-          <Card className="flex flex-col gap-4">
-            <CardTitle>{t('rcp.charges')}</CardTitle>
-            <Switch label={t('rcp.service')} checked={s.serviceOn} onChange={(v) => set('serviceOn', v)} />
-            {s.serviceOn && <PercentField label={t('rcp.servicePct')} value={s.servicePct} onChange={(v) => set('servicePct', v)} />}
-            <Switch label={t('rcp.tax')} checked={s.taxOn} onChange={(v) => set('taxOn', v)} />
-            {s.taxOn && (
-              <div className="flex flex-wrap items-end gap-4">
-                <Segmented label={t('rcp.taxType')} value={s.taxType} options={[{ value: 'PB1', label: 'PB1' }, { value: 'PPN', label: 'PPN' }]} onChange={(v) => set('taxType', v)} />
-                <PercentField label={t('rcp.taxPct')} value={s.taxPct} onChange={(v) => set('taxPct', v)} />
-              </div>
-            )}
-            {s.taxOn && <Switch label={t('rcp.taxIncluded')} checked={s.priceIncludesTax} onChange={(v) => set('priceIncludesTax', v)} />}
-            <Switch label={t('rcp.round')} checked={s.roundTo100} onChange={(v) => set('roundTo100', v)} />
-            <p className="m-0 text-[13px] text-ink-muted">{t('rcp.order')}</p>
-          </Card>
-          <Card className="flex flex-col gap-3">
-            <CardTitle>{t('rcp.show')}</CardTitle>
-            <Switch label={t('rcp.showCashier')} checked={s.showCashier} onChange={(v) => set('showCashier', v)} />
-            <Switch label={t('rcp.showOrderType')} checked={s.showOrderType} onChange={(v) => set('showOrderType', v)} />
-            <Switch label={t('rcp.showAddons')} checked={s.showAddons} onChange={(v) => set('showAddons', v)} />
-          </Card>
+          {fullAccess && (
+            <>
+              <Card className="flex flex-col gap-4">
+                <CardTitle>{t('rcp.identity')}</CardTitle>
+                <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-control bg-page px-3.5 py-3 text-sm text-ink-soft">
+                  {t('rcp.identityMoved')}
+                  <Link to="/admin/outlet" className="font-semibold text-brand">
+                    {t('rcp.openOutlet')}
+                  </Link>
+                </p>
+                <Switch label={t('rcp.printLogo')} hint={t('rcp.printLogoHint')} checked={s.printLogo} onChange={(v) => set('printLogo', v)} />
+              </Card>
+              <Card className="flex flex-col gap-4">
+                <CardTitle>{t('rcp.texts')}</CardTitle>
+                <TextAreaField label={t('rcp.header')} value={s.header} onChange={(e) => set('header', e.target.value)} maxLength={128} />
+                <TextAreaField label={t('rcp.footer')} value={s.footer} onChange={(e) => set('footer', e.target.value)} maxLength={160} hint={t('rcp.footerHint')} />
+              </Card>
+              <Card className="flex flex-col gap-4">
+                <CardTitle>{t('rcp.charges')}</CardTitle>
+                <Switch label={t('rcp.service')} checked={s.serviceOn} onChange={(v) => set('serviceOn', v)} />
+                {s.serviceOn && <PercentField label={t('rcp.servicePct')} value={s.servicePct} onChange={(v) => set('servicePct', v)} />}
+                <Switch label={t('rcp.tax')} checked={s.taxOn} onChange={(v) => set('taxOn', v)} />
+                {s.taxOn && (
+                  <div className="flex flex-wrap items-end gap-4">
+                    <Segmented label={t('rcp.taxType')} value={s.taxType} options={[{ value: 'PB1', label: 'PB1' }, { value: 'PPN', label: 'PPN' }]} onChange={(v) => set('taxType', v)} />
+                    <PercentField label={t('rcp.taxPct')} value={s.taxPct} onChange={(v) => set('taxPct', v)} />
+                  </div>
+                )}
+                {s.taxOn && <Switch label={t('rcp.taxIncluded')} checked={s.priceIncludesTax} onChange={(v) => set('priceIncludesTax', v)} />}
+                <Switch label={t('rcp.round')} checked={s.roundTo100} onChange={(v) => set('roundTo100', v)} />
+                <p className="m-0 text-[13px] text-ink-muted">{t('rcp.order')}</p>
+              </Card>
+              <Card className="flex flex-col gap-3">
+                <CardTitle>{t('rcp.show')}</CardTitle>
+                <Switch label={t('rcp.showCashier')} checked={s.showCashier} onChange={(v) => set('showCashier', v)} />
+                <Switch label={t('rcp.showOrderType')} checked={s.showOrderType} onChange={(v) => set('showOrderType', v)} />
+                <Switch label={t('rcp.showAddons')} checked={s.showAddons} onChange={(v) => set('showAddons', v)} />
+              </Card>
+            </>
+          )}
 
           <Card className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -292,19 +313,23 @@ export function ReceiptSettingsPage() {
             <p className="m-0 text-[13px] text-ink-muted">{printer.kind === 'windows' ? t('rcp.winNote') : t('rcp.btNote')}</p>
           </Card>
 
-          <div className="flex flex-col gap-3">
-            {msg && (msg.ok ? <StatusBox text={msg.text} /> : <ErrorBox text={te(msg.text)!} />)}
-            <div className="flex justify-end">
-              <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
-                {t('rcp.save')}
-              </Button>
+          {fullAccess && (
+            <div className="flex flex-col gap-3">
+              {msg && (msg.ok ? <StatusBox text={msg.text} /> : <ErrorBox text={te(msg.text)!} />)}
+              <div className="flex justify-end">
+                <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
+                  {t('rcp.save')}
+                </Button>
+              </div>
             </div>
+          )}
+        </div>
+        {fullAccess && (
+          <div className="flex-none lg:sticky lg:top-6">
+            <ReceiptPreview lines={preview} label={t('rcp.preview')} />
+            <p className="m-0 mt-2 max-w-[300px] text-[12px] text-ink-muted">{t('rcp.previewNote')}</p>
           </div>
-        </div>
-        <div className="flex-none lg:sticky lg:top-6">
-          <ReceiptPreview lines={preview} label={t('rcp.preview')} />
-          <p className="m-0 mt-2 max-w-[300px] text-[12px] text-ink-muted">{t('rcp.previewNote')}</p>
-        </div>
+        )}
       </div>
     </div>
   )

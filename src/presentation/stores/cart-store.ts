@@ -21,8 +21,26 @@ interface CartState {
   /** Pasang/lepas member. Saat dilepas, diskon khusus member (id di `memberOnly`) ikut dilepas. */
   setMember: (m: OrderMember | null, memberOnly?: Set<string>) => void
   addMenuItem: (item: MenuItem) => void
+  addConfiguredMenuItem: (input: {
+    item: MenuItem
+    qty: number
+    unitPrice: number
+    addons: LineAddon[]
+    discount: AppliedDiscount | null
+    note: string | null
+  }) => void
+  updateLine: (lineId: string, patch: { qty: number; unitPrice: number; addons: LineAddon[]; discount: AppliedDiscount | null; note: string | null }) => void
+  removeLine: (lineId: string) => void
   setChannel: (c: Channel | null) => void
-  addCustomItem: (input: { name: string; price: number; qty: number }) => void
+  addCustomItem: (input: { name: string; price: number; qty: number; note?: string | null }) => void
+  loadDraft: (draft: {
+    lines: OrderLine[]
+    orderType: OrderType
+    channel: Channel | null
+    table: string | null
+    orderDiscount: AppliedDiscount | null
+    member: OrderMember | null
+  }) => void
   changeQty: (lineId: string, delta: number) => void
   setUnitPrice: (lineId: string, price: number) => void
   addAddon: (lineId: string, addon: LineAddon) => void
@@ -58,8 +76,25 @@ export const useCartStore = create<CartState>()(
           }
         }),
       addMenuItem: (item) => set((s) => ({ lines: cart.addMenuItem(s.lines, item, s.orderType), startedAt: touch(s) })),
+      addConfiguredMenuItem: (input) =>
+        set((s) => ({
+          lines: cart.addConfiguredMenuItem(s.lines, { ...input, orderType: s.orderType }),
+          startedAt: touch(s),
+        })),
+      updateLine: (lineId, patch) => set((s) => ({ lines: cart.updateLine(s.lines, lineId, patch) })),
+      removeLine: (lineId) => set((s) => ({ lines: cart.removeLine(s.lines, lineId) })),
       setChannel: (channel) => set({ channel }),
       addCustomItem: (input) => set((s) => ({ lines: cart.addCustomItem(s.lines, input), startedAt: touch(s) })),
+      loadDraft: (draft) =>
+        set({
+          lines: draft.lines,
+          orderType: draft.orderType,
+          channel: draft.channel,
+          table: draft.table,
+          orderDiscount: draft.orderDiscount,
+          member: draft.member,
+          startedAt: toLocalIso(),
+        }),
       changeQty: (id, d) => set((s) => ({ lines: cart.changeQty(s.lines, id, d) })),
       setUnitPrice: (id, p) => set((s) => ({ lines: cart.setUnitPrice(s.lines, id, p) })),
       addAddon: (id, a) => set((s) => ({ lines: cart.addAddon(s.lines, id, a) })),

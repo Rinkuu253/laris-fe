@@ -3,6 +3,7 @@
  * Tambah kunci baru di `id` dulu; TypeScript memastikan `en` lengkap.
  */
 const id = {
+  'nav.rekap': 'Rekap kas',
   'nav.summary': 'Ringkasan',
   'nav.menu': 'Menu',
   'nav.employees': 'Karyawan dan PIN',
@@ -406,6 +407,7 @@ const id = {
 export type MessageKey = keyof typeof id
 
 const en: Record<MessageKey, string> = {
+  'nav.rekap': 'Cash recap',
   'nav.summary': 'Overview',
   'nav.menu': 'Menu',
   'nav.employees': 'Staff and PINs',

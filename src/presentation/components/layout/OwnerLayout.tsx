@@ -1,51 +1,74 @@
+import { useState } from 'react'
 import { NavLink, Outlet } from 'react-router-dom'
 import { Logo } from '../brand/Logo'
 import { Icon } from '../ui'
 import { cn } from '@/core/lib/cn'
 import { useSessionStore } from '../../stores/session-store'
+import { useCashierStore } from '../../stores/cashier-store'
+import { canAccessAdminRoute, canEditReceiptSettings } from '@/domain/entities/employee'
 import { useT } from '../../i18n/useT'
 import { Topbar } from './Topbar'
 import { ownerNav } from './owner-nav'
-
+import { PosDrawer } from '../../features/pos/PosDrawer'
 
 /**
- * Kerangka halaman pemilik: sidebar surface-brand (navigasi saja) + topbar (breadcrumb, bahasa, tema, akun).
- * Nav aktif memakai ungu core sebagai identitas. Desktop/tablet: sidebar tetap, hanya konten yang tergulir.
+ * Kerangka halaman kelola (/admin/*):
+ * - PC (lg+): sidebar gelap tetap di kiri (difilter sesuai peran Pemilik/Supervisor/Kasir).
+ * - Tablet / layar < lg: drawer gelap lewat tombol ☰ di Topbar, agar tabel & form mendapat lebar penuh 100%.
  */
 export function OwnerLayout() {
   const tenant = useSessionStore((s) => s.auth?.tenant)
+  const role = useCashierStore((s) => s.cashier?.role)
   const t = useT()
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  const allowedNav = ownerNav.filter((n) => canAccessAdminRoute(role, n.to))
+
   return (
-    <div className="flex min-h-dvh flex-col bg-page md:flex-row">
-      <aside className="flex flex-col gap-5 bg-brand-surface px-4 py-5 text-on-brand-surface md:sticky md:top-0 md:h-dvh md:w-64 md:flex-none md:overflow-y-auto md:overscroll-contain">
+    <div className="flex min-h-dvh flex-col bg-page lg:flex-row">
+      {/* Sidebar tetap hanya untuk PC (lg+); di tablet menggunakan drawer ☰ agar tabel leluasa */}
+      <aside className="hidden flex-col gap-5 bg-brand-surface px-4 py-5 text-on-brand-surface lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:flex-none lg:overflow-y-auto lg:overscroll-contain">
         <div className="flex flex-col gap-1 px-1">
           <Logo tone="dark" size={30} />
           <span className="truncate text-sm text-on-brand-surface-muted">{tenant?.name}</span>
         </div>
 
         <nav aria-label={t('nav.section.manage')} className="flex flex-col gap-1">
-          <span className="hidden px-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase md:block">{t('nav.section.manage')}</span>
-          <div className="flex flex-row flex-wrap gap-1 md:flex-col">
-            {ownerNav.map((n) => (
-              <NavLink
-                key={n.to}
-                to={n.to}
-                end
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-11 items-center gap-3 rounded-control px-3 text-[15px] font-semibold no-underline',
-                    isActive ? 'bg-core text-white' : 'text-on-brand-surface hover:bg-white/7 hover:text-white active:bg-white/7',
-                  )
-                }
-              >
-                <Icon name={n.icon} />
-                {t(n.label)}
-              </NavLink>
-            ))}
+          <span className="px-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase">
+            {t('nav.section.manage')}
+          </span>
+          <div className="flex flex-col gap-1">
+            {allowedNav.map((n) => {
+              const printerOnly = n.to === '/admin/struk' && !canEditReceiptSettings(role)
+              return (
+                <NavLink
+                  key={n.to}
+                  to={n.to}
+                  end
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-11 items-center justify-between gap-2 rounded-control px-3 text-[15px] font-semibold no-underline',
+                      isActive
+                        ? 'bg-core text-white'
+                        : 'text-on-brand-surface hover:bg-white/7 hover:text-white active:bg-white/7',
+                    )
+                  }
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Icon name={n.icon} className="flex-none" />
+                    <span className="truncate">{t(n.label)}</span>
+                  </span>
+                  {printerOnly && (
+                    <span className="flex-none rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-core-on-surface">
+                      Printer
+                    </span>
+                  )}
+                </NavLink>
+              )
+            })}
           </div>
         </nav>
 
-        {/* Bawah sidebar: satu kartu aksi ke kasir, lalu tautan legal kecil. Keluar/Kunci ada di menu akun (topbar). */}
         <div className="mt-auto flex flex-col gap-3">
           <NavLink
             to="/kasir"
@@ -75,11 +98,13 @@ export function OwnerLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar />
-        <main className="min-w-0 flex-1 p-5 md:p-8">
+        <Topbar onOpenDrawer={() => setDrawerOpen(true)} />
+        <main className="min-w-0 flex-1 p-4 md:p-6 lg:p-8">
           <Outlet />
         </main>
       </div>
+
+      <PosDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
     </div>
   )
 }

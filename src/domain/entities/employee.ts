@@ -37,3 +37,23 @@ export const employeeProfileSchema = z.object({
 
 /** Peran yang boleh membuka dashboard dan pengaturan (/admin). */
 export const canManage = (role: string | undefined) => role === 'pemilik' || role === 'supervisor'
+
+const supervisorAllowed = new Set(['/admin', '/admin/rekap', '/admin/menu', '/admin/addon', '/admin/diskon', '/admin/member', '/admin/meja', '/admin/struk'])
+const kasirAllowed = new Set(['/admin/rekap', '/admin/member', '/admin/struk'])
+
+/**
+ * Hak akses halaman area kelola (/admin/*) sesuai peran:
+ * - pemilik: semua menu
+ * - supervisor: semua kecuali metode bayar, karyawan & PIN, perangkat kasir, profil outlet (struk hanya ganti printer)
+ * - kasir: hanya rekap kas, member, dan struk & printer (hanya ganti printer)
+ */
+export function canAccessAdminRoute(role: string | undefined, pathname: string): boolean {
+  const clean = pathname.replace(/\/$/, '') || '/admin'
+  if (role === 'pemilik') return true
+  if (role === 'supervisor') return supervisorAllowed.has(clean)
+  if (role === 'kasir') return kasirAllowed.has(clean)
+  return false
+}
+
+/** Hanya pemilik yang boleh mengubah isi/teks/pajak/service struk; supervisor & kasir hanya ganti device printer. */
+export const canEditReceiptSettings = (role: string | undefined) => role === 'pemilik'

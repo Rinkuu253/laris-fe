@@ -67,4 +67,51 @@ describe('diskon dan add-on bersama', () => {
     const item = { ...latte, addonIds: ['oat', 'shot', 'soy', 'gone'], addons: [{ id: 'x', name: 'Khusus', price: 1000 }] }
     expect(addonsForItem(item, shared).map((a) => a.name)).toEqual(['Extra shot', 'Oat milk', 'Khusus'])
   })
+
+  it('addConfiguredMenuItem menyimpan add-on, harga nego, diskon, dan catatan serta bisa diubah ulang', async () => {
+    const { addConfiguredMenuItem, updateLine } = await import('./cart')
+    const lines = addConfiguredMenuItem([], {
+      item: latte,
+      orderType: 'dine_in',
+      qty: 2,
+      unitPrice: 20000,
+      addons: [{ addonId: 'shot', name: 'Extra shot', price: 5000, isCustom: false }],
+      discount: { discountId: 'd1', name: 'Happy hour', kind: 'amount', value: 5000, maxAmount: null },
+      note: 'Es dipisah',
+    })
+    expect(lines).toHaveLength(1)
+    expect(lines[0]).toMatchObject({ qty: 2, unitPrice: 20000, menuPrice: 25000, note: 'Es dipisah' })
+    const edited = updateLine(lines, lines[0].id, {
+      qty: 3,
+      unitPrice: 25000,
+      addons: [],
+      discount: null,
+      note: 'Less sugar',
+    })
+    expect(edited[0]).toMatchObject({ qty: 3, unitPrice: 25000, addons: [], discount: null, note: 'Less sugar' })
+  })
+})
+
+describe('hak akses peran', () => {
+  it('memisahkan akses pemilik, supervisor, dan kasir', async () => {
+    const { canAccessAdminRoute, canEditReceiptSettings } = await import('../entities/employee')
+    expect(canAccessAdminRoute('pemilik', '/admin/pembayaran')).toBe(true)
+    expect(canEditReceiptSettings('pemilik')).toBe(true)
+
+    expect(canAccessAdminRoute('supervisor', '/admin/menu')).toBe(true)
+    expect(canAccessAdminRoute('supervisor', '/admin/rekap')).toBe(true)
+    expect(canAccessAdminRoute('supervisor', '/admin/struk')).toBe(true)
+    expect(canAccessAdminRoute('supervisor', '/admin/pembayaran')).toBe(false)
+    expect(canAccessAdminRoute('supervisor', '/admin/karyawan')).toBe(false)
+    expect(canAccessAdminRoute('supervisor', '/admin/perangkat')).toBe(false)
+    expect(canAccessAdminRoute('supervisor', '/admin/outlet')).toBe(false)
+    expect(canEditReceiptSettings('supervisor')).toBe(false)
+
+    expect(canAccessAdminRoute('kasir', '/admin/rekap')).toBe(true)
+    expect(canAccessAdminRoute('kasir', '/admin/member')).toBe(true)
+    expect(canAccessAdminRoute('kasir', '/admin/struk')).toBe(true)
+    expect(canAccessAdminRoute('kasir', '/admin/menu')).toBe(false)
+    expect(canAccessAdminRoute('kasir', '/admin')).toBe(false)
+    expect(canEditReceiptSettings('kasir')).toBe(false)
+  })
 })

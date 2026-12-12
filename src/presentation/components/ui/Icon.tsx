@@ -94,6 +94,27 @@ const paths = {
   chevronDown: <path d="m6 9 6 6 6-6" />,
   chevronRight: <path d="m9 6 6 6-6 6" />,
   backspace: <path d="M21 5H8l-6 7 6 7h13zM12 9l6 6M18 9l-6 6" />,
+  history: (
+    <>
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+      <path d="M12 7v5l3 2" />
+    </>
+  ),
+  wallet: (
+    <>
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 10h18M7 15h3M14 15h3" />
+    </>
+  ),
+  cartPlus: (
+    <>
+      <circle cx="9" cy="20" r="1.5" />
+      <circle cx="17" cy="20" r="1.5" />
+      <path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.8a2 2 0 0 0 2-1.6L21 7H6" />
+      <path d="M13 10v4M11 12h4" />
+    </>
+  ),
 } as const
 
 export type IconName = keyof typeof paths

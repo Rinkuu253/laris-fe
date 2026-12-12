@@ -1,0 +1,213 @@
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { LogoMark } from '../../components/brand/Logo'
+import { Icon, type IconName } from '../../components/ui'
+import { ownerNav } from '../../components/layout/owner-nav'
+import { useCashierStore } from '../../stores/cashier-store'
+import { useSessionStore } from '../../stores/session-store'
+import { usePrefsStore, type ThemePref } from '../../stores/prefs-store'
+import { canAccessAdminRoute, canEditReceiptSettings, roleLabel } from '@/domain/entities/employee'
+import { useT } from '../../i18n/useT'
+import { cn } from '@/core/lib/cn'
+
+const themeOptions: Array<{ value: ThemePref; icon: IconName; label: 'top.theme.system' | 'top.theme.light' | 'top.theme.dark' }> = [
+  { value: 'system', icon: 'monitor', label: 'top.theme.system' },
+  { value: 'light', icon: 'sun', label: 'top.theme.light' },
+  { value: 'dark', icon: 'moon', label: 'top.theme.dark' },
+]
+
+interface Props {
+  open: boolean
+  onClose: () => void
+}
+
+/**
+ * Drawer navigasi gelap khas Laris (#17142B) untuk layar kasir & tablet:
+ * - Tanpa blok Status Perangkat
+ * - Dropdown tema 3 pilihan tepat di samping profil outlet
+ * - Menu KELOLA difilter otomatis sesuai hak akses Pemilik / Supervisor / Kasir
+ */
+export function PosDrawer({ open, onClose }: Props) {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const t = useT()
+  const tenant = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
+  const cashier = useCashierStore((s) => s.cashier)
+  const { theme, setTheme } = usePrefsStore()
+  const [themeOpen, setThemeOpen] = useState(false)
+  const themeRef = useRef<HTMLDivElement>(null)
+
+  const handleClose = () => {
+    setThemeOpen(false)
+    onClose()
+  }
+
+  useEffect(() => {
+    if (!open) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (themeOpen) setThemeOpen(false)
+        else {
+          setThemeOpen(false)
+          onClose()
+        }
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, themeOpen, onClose])
+
+  useEffect(() => {
+    if (!themeOpen) return
+    const onDown = (e: PointerEvent) => {
+      if (!themeRef.current?.contains(e.target as Node)) setThemeOpen(false)
+    }
+    document.addEventListener('pointerdown', onDown)
+    return () => document.removeEventListener('pointerdown', onDown)
+  }, [themeOpen])
+
+  if (!open) return null
+
+  const currentPath = location.pathname.replace(/\/$/, '') || '/kasir'
+  const allowedNav = ownerNav.filter((n) => canAccessAdminRoute(cashier?.role, n.to))
+  const activeTheme = themeOptions.find((x) => x.value === theme) ?? themeOptions[0]
+
+  const go = (to: string) => {
+    handleClose()
+    navigate(to)
+  }
+
+  return (
+    <div className="fixed inset-0 z-50 flex">
+      <div className="fixed inset-0 bg-[#17142B]/55" onClick={handleClose} aria-hidden="true" />
+      <aside
+        aria-label="Menu navigasi"
+        className="relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col bg-brand-surface text-on-brand-surface shadow-2xl"
+      >
+        <div className="flex h-14 flex-none items-center justify-between gap-2 border-b border-white/10 px-4 pt-[env(safe-area-inset-top)]">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <LogoMark size={24} tone="dark" />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-extrabold leading-tight text-on-brand-surface">{tenant}</div>
+              <div className="truncate text-[11px] text-on-brand-surface-muted">
+                {cashier ? `${cashier.name} · ${roleLabel[cashier.role]}` : 'Kasir'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-none items-center gap-1">
+            {/* Dropdown Tema 3 Opsi tepat di samping profil outlet */}
+            <div ref={themeRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={themeOpen}
+                aria-label={`${t('top.theme')}: ${t(activeTheme.label)}`}
+                title={`${t('top.theme')}: ${t(activeTheme.label)}`}
+                onClick={() => setThemeOpen((v) => !v)}
+                className="flex size-9 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-on-brand-surface-muted hover:bg-white/10 hover:text-white active:bg-white/15"
+              >
+                <Icon name={activeTheme.icon} size={18} />
+              </button>
+              {themeOpen && (
+                <div
+                  role="listbox"
+                  className="absolute top-[calc(100%+6px)] right-0 z-30 flex w-48 flex-col gap-0.5 rounded-card border border-white/15 bg-[#1F1B38] p-1.5 text-on-brand-surface shadow-2xl"
+                >
+                  <span className="px-2.5 pt-1 pb-0.5 text-[11px] font-bold tracking-wider text-on-brand-surface-muted uppercase">
+                    {t('top.theme')}
+                  </span>
+                  {themeOptions.map((opt) => {
+                    const active = opt.value === theme
+                    return (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          setTheme(opt.value)
+                          setThemeOpen(false)
+                        }}
+                        className={cn(
+                          'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-2.5 text-left text-xs font-bold transition',
+                          active ? 'bg-core text-white' : 'bg-transparent text-on-brand-surface hover:bg-white/10',
+                        )}
+                      >
+                        <span className="flex items-center gap-2">
+                          <Icon name={opt.icon} size={15} />
+                          <span>{t(opt.label)}</span>
+                        </span>
+                        {active && <Icon name="check" size={14} />}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              aria-label="Tutup menu"
+              onClick={handleClose}
+              className="flex size-9 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-on-brand-surface-muted hover:bg-white/10 hover:text-white"
+            >
+              <Icon name="x" size={18} />
+            </button>
+          </div>
+        </div>
+
+        <nav className="scroll-touch flex flex-1 flex-col gap-1 p-3">
+          <button
+            type="button"
+            onClick={() => go('/kasir')}
+            className={cn(
+              'flex h-11 w-full cursor-pointer items-center gap-3 rounded-control border-0 px-3 text-left text-[14px] transition',
+              currentPath === '/kasir'
+                ? 'bg-core font-bold text-white'
+                : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
+            )}
+          >
+            <Icon name="cashier" size={18} />
+            <span>Kasir</span>
+          </button>
+
+          {allowedNav.length > 0 && (
+            <>
+              <span className="px-3 pt-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase">
+                {t('nav.section.manage')}
+              </span>
+              {allowedNav.map((n) => {
+                const isActive = currentPath === n.to
+                const printerOnly = n.to === '/admin/struk' && !canEditReceiptSettings(cashier?.role)
+                return (
+                  <button
+                    key={n.to}
+                    type="button"
+                    onClick={() => go(n.to)}
+                    className={cn(
+                      'flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                      isActive
+                        ? 'bg-core font-bold text-white'
+                        : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon name={n.icon} size={18} className="flex-none" />
+                      <span className="truncate">{t(n.label)}</span>
+                    </span>
+                    {printerOnly && (
+                      <span className="flex-none rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-core-on-surface">
+                        Printer
+                      </span>
+                    )}
+                  </button>
+                )
+              })}
+            </>
+          )}
+        </nav>
+      </aside>
+    </div>
+  )
+}
