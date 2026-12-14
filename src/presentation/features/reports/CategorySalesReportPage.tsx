@@ -110,11 +110,11 @@ export function CategorySalesReportPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Penjualan Per Kategori</h1>
-          <span className="text-xs text-ink-muted">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
+          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Penjualan Per Kategori</h1>
+          <span className="truncate text-[11px] text-ink-muted lg:text-xs">
             {formatRangeReadable(from, to)} · Rincian produk terjual, penjualan kotor, biaya layanan, dan pajak per kategori.
           </span>
         </div>
@@ -124,13 +124,13 @@ export function CategorySalesReportPage() {
       </header>
 
       {/* Filter Bar (terkunci di atas) */}
-      <div className="flex flex-none flex-wrap items-center gap-2.5">
-        <DateRangePicker />
+      <div className="flex flex-none flex-wrap items-center gap-2">
+        <DateRangePicker compact />
         <select
           aria-label="Pilih kategori"
           value={catFilter}
           onChange={(e) => setCatFilter(e.target.value)}
-          className="h-10 cursor-pointer rounded-control border border-line bg-card px-3 text-xs font-semibold text-ink outline-none focus:border-brand"
+          className="h-9 cursor-pointer rounded-control border border-line bg-card px-3 text-xs font-semibold text-ink outline-none focus:border-brand lg:h-10"
         >
           <option value="all">Semua Kategori</option>
           {rows.map((r) => (
@@ -141,8 +141,8 @@ export function CategorySalesReportPage() {
         </select>
       </div>
 
-      {/* 5 KPI Strip (terkunci di atas) */}
-      <div className="grid flex-none grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 5 KPI Strip (1 baris di tablet & PC, terkunci di atas) */}
+      <div className="grid flex-none grid-cols-2 gap-2 md:grid-cols-5 lg:gap-2.5">
         <MiniKpi label="Produk Terjual" value={totals.sold.toLocaleString('id-ID')} />
         <MiniKpi label="Total Penjualan Kotor" value={formatRupiah(totals.gross)} />
         <MiniKpi label="Total Biaya Layanan" value={formatRupiah(totals.service)} />
@@ -190,9 +190,15 @@ export function CategorySalesReportPage() {
 
 function MiniKpi({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <Card className="px-3.5 py-2.5">
-      <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
-      <div className={highlight ? 'mt-0.5 text-base font-extrabold text-brand' : 'mt-0.5 text-base font-extrabold text-ink'}>
+    <Card className="px-2.5 py-1.5 lg:px-3.5 lg:py-2.5">
+      <div className="truncate text-[10.5px] font-semibold text-ink-muted lg:text-[11px]">{label}</div>
+      <div
+        className={
+          highlight
+            ? 'mt-0.5 truncate text-sm font-extrabold text-brand lg:text-base'
+            : 'mt-0.5 truncate text-sm font-extrabold text-ink lg:text-base'
+        }
+      >
         {value}
       </div>
     </Card>

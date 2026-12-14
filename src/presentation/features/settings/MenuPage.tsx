@@ -84,11 +84,11 @@ export function MenuPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-      <header className="flex flex-none flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="m-0 text-2xl font-extrabold tracking-tight md:text-[26px]">{t('menu.title')}</h1>
-          <span className="text-sm text-ink-muted">{t('menu.sub')}</span>
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2 lg:items-end lg:gap-3">
+        <div className="flex flex-wrap items-baseline gap-x-2 lg:flex-col lg:gap-0.5">
+          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-[26px]">{t('menu.title')}</h1>
+          <span className="text-[11px] text-ink-muted lg:text-sm">{t('menu.sub')}</span>
         </div>
         <Button size="md" onClick={() => setItemDialog({ mode: 'new' })} disabled={!cats.length}>
           <Icon name="plus" /> {t('menu.add')}

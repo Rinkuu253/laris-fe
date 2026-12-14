@@ -111,11 +111,11 @@ export function ProductSalesReportPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Penjualan Per Produk</h1>
-          <span className="text-xs text-ink-muted">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
+          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Penjualan Per Produk</h1>
+          <span className="truncate text-[11px] text-ink-muted lg:text-xs">
             {formatRangeReadable(from, to)} · Performa penjualan tiap menu termasuk add-on dan transaksi manual.
           </span>
         </div>
@@ -124,9 +124,9 @@ export function ProductSalesReportPage() {
         </Button>
       </header>
 
-      <div className="flex flex-none flex-wrap items-center gap-2.5">
-        <DateRangePicker />
-        <label className="flex h-10 min-w-[180px] flex-1 items-center gap-2 rounded-control border border-line bg-card px-3">
+      <div className="flex flex-none flex-wrap items-center gap-2">
+        <DateRangePicker compact />
+        <label className="flex h-9 min-w-[160px] flex-1 items-center gap-2 rounded-control border border-line bg-card px-3 lg:h-10">
           <Icon name="search" size={15} className="text-ink-muted" />
           <input
             type="search"
@@ -140,7 +140,7 @@ export function ProductSalesReportPage() {
           aria-label="Urutkan berdasarkan"
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortBy)}
-          className="h-10 cursor-pointer rounded-control border border-line bg-card px-3 text-xs font-semibold text-ink outline-none focus:border-brand"
+          className="h-9 cursor-pointer rounded-control border border-line bg-card px-3 text-xs font-semibold text-ink outline-none focus:border-brand lg:h-10"
         >
           <option value="sold">Urutkan: Terlaris</option>
           <option value="sales">Urutkan: Penjualan Tertinggi</option>
@@ -148,7 +148,7 @@ export function ProductSalesReportPage() {
         </select>
       </div>
 
-      <div className="grid flex-none grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid flex-none grid-cols-2 gap-2 md:grid-cols-5 lg:gap-2.5">
         <MiniKpi label="Produk Terjual" value={totals.sold.toLocaleString('id-ID')} />
         <MiniKpi label="Total Penjualan Kotor" value={formatRupiah(totals.gross)} />
         <MiniKpi label="Total Biaya Layanan" value={formatRupiah(totals.service)} />
@@ -205,9 +205,15 @@ export function ProductSalesReportPage() {
 
 function MiniKpi({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
   return (
-    <Card className="px-3.5 py-2.5">
-      <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
-      <div className={highlight ? 'mt-0.5 text-base font-extrabold text-brand' : 'mt-0.5 text-base font-extrabold text-ink'}>
+    <Card className="px-2.5 py-1.5 lg:px-3.5 lg:py-2.5">
+      <div className="truncate text-[10.5px] font-semibold text-ink-muted lg:text-[11px]">{label}</div>
+      <div
+        className={
+          highlight
+            ? 'mt-0.5 truncate text-sm font-extrabold text-brand lg:text-base'
+            : 'mt-0.5 truncate text-sm font-extrabold text-ink lg:text-base'
+        }
+      >
         {value}
       </div>
     </Card>

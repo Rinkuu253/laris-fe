@@ -120,11 +120,11 @@ export function AttendanceReportPage() {
     }
 
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-        <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Absensi · {employee.name}</h1>
-            <span className="text-xs text-ink-muted">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
+        <header className="flex flex-none flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
+            <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Absensi · {employee.name}</h1>
+            <span className="truncate text-[11px] text-ink-muted lg:text-xs">
               {roleLabel[employee.role]} · Periode {formatRangeReadable(from, to)}
             </span>
           </div>
@@ -198,22 +198,21 @@ export function AttendanceReportPage() {
 
   // Halaman Daftar Absensi Pegawai
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Laporan Absensi</h1>
-          <span className="text-xs text-ink-muted">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
+          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Laporan Absensi</h1>
+          <span className="truncate text-[11px] text-ink-muted lg:text-xs">
             {formatRangeReadable(from, to)} · Rekap total kehadiran &amp; durasi kerja pegawai.
           </span>
         </div>
-        <Button variant="secondary" size="sm" onClick={handleExportList} disabled={employeeSummaries.length === 0}>
-          <Icon name="download" size={15} /> Export
-        </Button>
+        <div className="flex items-center gap-2">
+          <DateRangePicker compact />
+          <Button variant="secondary" size="sm" onClick={handleExportList} disabled={employeeSummaries.length === 0}>
+            <Icon name="download" size={15} /> Export
+          </Button>
+        </div>
       </header>
-
-      <div className="flex-none">
-        <DateRangePicker />
-      </div>
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[600px] border-collapse text-sm">

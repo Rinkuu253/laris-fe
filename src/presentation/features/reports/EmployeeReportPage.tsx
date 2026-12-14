@@ -104,11 +104,11 @@ export function EmployeeReportPage() {
   if (selected) {
     const { employee, orders, shifts, trxCount, totalSales, recapCount } = selected
     return (
-      <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-        <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Laporan Pegawai · {employee.name}</h1>
-            <span className="text-xs text-ink-muted">
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
+        <header className="flex flex-none flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
+            <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Laporan Pegawai · {employee.name}</h1>
+            <span className="truncate text-[11px] text-ink-muted lg:text-xs">
               Detail transaksi dan rekap kas periode {formatRangeReadable(from, to)}
             </span>
           </div>
@@ -350,22 +350,21 @@ export function EmployeeReportPage() {
 
   // Halaman Daftar Pegawai
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Laporan Pegawai</h1>
-          <span className="text-xs text-ink-muted">
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
+          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Laporan Pegawai</h1>
+          <span className="truncate text-[11px] text-ink-muted lg:text-xs">
             {formatRangeReadable(from, to)} · Ringkasan transaksi, total penjualan, dan rekap kas per pegawai.
           </span>
         </div>
-        <Button variant="secondary" size="sm" onClick={handleExportList} disabled={employeeStats.length === 0}>
-          <Icon name="download" size={15} /> Export
-        </Button>
+        <div className="flex items-center gap-2">
+          <DateRangePicker compact />
+          <Button variant="secondary" size="sm" onClick={handleExportList} disabled={employeeStats.length === 0}>
+            <Icon name="download" size={15} /> Export
+          </Button>
+        </div>
       </header>
-
-      <div className="flex-none">
-        <DateRangePicker />
-      </div>
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[660px] border-collapse text-sm">

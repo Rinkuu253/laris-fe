@@ -23,16 +23,16 @@ export function Topbar({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
   const current = ownerNav.find((n) => n.to === loc.pathname.replace(/\/$/, ''))
   const canSummary = role === 'pemilik' || role === 'supervisor'
   return (
-    <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-card px-4 md:px-6 lg:h-16 lg:px-8">
-      <div className="flex min-w-0 items-center gap-2.5">
+    <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2.5 border-b border-line bg-card px-3 md:px-4 lg:h-16 lg:gap-3 lg:px-8">
+      <div className="flex min-w-0 items-center gap-2">
         {onOpenDrawer && (
           <button
             type="button"
             aria-label="Buka menu navigasi"
             onClick={onOpenDrawer}
-            className="flex size-10 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink hover:bg-sunken active:bg-sunken lg:hidden"
+            className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink hover:bg-sunken active:bg-sunken lg:hidden"
           >
-            <Icon name="menu" size={20} />
+            <Icon name="menu" size={19} />
           </button>
         )}
         <nav aria-label="Breadcrumb" className="min-w-0">
@@ -63,12 +63,12 @@ export function Topbar({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
           </ol>
         </nav>
       </div>
-      <div className="flex flex-none items-center gap-2">
+      <div className="flex flex-none items-center gap-1.5 lg:gap-2">
         <Link
           to="/kasir"
-          className="inline-flex h-9 items-center gap-1.5 rounded-control border border-line bg-card px-3 text-xs font-bold text-ink no-underline hover:bg-page lg:hidden"
+          className="inline-flex h-8 items-center gap-1 rounded-control border border-line bg-card px-2.5 text-xs font-bold text-ink no-underline hover:bg-page lg:hidden"
         >
-          <Icon name="back" size={15} /> Kasir
+          <Icon name="back" size={14} /> Kasir
         </Link>
         <LangSwitch />
         <ThemeMenu />
@@ -83,7 +83,7 @@ function LangSwitch() {
   const { lang, setLang } = usePrefsStore()
   const opts: Lang[] = ['id', 'en']
   return (
-    <div role="radiogroup" aria-label={t('top.language')} className="hidden h-10 items-center gap-0.5 rounded-control bg-sunken p-1 sm:flex">
+    <div role="radiogroup" aria-label={t('top.language')} className="hidden h-8 items-center gap-0.5 rounded-control bg-sunken p-0.5 sm:flex lg:h-10 lg:p-1">
       {opts.map((l) => (
         <button
           key={l}
@@ -92,7 +92,7 @@ function LangSwitch() {
           aria-checked={lang === l}
           onClick={() => setLang(l)}
           className={cn(
-            'h-8 min-w-10 cursor-pointer rounded-[8px] border-0 px-2 text-[13px] font-bold uppercase',
+            'h-7 min-w-8 cursor-pointer rounded-[7px] border-0 px-1.5 text-[12px] font-bold uppercase lg:h-8 lg:min-w-10 lg:rounded-[8px] lg:px-2 lg:text-[13px]',
             lang === l ? 'bg-card text-ink shadow-[0_1px_2px_rgba(23,20,43,0.12)]' : 'bg-transparent text-ink-muted hover:text-ink',
           )}
         >
@@ -137,9 +137,9 @@ function ThemeMenu() {
         aria-expanded={open}
         aria-label={`${t('top.theme')}: ${t(now.label)}`}
         onClick={() => setOpen(!open)}
-        className="flex size-10 cursor-pointer items-center justify-center rounded-control border border-line bg-card text-ink-soft hover:bg-sunken active:bg-sunken"
+        className="flex size-8 cursor-pointer items-center justify-center rounded-control border border-line bg-card text-ink-soft hover:bg-sunken active:bg-sunken lg:size-10"
       >
-        <Icon name={now.icon} />
+        <Icon name={now.icon} size={17} />
       </button>
       {open && (
         <div role="menu" className={panel}>
@@ -195,14 +195,14 @@ function AccountMenu() {
         aria-expanded={open}
         aria-label={t('top.account')}
         onClick={() => setOpen(!open)}
-        className="flex h-10 cursor-pointer items-center gap-2 rounded-control border border-line bg-card py-0 pr-2 pl-1 text-ink hover:bg-sunken active:bg-sunken"
+        className="flex h-8 cursor-pointer items-center gap-1.5 rounded-control border border-line bg-card py-0 pr-2 pl-1 text-ink hover:bg-sunken active:bg-sunken lg:h-10 lg:gap-2"
       >
-        <span className="flex size-8 items-center justify-center rounded-full bg-core-soft text-sm font-extrabold text-core">{name[0]}</span>
+        <span className="flex size-6 items-center justify-center rounded-full bg-core-soft text-xs font-extrabold text-core lg:size-8 lg:text-sm">{name[0]}</span>
         <span className="hidden flex-col items-start leading-tight md:flex">
-          <span className="text-[13px] font-bold">{name}</span>
-          {who && <span className="text-[11px] text-ink-muted">{t(`role.${who.role}`)}</span>}
+          <span className="text-[12px] font-bold lg:text-[13px]">{name}</span>
+          {who && <span className="hidden text-[11px] text-ink-muted lg:block">{t(`role.${who.role}`)}</span>}
         </span>
-        <Icon name="chevronDown" size={16} className="text-ink-muted" />
+        <Icon name="chevronDown" size={14} className="text-ink-muted" />
       </button>
       {open && (
         <div role="menu" className={cn(panel, 'min-w-[280px]')}>

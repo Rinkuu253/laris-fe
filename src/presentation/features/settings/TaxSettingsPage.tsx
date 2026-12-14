@@ -361,7 +361,7 @@ export function TaxSettingsPage() {
 
   // Halaman Daftar Pajak
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <header className="flex flex-none flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Pajak</h1>
