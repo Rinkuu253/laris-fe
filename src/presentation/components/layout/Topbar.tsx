@@ -14,8 +14,21 @@ const themes: Array<{ value: ThemePref; icon: IconName; label: 'top.theme.light'
   { value: 'system', icon: 'monitor', label: 'top.theme.system' },
 ]
 
-/** Topbar area kelola: di tablet menampilkan tombol ☰ drawer + breadcrumb + pintasan Kasir; di PC tetap bersih. */
-export function Topbar({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
+/**
+ * Header area kelola:
+ * - Tablet (< lg): 1 header tunggal persis mockup (☰ + Judul & subjudul halaman + slot aksi halaman + < Kasir),
+ *   tanpa breadcrumb PC / ID|EN / tema / dropdown akun agar layar lega & tidak double header.
+ * - PC (lg+): Topbar penuh dengan breadcrumb, ID|EN, tema, dan menu akun.
+ */
+export function Topbar({
+  onOpenDrawer,
+  setTitleSlot,
+  setActionsSlot,
+}: {
+  onOpenDrawer?: () => void
+  setTitleSlot?: (el: HTMLDivElement | null) => void
+  setActionsSlot?: (el: HTMLDivElement | null) => void
+}) {
   const t = useT()
   const loc = useLocation()
   const tenant = useSessionStore((s) => s.auth?.tenant.name)
@@ -23,58 +36,71 @@ export function Topbar({ onOpenDrawer }: { onOpenDrawer?: () => void }) {
   const current = ownerNav.find((n) => n.to === loc.pathname.replace(/\/$/, ''))
   const canSummary = role === 'pemilik' || role === 'supervisor'
   return (
-    <header className="sticky top-0 z-20 flex h-12 items-center justify-between gap-2.5 border-b border-line bg-card px-3 md:px-4 lg:h-16 lg:gap-3 lg:px-8">
-      <div className="flex min-w-0 items-center gap-2">
-        {onOpenDrawer && (
-          <button
-            type="button"
-            aria-label="Buka menu navigasi"
-            onClick={onOpenDrawer}
-            className="flex size-8 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink hover:bg-sunken active:bg-sunken lg:hidden"
+    <>
+      {/* Header tunggal khusus Tablet / Mobile (< lg) */}
+      <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-2.5 border-b border-line bg-card px-3.5 md:px-4 lg:hidden">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          {onOpenDrawer && (
+            <button
+              type="button"
+              aria-label="Buka menu navigasi"
+              onClick={onOpenDrawer}
+              className="flex size-10 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink hover:bg-sunken active:bg-sunken"
+            >
+              <Icon name="menu" size={20} />
+            </button>
+          )}
+          <div ref={setTitleSlot} className="min-w-0 flex-1" />
+        </div>
+        <div className="flex flex-none items-center gap-2">
+          <div ref={setActionsSlot} className="flex flex-none items-center gap-1.5" />
+          <Link
+            to="/kasir"
+            className="inline-flex h-9 flex-none items-center gap-1.5 rounded-control border border-line bg-card px-3 text-xs font-bold text-ink no-underline hover:bg-page active:bg-sunken"
           >
-            <Icon name="menu" size={19} />
-          </button>
-        )}
-        <nav aria-label="Breadcrumb" className="min-w-0">
-          <ol className="m-0 flex min-w-0 list-none items-center gap-1.5 p-0 text-sm">
-            <li className="hidden truncate text-ink-muted sm:block">{tenant}</li>
-            <li className="hidden text-ink-muted sm:block" aria-hidden="true">
-              <Icon name="chevronRight" size={14} />
-            </li>
-            <li className={cn('truncate', current && current.to !== '/admin' ? 'text-ink-muted' : 'font-bold text-ink')}>
-              {current && current.to !== '/admin' && canSummary ? (
-                <Link to="/admin" className="text-ink-muted no-underline hover:text-ink">
-                  {t('crumb.admin')}
-                </Link>
-              ) : (
-                t('crumb.admin')
+            <Icon name="back" size={15} /> Kasir
+          </Link>
+        </div>
+      </header>
+
+      {/* Topbar penuh khusus PC (lg+) */}
+      <header className="sticky top-0 z-20 hidden h-16 items-center justify-between gap-3 border-b border-line bg-card px-8 lg:flex">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <nav aria-label="Breadcrumb" className="min-w-0">
+            <ol className="m-0 flex min-w-0 list-none items-center gap-1.5 p-0 text-sm">
+              <li className="truncate text-ink-muted">{tenant}</li>
+              <li className="text-ink-muted" aria-hidden="true">
+                <Icon name="chevronRight" size={14} />
+              </li>
+              <li className={cn('truncate', current && current.to !== '/admin' ? 'text-ink-muted' : 'font-bold text-ink')}>
+                {current && current.to !== '/admin' && canSummary ? (
+                  <Link to="/admin" className="text-ink-muted no-underline hover:text-ink">
+                    {t('crumb.admin')}
+                  </Link>
+                ) : (
+                  t('crumb.admin')
+                )}
+              </li>
+              {current && current.to !== '/admin' && (
+                <>
+                  <li className="text-ink-muted" aria-hidden="true">
+                    <Icon name="chevronRight" size={14} />
+                  </li>
+                  <li className="truncate font-bold text-ink" aria-current="page">
+                    {t(current.label)}
+                  </li>
+                </>
               )}
-            </li>
-            {current && current.to !== '/admin' && (
-              <>
-                <li className="text-ink-muted" aria-hidden="true">
-                  <Icon name="chevronRight" size={14} />
-                </li>
-                <li className="truncate font-bold text-ink" aria-current="page">
-                  {t(current.label)}
-                </li>
-              </>
-            )}
-          </ol>
-        </nav>
-      </div>
-      <div className="flex flex-none items-center gap-1.5 lg:gap-2">
-        <Link
-          to="/kasir"
-          className="inline-flex h-8 items-center gap-1 rounded-control border border-line bg-card px-2.5 text-xs font-bold text-ink no-underline hover:bg-page lg:hidden"
-        >
-          <Icon name="back" size={14} /> Kasir
-        </Link>
-        <LangSwitch />
-        <ThemeMenu />
-        <AccountMenu />
-      </div>
-    </header>
+            </ol>
+          </nav>
+        </div>
+        <div className="flex flex-none items-center gap-2">
+          <LangSwitch />
+          <ThemeMenu />
+          <AccountMenu />
+        </div>
+      </header>
+    </>
   )
 }
 

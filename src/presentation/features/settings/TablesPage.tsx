@@ -60,7 +60,7 @@ export function TablesPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <div className="flex-none">
         <PageHeader
           title={t('tbl.title')}

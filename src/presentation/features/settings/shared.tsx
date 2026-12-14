@@ -1,18 +1,11 @@
 import type { ReactNode } from 'react'
 import { Button, Dialog, Icon } from '../../components/ui'
+import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { useT } from '../../i18n/useT'
 
-/** Judul halaman area pemilik, dengan aksi utama di kanan. */
+/** Judul halaman area pemilik, otomatis menyatu ke header tunggal di tablet dan tampil penuh di PC. */
 export function PageHeader({ title, sub, action }: { title: string; sub: string; action?: ReactNode }) {
-  return (
-    <header className="flex flex-wrap items-end justify-between gap-4">
-      <div className="flex flex-col gap-1">
-        <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{title}</h1>
-        <span className="text-[15px] text-ink-muted">{sub}</span>
-      </div>
-      {action}
-    </header>
-  )
+  return <AdminPageHeader title={title} subtitle={sub} actions={action} />
 }
 
 export function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {

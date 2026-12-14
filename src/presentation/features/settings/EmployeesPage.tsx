@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, Dialog, InsetCard, Segmented, SelectField, TextField } from '../../components/ui'
-import { FormButtons, SearchBox } from './shared'
+import { FormButtons, PageHeader, SearchBox } from './shared'
 import { ErrorBox } from '../auth/LoginPage'
 import { useZodForm } from '../../hooks/useZodForm'
 import { container } from '@/di/container'
@@ -46,15 +46,15 @@ export function EmployeesPage() {
 
   return (
     <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{t('emp.title')}</h1>
-          <span className="text-[15px] text-ink-muted">{t('emp.sub')}</span>
-        </div>
-        <Button size="lg" onClick={() => setAdding(true)}>
-          {t('emp.add')}
-        </Button>
-      </header>
+      <PageHeader
+        title={t('emp.title')}
+        sub={t('emp.sub')}
+        action={
+          <Button size="lg" onClick={() => setAdding(true)}>
+            {t('emp.add')}
+          </Button>
+        }
+      />
       {error && <ErrorBox text={te(error)!} />}
       <div className="flex flex-wrap items-center gap-2">
         <SearchBox value={q} onChange={setQ} label={t('emp.search')} />

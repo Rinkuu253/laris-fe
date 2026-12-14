@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Card, Icon } from '../../components/ui'
 import { DateRangePicker } from '../../components/ui/DateRangePicker'
+import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { container } from '@/di/container'
 import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
@@ -83,21 +84,19 @@ export function TaxReportPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-2 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 lg:flex-col">
-          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-2xl">Laporan Pajak</h1>
-          <span className="truncate text-[11px] text-ink-muted lg:text-xs">
-            {formatRangeReadable(from, to)} · Rekap total pajak &amp; biaya layanan yang diterima selama periode.
-          </span>
-        </div>
-        <div className="flex items-center gap-2">
-          <DateRangePicker compact />
-          <Button variant="secondary" size="sm" onClick={handleExport} disabled={rows.length === 0}>
-            <Icon name="download" size={15} /> Export
-          </Button>
-        </div>
-      </header>
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
+      <AdminPageHeader
+        title="Laporan Pajak"
+        subtitle={`${formatRangeReadable(from, to)} · Rekap total pajak & biaya layanan yang diterima selama periode.`}
+        actions={
+          <>
+            <DateRangePicker compact />
+            <Button variant="secondary" size="sm" onClick={handleExport} disabled={rows.length === 0}>
+              <Icon name="download" size={15} /> Export
+            </Button>
+          </>
+        }
+      />
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[520px] border-collapse text-sm">

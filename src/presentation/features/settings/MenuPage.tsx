@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Badge, Button, Card, CardTitle, Dialog, Icon, MoneyField, SelectField, Switch, TextField } from '../../components/ui'
+import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ErrorBox } from '../auth/LoginPage'
 import { useSyncStore } from '../../stores/sync-store'
 import { container } from '@/di/container'
@@ -84,16 +85,16 @@ export function MenuPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-2 lg:items-end lg:gap-3">
-        <div className="flex flex-wrap items-baseline gap-x-2 lg:flex-col lg:gap-0.5">
-          <h1 className="m-0 text-base font-extrabold tracking-tight lg:text-[26px]">{t('menu.title')}</h1>
-          <span className="text-[11px] text-ink-muted lg:text-sm">{t('menu.sub')}</span>
-        </div>
-        <Button size="md" onClick={() => setItemDialog({ mode: 'new' })} disabled={!cats.length}>
-          <Icon name="plus" /> {t('menu.add')}
-        </Button>
-      </header>
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
+      <AdminPageHeader
+        title={t('menu.title')}
+        subtitle={t('menu.sub')}
+        actions={
+          <Button size="md" onClick={() => setItemDialog({ mode: 'new' })} disabled={!cats.length}>
+            <Icon name="plus" /> {t('menu.add')}
+          </Button>
+        }
+      />
       {error && <ErrorBox text={te(error)!} />}
 
       <Card className="flex flex-none flex-col gap-2.5 p-4">

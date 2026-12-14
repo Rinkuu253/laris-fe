@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Card, CardTitle, Dialog, Icon, MoneyField, Segmented, TextField } from '../../components/ui'
+import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useCashRecapStore } from '../../stores/cash-recap-store'
@@ -186,18 +187,15 @@ export function CashRecapPage() {
 
   return (
     <div className="mx-auto flex max-w-[1120px] flex-col gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h1 className="m-0 text-2xl font-extrabold tracking-tight md:text-[28px]">Rekap kas</h1>
-          <span className="text-sm text-ink-muted">
-            {cashier ? `Shift aktif: ${cashier.name} (${roleLabel[cashier.role]})` : 'Shift aktif'}
-            {shiftOpenedAt ? ` · Mulai ${clock(new Date(shiftOpenedAt))}` : ''}
-          </span>
-        </div>
-        <Button variant="secondary" size="sm" onClick={() => navigate('/kasir')}>
-          <Icon name="back" size={16} /> Kembali ke Kasir
-        </Button>
-      </header>
+      <AdminPageHeader
+        title="Rekap kas"
+        subtitle={`${cashier ? `Shift aktif: ${cashier.name} (${roleLabel[cashier.role]})` : 'Shift aktif'}${shiftOpenedAt ? ` · Mulai ${clock(new Date(shiftOpenedAt))}` : ''}`}
+        actions={
+          <Button variant="secondary" size="sm" className="hidden lg:inline-flex" onClick={() => navigate('/kasir')}>
+            <Icon name="back" size={16} /> Kembali ke Kasir
+          </Button>
+        }
+      />
 
       {statusMsg && (
         <div

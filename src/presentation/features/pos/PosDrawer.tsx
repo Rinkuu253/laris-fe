@@ -5,7 +5,7 @@ import { Icon, type IconName } from '../../components/ui'
 import { groupForPath, ownerNavTree, type OwnerNavGroup } from '../../components/layout/owner-nav'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
-import { usePrefsStore, type ThemePref } from '../../stores/prefs-store'
+import { usePrefsStore, type Lang, type ThemePref } from '../../stores/prefs-store'
 import { canAccessAdminRoute, canEditReceiptSettings, roleLabel } from '@/domain/entities/employee'
 import { useT } from '../../i18n/useT'
 import { cn } from '@/core/lib/cn'
@@ -33,7 +33,7 @@ export function PosDrawer({ open, onClose }: Props) {
   const t = useT()
   const tenant = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
   const cashier = useCashierStore((s) => s.cashier)
-  const { theme, setTheme } = usePrefsStore()
+  const { theme, setTheme, lang, setLang } = usePrefsStore()
   const [themeOpen, setThemeOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<OwnerNavGroup['id'] | null>(() => groupForPath(location.pathname) ?? 'reports')
   const themeRef = useRef<HTMLDivElement>(null)
@@ -272,6 +272,49 @@ export function PosDrawer({ open, onClose }: Props) {
             </>
           )}
         </nav>
+
+        {/* Footer Drawer: Pilihan Bahasa (ID | EN) & Kunci/Ganti Pengguna */}
+        <div className="flex flex-none flex-col gap-2 border-t border-white/10 p-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="flex items-center gap-2 text-xs font-semibold text-on-brand-surface-muted">
+              <Icon name="globe" size={15} />
+              <span>{t('top.language')}</span>
+            </span>
+            <div
+              role="radiogroup"
+              aria-label={t('top.language')}
+              className="flex h-8 items-center gap-0.5 rounded-control bg-white/10 p-0.5"
+            >
+              {(['id', 'en'] as Lang[]).map((l) => (
+                <button
+                  key={l}
+                  type="button"
+                  role="radio"
+                  aria-checked={lang === l}
+                  onClick={() => setLang(l)}
+                  className={cn(
+                    'h-7 min-w-9 cursor-pointer rounded-[7px] border-0 px-2 text-[11px] font-extrabold uppercase transition',
+                    lang === l ? 'bg-core text-white shadow-sm' : 'bg-transparent text-on-brand-surface-muted hover:text-white',
+                  )}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              handleClose()
+              navigate('/pin', { replace: true, state: { lock: true } })
+            }}
+            className="flex h-9 w-full cursor-pointer items-center justify-center gap-2 rounded-control border border-white/12 bg-white/6 px-3 text-xs font-bold text-on-brand-surface transition hover:bg-white/12 active:bg-white/15"
+          >
+            <Icon name="lock" size={14} />
+            <span>{t('top.lock')}</span>
+          </button>
+        </div>
       </aside>
     </div>
   )

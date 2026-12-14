@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo } from '../brand/Logo'
 import { Icon } from '../ui'
@@ -8,6 +8,7 @@ import { useCashierStore } from '../../stores/cashier-store'
 import { canAccessAdminRoute, canEditReceiptSettings } from '@/domain/entities/employee'
 import { useT } from '../../i18n/useT'
 import { Topbar } from './Topbar'
+import { AdminHeaderProvider } from './AdminHeaderContext'
 import { groupForPath, ownerNavTree, type OwnerNavGroup } from './owner-nav'
 import { PosDrawer } from '../../features/pos/PosDrawer'
 
@@ -23,6 +24,9 @@ export function OwnerLayout() {
   const location = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<OwnerNavGroup['id'] | null>(() => groupForPath(location.pathname) ?? 'reports')
+  const [titleSlot, setTitleSlot] = useState<HTMLDivElement | null>(null)
+  const [actionsSlot, setActionsSlot] = useState<HTMLDivElement | null>(null)
+  const headerSlots = useMemo(() => ({ titleSlot, actionsSlot }), [titleSlot, actionsSlot])
 
   const currentPath = location.pathname.replace(/\/$/, '') || '/admin'
 
@@ -159,10 +163,16 @@ export function OwnerLayout() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar onOpenDrawer={() => setDrawerOpen(true)} />
-        <main className="min-w-0 flex-1 p-3 lg:p-6">
-          <Outlet />
-        </main>
+        <Topbar
+          onOpenDrawer={() => setDrawerOpen(true)}
+          setTitleSlot={setTitleSlot}
+          setActionsSlot={setActionsSlot}
+        />
+        <AdminHeaderProvider value={headerSlots}>
+          <main className="min-w-0 flex-1 p-3 md:p-3.5 lg:p-6">
+            <Outlet />
+          </main>
+        </AdminHeaderProvider>
       </div>
 
       <PosDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />

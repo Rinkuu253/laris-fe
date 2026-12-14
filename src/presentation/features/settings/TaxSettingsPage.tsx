@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Card, Dialog, Icon, Switch } from '../../components/ui'
+import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { container } from '@/di/container'
 import {
   MANUAL_TAX_PRODUCT_ID,
@@ -121,39 +122,32 @@ export function TaxSettingsPage() {
 
     return (
       <div className="mx-auto flex max-w-[1040px] flex-col gap-4">
-        <header className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => {
-                setForm(null)
-                setFormError(null)
-              }}
-              aria-label="Kembali ke daftar pajak"
-              className="flex size-10 cursor-pointer items-center justify-center rounded-control border border-line bg-card text-ink hover:bg-sunken"
-            >
-              <Icon name="back" size={18} />
-            </button>
-            <div>
-              <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">
-                {form.id ? 'Ubah Pajak' : 'Tambah Pajak'}
-              </h1>
-              <span className="text-xs text-ink-muted">
-                Atur informasi pajak, sifat pajak, dan pilih produk yang dikenakan pajak ini.
-              </span>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {!form.id && (
-              <Button variant="secondary" size="md" onClick={() => saveForm(true)}>
-                Simpan dan Buat Lagi
+        <AdminPageHeader
+          title={form.id ? 'Ubah Pajak' : 'Tambah Pajak'}
+          subtitle="Atur informasi pajak, sifat pajak, dan pilih produk yang dikenakan pajak ini."
+          actions={
+            <>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setForm(null)
+                  setFormError(null)
+                }}
+              >
+                <Icon name="back" size={15} /> Daftar
               </Button>
-            )}
-            <Button size="md" onClick={() => saveForm(false)}>
-              Simpan
-            </Button>
-          </div>
-        </header>
+              {!form.id && (
+                <Button variant="secondary" size="md" onClick={() => saveForm(true)}>
+                  Simpan &amp; Buat Lagi
+                </Button>
+              )}
+              <Button size="md" onClick={() => saveForm(false)}>
+                Simpan
+              </Button>
+            </>
+          }
+        />
 
         {formError && (
           <div role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
@@ -361,18 +355,16 @@ export function TaxSettingsPage() {
 
   // Halaman Daftar Pajak
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-48px-24px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
-      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Pajak</h1>
-          <span className="text-xs text-ink-muted">
-            Atur daftar pajak dan biaya layanan yang dikenakan pada produk. Dihitung paralel setelah diskon; pesanan Ojek online bebas pajak.
-          </span>
-        </div>
-        <Button size="md" onClick={() => setForm(emptyDraft())}>
-          <Icon name="plus" size={16} /> Tambah Pajak
-        </Button>
-      </header>
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
+      <AdminPageHeader
+        title="Pajak"
+        subtitle="Atur daftar pajak dan biaya layanan yang dikenakan pada produk. Dihitung paralel setelah diskon; pesanan Ojek online bebas pajak."
+        actions={
+          <Button size="md" onClick={() => setForm(emptyDraft())}>
+            <Icon name="plus" size={16} /> Tambah Pajak
+          </Button>
+        }
+      />
 
       <div className="flex-none">
         <SearchBox value={search} onChange={setSearch} label="Cari Nama Pajak" />

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, Card, CardTitle, Icon, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
+import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { usePrinterStore } from '../../stores/printer-store'
@@ -150,26 +151,24 @@ export function ReceiptSettingsPage() {
 
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-2xl font-extrabold tracking-tight md:text-[28px]">
-            {fullAccess ? t('rcp.title') : 'Perangkat printer'}
-          </h1>
-          <span className="text-sm text-ink-muted md:text-[15px]">
-            {fullAccess
-              ? t('rcp.sub')
-              : `Akses ${cashier ? roleLabel[cashier.role] : 'petugas'}: hanya dapat mengganti perangkat printer.`}
-          </span>
-        </div>
-        {fullAccess && (
-          <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
-            {t('rcp.save')}
-          </Button>
-        )}
-      </header>
+      <AdminPageHeader
+        title={fullAccess ? t('rcp.title') : 'Perangkat printer'}
+        subtitle={
+          fullAccess
+            ? t('rcp.sub')
+            : `Akses ${cashier ? roleLabel[cashier.role] : 'petugas'}: hanya dapat mengganti perangkat printer.`
+        }
+        actions={
+          fullAccess ? (
+            <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
+              {t('rcp.save')}
+            </Button>
+          ) : undefined
+        }
+      />
       {!fullAccess && (
         <div className="rounded-control bg-core-soft px-4 py-3 text-sm font-semibold text-core">
-          Pengaturan identitas, teks struk, pajak, dan service charge hanya dapat diubah oleh <strong>Pemilik</strong>.
+          Pengaturan identitas dan teks struk hanya dapat diubah oleh <strong>Pemilik</strong>.
         </div>
       )}
       {msg && (msg.ok ? <StatusBox text={msg.text} /> : <ErrorBox text={te(msg.text)!} />)}
