@@ -7,7 +7,7 @@ import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { useTaxStore } from '../../stores/tax-store'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
-import { downloadCsv } from './csv'
+import { downloadXlsx } from './xlsx'
 
 interface TaxReportRow {
   key: string
@@ -74,8 +74,9 @@ export function TaxReportPage() {
   const totalReceived = useMemo(() => rows.reduce((s, r) => s + r.amount, 0), [rows])
 
   const handleExport = () => {
-    downloadCsv(
-      `laporan-pajak_${from}_${to}.csv`,
+    downloadXlsx(
+      `laporan-pajak_${from}_${to}.xlsx`,
+      'Laporan Pajak',
       ['Nama Pajak', 'Persentase Pajak', 'Pajak Diterima'],
       [...rows.map((r) => [r.name, `${r.pct}%`, r.amount]), ['Total Pajak Diterima', '', totalReceived]],
     )

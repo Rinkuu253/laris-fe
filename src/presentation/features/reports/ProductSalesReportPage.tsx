@@ -7,7 +7,7 @@ import { lineTotal } from '@/domain/usecases/calculate-totals'
 import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
-import { downloadCsv } from './csv'
+import { downloadXlsx } from './xlsx'
 
 interface ProductRow {
   key: string
@@ -102,8 +102,9 @@ export function ProductSalesReportPage() {
   )
 
   const handleExport = () => {
-    downloadCsv(
-      `penjualan-per-produk_${from}_${to}.csv`,
+    downloadXlsx(
+      `penjualan-per-produk_${from}_${to}.xlsx`,
+      'Penjualan Per Produk',
       ['Produk', 'Kategori', 'Terjual', 'Satuan', 'Penjualan Kotor', 'Biaya Layanan', 'Pajak', 'Penjualan'],
       rows.map((r) => [r.name, r.category, r.sold, r.unit, r.gross, r.service, r.tax, r.sales]),
     )

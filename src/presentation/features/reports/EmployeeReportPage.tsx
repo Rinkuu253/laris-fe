@@ -15,7 +15,7 @@ import { formatRupiah } from '@/core/lib/money'
 import { clock, isoDate, longDate } from '@/core/lib/date'
 import { cn } from '@/core/lib/cn'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
-import { downloadCsv } from './csv'
+import { downloadXlsx } from './xlsx'
 
 /**
  * Laporan > Laporan Pegawai:
@@ -81,8 +81,9 @@ export function EmployeeReportPage() {
   )
 
   const handleExportList = () => {
-    downloadCsv(
-      `laporan-pegawai_${from}_${to}.csv`,
+    downloadXlsx(
+      `laporan-pegawai_${from}_${to}.xlsx`,
+      'Laporan Pegawai',
       ['Pegawai', 'Jabatan', 'Transaksi', 'Total Penjualan', 'Rekap Kas'],
       employeeStats.map((s) => [s.employee.name, roleLabel[s.employee.role], s.trxCount, s.totalSales, s.recapCount]),
     )

@@ -12,7 +12,7 @@ import {
 } from '../../stores/attendance-store'
 import { useSessionStore } from '../../stores/session-store'
 import { formatRangeReadable, parseIsoLocal, useReportDateStore } from '../../stores/report-date-store'
-import { downloadCsv } from './csv'
+import { downloadXlsx } from './xlsx'
 
 const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
 const MONTHS_FULL_ID = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember']
@@ -97,8 +97,9 @@ export function AttendanceReportPage() {
   )
 
   const handleExportList = () => {
-    downloadCsv(
-      `laporan-absensi_${from}_${to}.csv`,
+    downloadXlsx(
+      `laporan-absensi_${from}_${to}.xlsx`,
+      'Laporan Absensi',
       ['Nama Pegawai', 'Hak Akses', 'Total Kehadiran (Hari)', 'Total Waktu'],
       employeeSummaries.map((s) => [s.employee.name, roleLabel[s.employee.role], s.totalDays, s.totalLabel]),
     )
@@ -110,8 +111,9 @@ export function AttendanceReportPage() {
     const logs = buildLogRows(empRecs)
 
     const handleExportDetail = () => {
-      downloadCsv(
-        `absensi_${employee.name.toLowerCase().replace(/\s+/g, '-')}_${from}_${to}.csv`,
+      downloadXlsx(
+        `absensi_${employee.name.toLowerCase().replace(/\s+/g, '-')}_${from}_${to}.xlsx`,
+        `Absensi ${employee.name}`,
         ['Absen', 'Waktu', 'Durasi Waktu'],
         logs.map((l) => [l.type, l.timeText, l.durationText]),
       )
