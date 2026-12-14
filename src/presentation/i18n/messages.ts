@@ -4,7 +4,16 @@
  */
 const id = {
   'nav.rekap': 'Rekap kas',
+  'nav.group.reports': 'Laporan',
+  'nav.group.products': 'Produk',
+  'nav.group.services': 'Layanan',
   'nav.summary': 'Ringkasan',
+  'nav.repCategory': 'Penjualan Per Kategori',
+  'nav.repProduct': 'Penjualan Per Produk',
+  'nav.repTax': 'Laporan Pajak',
+  'nav.repEmployee': 'Laporan Pegawai',
+  'nav.repAttendance': 'Laporan Absensi',
+  'nav.tax': 'Pajak',
   'nav.menu': 'Menu',
   'nav.employees': 'Karyawan dan PIN',
   'nav.receipt': 'Struk dan printer',
@@ -408,7 +417,16 @@ export type MessageKey = keyof typeof id
 
 const en: Record<MessageKey, string> = {
   'nav.rekap': 'Cash recap',
+  'nav.group.reports': 'Reports',
+  'nav.group.products': 'Products',
+  'nav.group.services': 'Services',
   'nav.summary': 'Overview',
+  'nav.repCategory': 'Sales by Category',
+  'nav.repProduct': 'Sales by Product',
+  'nav.repTax': 'Tax Report',
+  'nav.repEmployee': 'Staff Report',
+  'nav.repAttendance': 'Attendance Report',
+  'nav.tax': 'Taxes',
   'nav.menu': 'Menu',
   'nav.employees': 'Staff and PINs',
   'nav.receipt': 'Receipt and printer',

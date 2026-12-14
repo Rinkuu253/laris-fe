@@ -27,6 +27,8 @@ export function MenuPage() {
   const [itemDialog, setItemDialog] = useState<ItemTarget | null>(null)
   const [catDialog, setCatDialog] = useState<CatTarget | null>(null)
   const [del, setDel] = useState<DelTarget | null>(null)
+  const [dragCatIdx, setDragCatIdx] = useState<number | null>(null)
+  const [overCatIdx, setOverCatIdx] = useState<number | null>(null)
 
   const load = useCallback(() => {
     const a = container().admin
@@ -56,31 +58,50 @@ export function MenuPage() {
   }
 
   const catName = (id: string) => cats.find((c) => c.id === id)?.name ?? '—'
-  const visible = useMemo(
-    () =>
-      items
-        .filter((m) => (filter === 'all' || m.categoryId === filter) && m.name.toLowerCase().includes(q.trim().toLowerCase()))
-        .sort((a, b) => a.name.localeCompare(b.name, 'id')),
-    [items, filter, q],
-  )
+  const visible = useMemo(() => {
+    const catRank = new Map(cats.map((c, idx) => [c.id, idx]))
+    return items
+      .filter((m) => (filter === 'all' || m.categoryId === filter) && m.name.toLowerCase().includes(q.trim().toLowerCase()))
+      .sort((a, b) => {
+        const ra = catRank.get(a.categoryId) ?? 999
+        const rb = catRank.get(b.categoryId) ?? 999
+        if (ra !== rb) return ra - rb
+        return a.name.localeCompare(b.name, 'id')
+      })
+  }, [items, cats, filter, q])
   const countIn = (id: string) => items.filter((m) => m.categoryId === id).length
 
+  const reorderCategory = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return
+    const next = [...cats]
+    const [moved] = next.splice(fromIdx, 1)
+    next.splice(toIdx, 0, moved)
+    setCats(next)
+    void run(async () => {
+      const admin = container().admin
+      await Promise.all(next.map((c, idx) => admin.updateCategory(c.id, { sort: idx + 1 })))
+    })
+  }
+
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{t('menu.title')}</h1>
-          <span className="text-[15px] text-ink-muted">{t('menu.sub')}</span>
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+      <header className="flex flex-none flex-wrap items-end justify-between gap-3">
+        <div className="flex flex-col gap-0.5">
+          <h1 className="m-0 text-2xl font-extrabold tracking-tight md:text-[26px]">{t('menu.title')}</h1>
+          <span className="text-sm text-ink-muted">{t('menu.sub')}</span>
         </div>
-        <Button size="lg" onClick={() => setItemDialog({ mode: 'new' })} disabled={!cats.length}>
+        <Button size="md" onClick={() => setItemDialog({ mode: 'new' })} disabled={!cats.length}>
           <Icon name="plus" /> {t('menu.add')}
         </Button>
       </header>
       {error && <ErrorBox text={te(error)!} />}
 
-      <Card className="flex flex-col gap-3 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <CardTitle>{t('menu.categories')}</CardTitle>
+      <Card className="flex flex-none flex-col gap-2.5 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <CardTitle>{t('menu.categories')}</CardTitle>
+            <span className="text-xs text-ink-muted">Seret untuk mengatur urutan tampil di kasir</span>
+          </div>
           <Button variant="secondary" size="sm" onClick={() => setCatDialog({ mode: 'new' })}>
             <Icon name="plus" size={16} /> {t('menu.addCategory')}
           </Button>
@@ -90,10 +111,41 @@ export function MenuPage() {
         ) : (
           <div className="flex flex-wrap gap-2">
             {cats.map((c, i) => (
-              <div key={c.id} className="flex items-center gap-1 rounded-control border border-line bg-page py-1 pr-1 pl-3.5">
-                <span className="text-[15px] font-bold">{c.name}</span>
-                <span className="mr-1 text-[13px] text-ink-muted">{countIn(c.id)}</span>
-                <IconButton label={t('menu.moveLeft', { name: c.name })} icon="back" disabled={i === 0} onClick={() => run(() => swapSort(cats, i, i - 1))} />
+              <div
+                key={c.id}
+                draggable
+                onDragStart={(e) => {
+                  setDragCatIdx(i)
+                  e.dataTransfer.effectAllowed = 'move'
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault()
+                  e.dataTransfer.dropEffect = 'move'
+                  if (overCatIdx !== i) setOverCatIdx(i)
+                }}
+                onDragLeave={() => {
+                  if (overCatIdx === i) setOverCatIdx(null)
+                }}
+                onDrop={(e) => {
+                  e.preventDefault()
+                  if (dragCatIdx !== null) reorderCategory(dragCatIdx, i)
+                  setDragCatIdx(null)
+                  setOverCatIdx(null)
+                }}
+                onDragEnd={() => {
+                  setDragCatIdx(null)
+                  setOverCatIdx(null)
+                }}
+                title="Seret untuk mengubah urutan kategori"
+                className={cn(
+                  'flex cursor-grab items-center gap-1 rounded-control border border-line bg-page py-1 pr-1 pl-2.5 transition select-none active:cursor-grabbing',
+                  dragCatIdx === i && 'opacity-50',
+                  overCatIdx === i && dragCatIdx !== i && 'ring-2 ring-brand',
+                )}
+              >
+                <Icon name="grip" size={14} className="flex-none text-ink-muted" />
+                <span className="text-sm font-bold">{c.name}</span>
+                <span className="mr-1 text-xs text-ink-muted">{countIn(c.id)}</span>
                 <IconButton label={t('menu.editName', { name: c.name })} icon="edit" onClick={() => setCatDialog({ mode: 'edit', cat: c })} />
                 <IconButton label={t('menu.deleteName', { name: c.name })} icon="trash" danger onClick={() => setDel({ kind: 'cat', cat: c })} />
               </div>
@@ -102,13 +154,13 @@ export function MenuPage() {
         )}
       </Card>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex h-11 min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3.5">
+      <div className="flex flex-none flex-wrap items-center gap-2">
+        <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3.5">
           <Icon name="search" className="text-ink-muted" />
           <span className="sr-only">{t('menu.search')}</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={t('menu.search')} className="h-full min-w-0 flex-1 border-0 bg-transparent outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={t('menu.search')} className="h-full min-w-0 flex-1 border-0 bg-transparent text-sm outline-none" />
         </label>
-        <SelectField label={<span className="sr-only">{t('menu.col.category')}</span>} value={filter} onChange={(e) => setFilter(e.target.value)} className="h-11 min-w-[180px]">
+        <SelectField label={<span className="sr-only">{t('menu.col.category')}</span>} value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 min-w-[180px]">
           <option value="all">{t('menu.allCategories')}</option>
           {cats.map((c) => (
             <option key={c.id} value={c.id}>
@@ -118,10 +170,10 @@ export function MenuPage() {
         </SelectField>
       </div>
 
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[760px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[740px] border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
               <th className="px-[18px] py-3.5 font-bold">{t('menu.col.item')}</th>
               <th className="px-[18px] py-3.5 font-bold">{t('menu.col.category')}</th>
               <th className="px-[18px] py-3.5 text-right font-bold">{t('menu.col.price')}</th>
@@ -212,16 +264,6 @@ function addonNames(m: MenuItem, shared: SharedAddon[]) {
   return [...shared.filter((a) => ids.has(a.id)).map((a) => a.name), ...m.addons.map((a) => a.name)]
 }
 
-async function swapSort(cats: Category[], i: number, j: number) {
-  const a = cats[i]
-  const b = cats[j]
-  // Urutan diberi ulang 1..n supaya tidak ada nilai sort yang kembar.
-  const order = cats.map((c) => c.id)
-  ;[order[i], order[j]] = [order[j], order[i]]
-  const admin = container().admin
-  await Promise.all(order.map((id, k) => (id === a.id || id === b.id || cats.find((c) => c.id === id)!.sort !== k + 1 ? admin.updateCategory(id, { sort: k + 1 }) : null)))
-}
-
 function IconButton({ label, icon, onClick, disabled, danger }: { label: string; icon: 'edit' | 'trash' | 'back'; onClick: () => void; disabled?: boolean; danger?: boolean }) {
   return (
     <button
@@ -230,11 +272,11 @@ function IconButton({ label, icon, onClick, disabled, danger }: { label: string;
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30',
+        'flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30',
         danger ? 'text-danger' : 'text-ink-soft',
       )}
     >
-      <Icon name={icon} size={18} />
+      <Icon name={icon} size={15} />
     </button>
   )
 }
@@ -300,7 +342,6 @@ function ItemForm({ target, cats, shared, defaultCat, onClose, onDone }: { targe
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const set = <K extends keyof MenuItemInput>(k: K, val: MenuItemInput[K]) => setV((x) => ({ ...x, [k]: val }))
-  const setAddon = (i: number, patch: Partial<MenuItemInput['addons'][number]>) => set('addons', v.addons.map((a, k) => (k === i ? { ...a, ...patch } : a)))
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -389,36 +430,6 @@ function ItemForm({ target, cats, shared, defaultCat, onClose, onDone }: { targe
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
-        <span className="text-sm font-semibold">{t('menu.item.own')}</span>
-        {v.addons.map((a, i) => (
-          <div key={a.id ?? i} className="flex items-start gap-2">
-            <TextField
-              wrapperClassName="flex-[2_1_0]"
-              label={<span className="sr-only">{t('menu.item.addonName', { n: i + 1 })}</span>}
-              placeholder={t('menu.item.addonPlaceholder')}
-              value={a.name}
-              maxLength={30}
-              onChange={(e) => setAddon(i, { name: e.target.value })}
-              error={te(errors[`addons.${i}.name`])}
-            />
-            <div className="flex-[1_1_0]">
-              <MoneyField label={<span className="sr-only">{t('menu.item.addonPrice', { n: i + 1 })}</span>} value={a.price} onValueChange={(n) => setAddon(i, { price: n })} />
-            </div>
-            <button
-              type="button"
-              aria-label={t('menu.item.addonRemove', { name: a.name || i + 1 })}
-              onClick={() => set('addons', v.addons.filter((_, k) => k !== i))}
-              className="flex size-12 flex-none cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken active:bg-sunken"
-            >
-              <Icon name="x" />
-            </button>
-          </div>
-        ))}
-        <Button variant="soft" size="sm" className="self-start" onClick={() => set('addons', [...v.addons, { name: '', price: 0 }])}>
-          <Icon name="plus" size={16} /> {t('menu.item.addAddon')}
-        </Button>
-      </div>
       {err && <ErrorBox text={te(err)!} />}
       <FormButtons onClose={onClose} busy={busy} label={target.mode === 'edit' ? t('menu.item.saveChanges') : t('menu.add')} />
     </form>

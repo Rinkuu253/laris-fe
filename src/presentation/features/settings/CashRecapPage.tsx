@@ -80,13 +80,22 @@ export function CashRecapPage() {
     }
   }, [shiftOrders])
 
-  const openingCash = activeShift?.openingCash ?? 0
+  const [openingCashDraft, setOpeningCashDraft] = useState<number | null>(null)
+  const openingCash = openingCashDraft ?? activeShift?.openingCash ?? 0
   const cashIn = shiftEntries.filter((e) => e.type === 'in').reduce((s, e) => s + e.amount, 0)
   const cashOut = shiftEntries.filter((e) => e.type === 'out').reduce((s, e) => s + e.amount, 0)
   const expectedCash = Math.max(0, openingCash + summary.cash + cashIn - cashOut)
 
   const [actualCashInput, setActualCashInput] = useState<number | null>(null)
   const actualCash = actualCashInput ?? expectedCash
+
+  const handleOpeningCashChange = (v: number) => {
+    const clean = Math.max(0, v)
+    setOpeningCashDraft(clean)
+    if (activeShift) {
+      void c.shifts.updateOpeningCash(activeShift.id, clean)
+    }
+  }
 
   const diff = actualCash - expectedCash
 
@@ -163,7 +172,8 @@ export function CashRecapPage() {
     setClosing(true)
     setStatusMsg(null)
     try {
-      await closeShift(c.shifts, activeShift, { closingCash: actualCash, expectedCash })
+      const updatedShift = { ...activeShift, openingCash }
+      await closeShift(c.shifts, updatedShift, { closingCash: actualCash, expectedCash })
       setConfirmClose(false)
       signOut()
       navigate('/pin', { replace: true })
@@ -268,8 +278,16 @@ export function CashRecapPage() {
         <Card className="flex flex-col justify-between gap-4 p-4 md:p-5 lg:col-span-5">
           <div className="flex flex-col gap-3.5">
             <CardTitle>Perhitungan uang laci (Tunai)</CardTitle>
+            {/* Modal kas awal laci (dipindah dari layar login PIN ke Rekap Kas) */}
+            <div className="rounded-card border border-line bg-page p-3.5">
+              <MoneyField
+                label="Modal kas awal laci"
+                value={openingCash}
+                onValueChange={handleOpeningCashChange}
+              />
+            </div>
+
             <div className="space-y-2 text-sm">
-              <RecapRow label="Modal awal laci" value={formatRupiah(openingCash)} />
               <RecapRow label="Penjualan tunai" value={`+${formatRupiah(summary.cash)}`} />
               {cashIn > 0 && <RecapRow label="Kas masuk tambahan" value={`+${formatRupiah(cashIn)}`} tone="success" />}
               {cashOut > 0 && <RecapRow label="Kas keluar operasional" value={`−${formatRupiah(cashOut)}`} tone="danger" />}

@@ -20,6 +20,8 @@ export function TablesPage() {
   const [q, setQ] = useState('')
   const [dialog, setDialog] = useState<Target | null>(null)
   const [del, setDel] = useState<DiningTable | null>(null)
+  const [dragIdx, setDragIdx] = useState<number | null>(null)
+  const [overIdx, setOverIdx] = useState<number | null>(null)
 
   const load = useCallback(() => {
     container().admin.tables().then(setList).catch((e) => setError(errorMessage(e)))
@@ -45,69 +47,108 @@ export function TablesPage() {
     return list.filter((x) => !k || x.name.toLowerCase().includes(k) || (x.area ?? '').toLowerCase().includes(k))
   }, [list, q])
 
-  const move = (i: number, j: number) =>
-    run(async () => {
-      const order = list.map((x) => x.id)
-      ;[order[i], order[j]] = [order[j], order[i]]
+  const reorderTable = (fromIdx: number, toIdx: number) => {
+    if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return
+    const next = [...list]
+    const [moved] = next.splice(fromIdx, 1)
+    next.splice(toIdx, 0, moved)
+    setList(next)
+    void run(async () => {
       const admin = container().admin
-      await Promise.all(order.map((id, k) => (list.find((x) => x.id === id)!.sort !== k + 1 ? admin.updateTable(id, { sort: k + 1 }) : null)))
+      await Promise.all(next.map((x, idx) => admin.updateTable(x.id, { sort: idx + 1 })))
     })
+  }
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
-      <PageHeader
-        title={t('tbl.title')}
-        sub={t('tbl.sub')}
-        action={
-          <Button size="lg" onClick={() => setDialog({ mode: 'new' })}>
-            <Icon name="plus" /> {t('tbl.add')}
-          </Button>
-        }
-      />
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-4 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+      <div className="flex-none">
+        <PageHeader
+          title={t('tbl.title')}
+          sub={`${t('tbl.sub')} Seret baris untuk mengatur urutan meja.`}
+          action={
+            <Button size="md" onClick={() => setDialog({ mode: 'new' })}>
+              <Icon name="plus" /> {t('tbl.add')}
+            </Button>
+          }
+        />
+      </div>
       {error && <ErrorBox text={te(error)!} />}
       {list.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-none flex-wrap items-center gap-2">
           <SearchBox value={q} onChange={setQ} label={t('tbl.search')} />
           <span className="text-sm text-ink-muted">{t('tbl.count', { active: list.filter((x) => x.active).length, total: list.length })}</span>
         </div>
       )}
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
               <th className="px-[18px] py-3.5 font-bold">{t('tbl.col.name')}</th>
               <th className="px-[18px] py-3.5 font-bold">{t('tbl.col.area')}</th>
               <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+              <th className="px-[18px] py-3.5 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((x) => {
               const i = list.indexOf(x)
+              const canDrag = !q
               return (
-                <tr key={x.id} className="border-t border-line-soft">
-                  <td className="px-[18px] py-3 font-bold">{x.name}</td>
+                <tr
+                  key={x.id}
+                  draggable={canDrag}
+                  onDragStart={(e) => {
+                    if (!canDrag) return
+                    setDragIdx(i)
+                    e.dataTransfer.effectAllowed = 'move'
+                  }}
+                  onDragOver={(e) => {
+                    if (!canDrag) return
+                    e.preventDefault()
+                    e.dataTransfer.dropEffect = 'move'
+                    if (overIdx !== i) setOverIdx(i)
+                  }}
+                  onDragLeave={() => {
+                    if (overIdx === i) setOverIdx(null)
+                  }}
+                  onDrop={(e) => {
+                    if (!canDrag) return
+                    e.preventDefault()
+                    if (dragIdx !== null) reorderTable(dragIdx, i)
+                    setDragIdx(null)
+                    setOverIdx(null)
+                  }}
+                  onDragEnd={() => {
+                    setDragIdx(null)
+                    setOverIdx(null)
+                  }}
+                  title={canDrag ? 'Seret untuk mengubah urutan meja' : undefined}
+                  className={cn(
+                    'border-t border-line-soft transition',
+                    canDrag && 'cursor-grab select-none hover:bg-page active:cursor-grabbing',
+                    dragIdx === i && 'opacity-50',
+                    overIdx === i && dragIdx !== i && 'bg-brand-soft',
+                  )}
+                >
+                  <td className="px-[18px] py-3 font-bold">
+                    <span className="inline-flex items-center gap-2.5">
+                      {canDrag && <Icon name="grip" size={15} className="flex-none text-ink-muted" />}
+                      <span>{x.name}</span>
+                    </span>
+                  </td>
                   <td className="px-[18px] py-3 text-ink-soft">{x.area ?? '—'}</td>
                   <td className="px-[18px] py-3">
                     <button
                       type="button"
                       aria-pressed={x.active}
                       onClick={() => run(() => container().admin.updateTable(x.id, { active: !x.active }))}
-                      className="flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
+                      className="flex min-h-9 cursor-pointer items-center border-0 bg-transparent p-0"
                       title={t('menu.tapToChange')}
                     >
                       <Badge tone={x.active ? 'success' : 'neutral'}>{x.active ? t('tbl.active') : t('tbl.inactive')}</Badge>
                     </button>
                   </td>
                   <td className="px-[18px] py-2 text-right whitespace-nowrap">
-                    {!q && (
-                      <>
-                        <MoveButton label={t('tbl.moveUp', { name: x.name })} up disabled={i === 0} onClick={() => move(i, i - 1)} />
-                        <MoveButton label={t('tbl.moveDown', { name: x.name })} disabled={i === list.length - 1} onClick={() => move(i, i + 1)} />{' '}
-                      </>
-                    )}
                     <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: 'edit', table: x })}>
                       {t('common.edit')}
                     </Button>{' '}
@@ -140,20 +181,6 @@ export function TablesPage() {
         onConfirm={() => del && run(() => container().admin.deleteTable(del.id))}
       />
     </div>
-  )
-}
-
-function MoveButton({ label, up, disabled, onClick }: { label: string; up?: boolean; disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent align-middle text-ink-soft hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30"
-    >
-      <Icon name="back" size={18} className={cn(up ? 'rotate-90' : '-rotate-90')} />
-    </button>
   )
 }
 

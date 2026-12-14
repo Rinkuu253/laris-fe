@@ -92,8 +92,16 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
   const orderCut = order.discount ?? 0
   L.push({ kind: 'pair', left: 'Subtotal', right: formatPlain(order.subtotal + orderCut) })
   if (orderCut) L.push({ kind: 'pair', left: `Diskon ${order.orderDiscount?.name ?? ''}`.trim(), right: `-${formatPlain(orderCut)}` })
-  if (order.serviceCharge) L.push({ kind: 'pair', left: `Service ${s.servicePct}%`, right: formatPlain(order.serviceCharge) })
-  if (order.tax && !order.taxIncluded) L.push({ kind: 'pair', left: `${s.taxType} ${s.taxPct}%`, right: formatPlain(order.tax) })
+  if (order.taxBreakdown && order.taxBreakdown.length > 0) {
+    for (const tb of order.taxBreakdown) {
+      if (!tb.included && tb.amount > 0) {
+        L.push({ kind: 'pair', left: `${tb.name} ${tb.pct}%`, right: formatPlain(tb.amount) })
+      }
+    }
+  } else {
+    if (order.serviceCharge) L.push({ kind: 'pair', left: `Service ${s.servicePct}%`, right: formatPlain(order.serviceCharge) })
+    if (order.tax && !order.taxIncluded) L.push({ kind: 'pair', left: `${s.taxType} ${s.taxPct}%`, right: formatPlain(order.tax) })
+  }
   if (order.rounding) L.push({ kind: 'pair', left: 'Pembulatan', right: formatPlain(order.rounding) })
   L.push({ kind: 'pair', left: 'TOTAL', right: formatPlain(order.total), bold: true })
   for (const p of order.payments) {
@@ -107,7 +115,13 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
     if (order.pointsEarned) L.push({ kind: 'pair', left: 'Poin didapat', right: `+${order.pointsEarned}` })
     if (order.memberPointsTotal !== undefined) L.push({ kind: 'pair', left: 'Total poin', right: String(order.memberPointsTotal) })
   }
-  if (order.taxIncluded) center(`Termasuk ${s.taxType} ${s.taxPct}% ${formatPlain(order.tax)}`)
+  if (order.taxBreakdown && order.taxBreakdown.some((t) => t.included && t.amount > 0)) {
+    for (const tb of order.taxBreakdown.filter((t) => t.included && t.amount > 0)) {
+      center(`Termasuk ${tb.name} ${tb.pct}% ${formatPlain(tb.amount)}`)
+    }
+  } else if (order.taxIncluded) {
+    center(`Termasuk ${s.taxType} ${s.taxPct}% ${formatPlain(order.tax)}`)
+  }
   if (s.footer) {
     L.push({ kind: 'divider' })
     center(s.footer)

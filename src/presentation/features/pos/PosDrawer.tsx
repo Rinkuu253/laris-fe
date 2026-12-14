@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { LogoMark } from '../../components/brand/Logo'
 import { Icon, type IconName } from '../../components/ui'
-import { ownerNav } from '../../components/layout/owner-nav'
+import { groupForPath, ownerNavTree, type OwnerNavGroup } from '../../components/layout/owner-nav'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { usePrefsStore, type ThemePref } from '../../stores/prefs-store'
@@ -25,7 +25,7 @@ interface Props {
  * Drawer navigasi gelap khas Laris (#17142B) untuk layar kasir & tablet:
  * - Tanpa blok Status Perangkat
  * - Dropdown tema 3 pilihan tepat di samping profil outlet
- * - Menu KELOLA difilter otomatis sesuai hak akses Pemilik / Supervisor / Kasir
+ * - Menu KELOLA dengan grup accordion 1-grup-aktif (Laporan, Produk, Layanan), difilter otomatis sesuai hak akses
  */
 export function PosDrawer({ open, onClose }: Props) {
   const navigate = useNavigate()
@@ -35,6 +35,7 @@ export function PosDrawer({ open, onClose }: Props) {
   const cashier = useCashierStore((s) => s.cashier)
   const { theme, setTheme } = usePrefsStore()
   const [themeOpen, setThemeOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<OwnerNavGroup['id'] | null>(() => groupForPath(location.pathname) ?? 'reports')
   const themeRef = useRef<HTMLDivElement>(null)
 
   const handleClose = () => {
@@ -69,12 +70,20 @@ export function PosDrawer({ open, onClose }: Props) {
   if (!open) return null
 
   const currentPath = location.pathname.replace(/\/$/, '') || '/kasir'
-  const allowedNav = ownerNav.filter((n) => canAccessAdminRoute(cashier?.role, n.to))
   const activeTheme = themeOptions.find((x) => x.value === theme) ?? themeOptions[0]
+  const hasAnyManageAccess = ownerNavTree.some((node) =>
+    node.kind === 'item'
+      ? canAccessAdminRoute(cashier?.role, node.to)
+      : node.children.some((ch) => canAccessAdminRoute(cashier?.role, ch.to)),
+  )
 
   const go = (to: string) => {
     handleClose()
     navigate(to)
+  }
+
+  const toggleGroup = (id: OwnerNavGroup['id']) => {
+    setOpenGroup((cur) => (cur === id ? null : id))
   }
 
   return (
@@ -162,7 +171,7 @@ export function PosDrawer({ open, onClose }: Props) {
             type="button"
             onClick={() => go('/kasir')}
             className={cn(
-              'flex h-11 w-full cursor-pointer items-center gap-3 rounded-control border-0 px-3 text-left text-[14px] transition',
+              'flex h-10 w-full cursor-pointer items-center gap-3 rounded-control border-0 px-3 text-left text-[14px] transition',
               currentPath === '/kasir'
                 ? 'bg-core font-bold text-white'
                 : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
@@ -172,36 +181,92 @@ export function PosDrawer({ open, onClose }: Props) {
             <span>Kasir</span>
           </button>
 
-          {allowedNav.length > 0 && (
+          {hasAnyManageAccess && (
             <>
               <span className="px-3 pt-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase">
                 {t('nav.section.manage')}
               </span>
-              {allowedNav.map((n) => {
-                const isActive = currentPath === n.to
-                const printerOnly = n.to === '/admin/struk' && !canEditReceiptSettings(cashier?.role)
-                return (
-                  <button
-                    key={n.to}
-                    type="button"
-                    onClick={() => go(n.to)}
-                    className={cn(
-                      'flex h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
-                      isActive
-                        ? 'bg-core font-bold text-white'
-                        : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
-                    )}
-                  >
-                    <span className="flex min-w-0 items-center gap-3">
-                      <Icon name={n.icon} size={18} className="flex-none" />
-                      <span className="truncate">{t(n.label)}</span>
-                    </span>
-                    {printerOnly && (
-                      <span className="flex-none rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-core-on-surface">
-                        Printer
+              {ownerNavTree.map((node) => {
+                if (node.kind === 'item') {
+                  if (!canAccessAdminRoute(cashier?.role, node.to)) return null
+                  const isActive = currentPath === node.to
+                  const printerOnly = node.to === '/admin/struk' && !canEditReceiptSettings(cashier?.role)
+                  return (
+                    <button
+                      key={node.to}
+                      type="button"
+                      onClick={() => go(node.to)}
+                      className={cn(
+                        'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                        isActive
+                          ? 'bg-core font-bold text-white'
+                          : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Icon name={node.icon} size={17} className="flex-none" />
+                        <span className="truncate">{t(node.label)}</span>
                       </span>
+                      {printerOnly && (
+                        <span className="flex-none rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-core-on-surface">
+                          Printer
+                        </span>
+                      )}
+                    </button>
+                  )
+                }
+
+                const visibleChildren = node.children.filter((ch) => canAccessAdminRoute(cashier?.role, ch.to))
+                if (visibleChildren.length === 0) return null
+                const hasActiveChild = visibleChildren.some((ch) => ch.to === currentPath)
+                const isOpen = openGroup === node.id
+
+                return (
+                  <div key={node.id} className="flex flex-col gap-0.5">
+                    <button
+                      type="button"
+                      aria-expanded={isOpen}
+                      onClick={() => toggleGroup(node.id)}
+                      className={cn(
+                        'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                        hasActiveChild
+                          ? 'bg-white/10 font-bold text-core-on-surface'
+                          : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
+                      )}
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Icon name={node.icon} size={17} className="flex-none" />
+                        <span className="truncate">{t(node.label)}</span>
+                      </span>
+                      <Icon
+                        name="chevronDown"
+                        size={15}
+                        className={cn('flex-none transition-transform', isOpen && 'rotate-180')}
+                      />
+                    </button>
+                    {isOpen && (
+                      <div className="flex flex-col gap-0.5 py-0.5 pr-1 pl-8">
+                        {visibleChildren.map((ch) => {
+                          const active = currentPath === ch.to
+                          return (
+                            <button
+                              key={ch.to}
+                              type="button"
+                              onClick={() => go(ch.to)}
+                              className={cn(
+                                'flex h-9 w-full cursor-pointer items-center rounded-control border-0 px-3 text-left text-[13px] transition',
+                                active
+                                  ? 'bg-core font-bold text-white'
+                                  : 'bg-transparent font-medium text-on-brand-surface-muted hover:bg-white/10 hover:text-white',
+                              )}
+                            >
+                              <span className="truncate">{t(ch.label)}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
                     )}
-                  </button>
+                  </div>
                 )
               })}
             </>

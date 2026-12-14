@@ -38,7 +38,22 @@ export const employeeProfileSchema = z.object({
 /** Peran yang boleh membuka dashboard dan pengaturan (/admin). */
 export const canManage = (role: string | undefined) => role === 'pemilik' || role === 'supervisor'
 
-const supervisorAllowed = new Set(['/admin', '/admin/rekap', '/admin/menu', '/admin/addon', '/admin/diskon', '/admin/member', '/admin/meja', '/admin/struk'])
+const supervisorAllowed = new Set([
+  '/admin',
+  '/admin/rekap',
+  '/admin/laporan/kategori',
+  '/admin/laporan/produk',
+  '/admin/laporan/pajak',
+  '/admin/laporan/pegawai',
+  '/admin/laporan/absensi',
+  '/admin/menu',
+  '/admin/addon',
+  '/admin/diskon',
+  '/admin/pajak',
+  '/admin/member',
+  '/admin/meja',
+  '/admin/struk',
+])
 const kasirAllowed = new Set(['/admin/rekap', '/admin/member', '/admin/struk'])
 
 /**

@@ -8,11 +8,17 @@ export class ShiftLocalRepository implements ShiftRepository {
     const open = await db.shifts.where('deviceId').equals(deviceId).filter((s) => s.closedAt === null).toArray()
     return open.sort((a, b) => b.openedAt.localeCompare(a.openedAt))[0] ?? null
   }
+  async all() {
+    return db.shifts.orderBy('openedAt').reverse().toArray()
+  }
   async open(shift: Shift, outbox: OutboxEntry) {
     await db.transaction('rw', db.shifts, db.outbox, async () => {
       await db.shifts.add(shift)
       await db.outbox.add(outbox)
     })
+  }
+  async updateOpeningCash(shiftId: string, openingCash: number) {
+    await db.shifts.where('id').equals(shiftId).modify({ openingCash })
   }
   async close(shift: Shift, outbox: OutboxEntry) {
     await db.transaction('rw', db.shifts, db.outbox, async () => {

@@ -23,6 +23,9 @@ export class OrderLocalRepository implements OrderRepository {
   async recent(limit: number) {
     return db.orders.orderBy('paidAt').reverse().limit(limit).toArray()
   }
+  async all() {
+    return db.orders.orderBy('paidAt').reverse().toArray()
+  }
   async byShift(shiftId: string) {
     return db.orders.where('shiftId').equals(shiftId).toArray()
   }

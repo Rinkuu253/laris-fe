@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { Badge, Button, Card, CardTitle, Icon, InsetCard, Switch, TextField } from '../../components/ui'
 import { ErrorBox } from '../auth/LoginPage'
 import { PageHeader } from './shared'
 import { useSyncStore } from '../../stores/sync-store'
+import { useTaxStore } from '../../stores/tax-store'
 import { container } from '@/di/container'
 import { channelLabel, channelSchema } from '@/domain/entities/order'
 import { activeChannels, defaultPaymentSettings, normalizePaymentSettings, paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
+import { defaultReceiptSettings, type ReceiptSettings } from '@/domain/entities/receipt-settings'
+import { taxNatureLabel } from '@/domain/entities/tax'
 import { errorMessage } from '@/core/lib/result'
 import { useT, useTErr } from '../../i18n/useT'
 
-/** Metode bayar, bank EDC, dan kanal ojol yang tampil di kasir. Tunai selalu aktif. */
+/** Metode bayar, pembulatan Rp100, ringkasan pajak aktif, bank EDC, dan kanal ojol. Tunai selalu aktif. */
 export function PaymentSettingsPage() {
   const t = useT()
   const te = useTErr()
+  const navigate = useNavigate()
   const [s, setS] = useState<PaymentSettings>(defaultPaymentSettings)
+  const [rcp, setRcp] = useState<ReceiptSettings>(defaultReceiptSettings)
   const [bank, setBank] = useState('')
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const taxRules = useTaxStore((st) => st.rules)
+  const ensureTaxesSeeded = useTaxStore((st) => st.ensureSeeded)
 
   useEffect(() => {
     container()
@@ -26,7 +34,15 @@ export function PaymentSettingsPage() {
         setMsg({ ok: false, text: errorMessage(e) })
         setS(await container().catalog.paymentSettings())
       })
-  }, [])
+    container()
+      .admin.receiptSettings()
+      .then(setRcp)
+      .catch(async () => setRcp(await container().catalog.receiptSettings()))
+    container()
+      .catalog.menuItems()
+      .then((items) => ensureTaxesSeeded(items.map((m) => m.id)))
+      .catch(() => {})
+  }, [ensureTaxesSeeded])
 
   const set = <K extends keyof PaymentSettings>(k: K, v: PaymentSettings[K]) => {
     setS((x) => ({ ...x, [k]: v }))
@@ -48,7 +64,12 @@ export function PaymentSettingsPage() {
     setSaving(true)
     setMsg(null)
     try {
-      setS(await container().admin.savePaymentSettings(r.data))
+      const [savedPay, savedRcp] = await Promise.all([
+        container().admin.savePaymentSettings(r.data),
+        container().admin.saveReceiptSettings(rcp),
+      ])
+      setS(savedPay)
+      setRcp(savedRcp)
       setMsg({ ok: true, text: t('pm.saved') })
       void useSyncStore.getState().syncNow({ pull: true })
     } catch (e) {
@@ -121,6 +142,56 @@ export function PaymentSettingsPage() {
         <InsetCard className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink-soft">
           <Icon name="info" size={16} /> {t('pm.manualNote')}
         </InsetCard>
+      </Card>
+
+      <Card className="flex flex-col gap-4 p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <CardTitle>Pembulatan &amp; Pajak</CardTitle>
+          <Button variant="secondary" size="sm" onClick={() => navigate('/admin/pajak')}>
+            Atur di Produk → Pajak
+          </Button>
+        </div>
+        <Switch
+          label="Bulatkan total ke kelipatan Rp100"
+          hint="Pembulatan diterapkan di akhir setelah perhitungan pajak."
+          checked={rcp.roundTo100}
+          onChange={(on) => {
+            setRcp((x) => ({ ...x, roundTo100: on }))
+            setMsg(null)
+          }}
+        />
+        <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
+          <span className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
+            Pajak &amp; Biaya Aktif (dari Produk → Pajak)
+          </span>
+          {taxRules.filter((x) => x.active).length > 0 ? (
+            <div className="flex flex-col gap-1.5">
+              {taxRules
+                .filter((x) => x.active)
+                .map((rule) => (
+                  <div
+                    key={rule.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line-soft bg-page px-3.5 py-2.5 text-sm"
+                  >
+                    <div className="min-w-0">
+                      <span className="font-bold text-ink">{rule.name}</span>
+                      <span className="ml-2 text-xs text-ink-muted">· {taxNatureLabel[rule.nature]}</span>
+                    </div>
+                    <Badge tone="brand">
+                      {rule.pct}% · {rule.productIds.length} produk
+                    </Badge>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            <p className="m-0 text-sm text-ink-muted">
+              Belum ada pajak aktif. Aktifkan di menu <strong>Produk → Pajak</strong>.
+            </p>
+          )}
+          <span className="text-[13px] text-ink-muted">
+            Aturan: Pajak &amp; biaya layanan dihitung paralel dari harga produk setelah diskon. Pesanan <strong>Ojek online</strong> otomatis bebas pajak.
+          </span>
+        </div>
       </Card>
 
       <Card className="flex flex-col gap-4 p-5">

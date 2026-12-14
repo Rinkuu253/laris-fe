@@ -1,0 +1,418 @@
+import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Badge, Button, Card, Dialog, Icon } from '../../components/ui'
+import { DateRangePicker } from '../../components/ui/DateRangePicker'
+import { container } from '@/di/container'
+import { roleLabel } from '@/domain/entities/employee'
+import { paymentMethodLabel, type PaidOrder } from '@/domain/entities/order'
+import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
+import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
+import { buildReceipt } from '@/domain/usecases/build-receipt'
+import { lineTotal } from '@/domain/usecases/calculate-totals'
+import { usePrinterStore } from '../../stores/printer-store'
+import { useSessionStore } from '../../stores/session-store'
+import { formatRupiah } from '@/core/lib/money'
+import { clock, isoDate, longDate } from '@/core/lib/date'
+import { cn } from '@/core/lib/cn'
+import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
+import { downloadCsv } from './csv'
+
+/**
+ * Laporan > Laporan Pegawai:
+ * - Daftar pegawai (Pegawai, Jabatan, Transaksi, Total Penjualan, Rekap Kas, Detail)
+ * - Halaman Detail Pegawai dengan tab Transaksi & Rekap Kas (kartu atas & tab terkunci, hanya tabel scroll)
+ * - Pop-up Detail Transaksi + Cetak Struk ulang
+ */
+export function EmployeeReportPage() {
+  const c = container()
+  const { from, to } = useReportDateStore()
+  const tenantName = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
+  const printer = usePrinterStore()
+
+  const employeesRaw = useLiveQuery(() => c.catalog.employees(), [])
+  const ordersRaw = useLiveQuery(() => c.orders.all(), [])
+  const shiftsRaw = useLiveQuery(() => c.shifts.all(), [])
+  const receiptSettings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
+  const outlet = useLiveQuery(() => c.catalog.outletProfile(), []) ?? defaultOutletProfile()
+
+  const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null)
+  const [detailTab, setDetailTab] = useState<'trx' | 'rekap'>('trx')
+  const [pickedOrder, setPickedOrder] = useState<PaidOrder | null>(null)
+  const [printing, setPrinting] = useState(false)
+
+  const rangeOrders = useMemo(
+    () =>
+      (ordersRaw ?? []).filter((o) => {
+        const d = isoDate(new Date(o.paidAt))
+        return d >= from && d <= to
+      }),
+    [ordersRaw, from, to],
+  )
+
+  const rangeShifts = useMemo(
+    () =>
+      (shiftsRaw ?? []).filter((s) => {
+        const d = isoDate(new Date(s.openedAt))
+        return d >= from && d <= to
+      }),
+    [shiftsRaw, from, to],
+  )
+
+  const employeeStats = useMemo(() => {
+    const emps = employeesRaw ?? []
+    return emps.map((e) => {
+      const empOrders = rangeOrders.filter((o) => o.employeeId === e.id)
+      const empShifts = rangeShifts.filter((s) => s.employeeId === e.id)
+      const totalSales = empOrders.reduce((s, o) => s + o.total, 0)
+      return {
+        employee: e,
+        orders: empOrders,
+        shifts: empShifts,
+        trxCount: empOrders.length,
+        totalSales,
+        recapCount: empShifts.filter((s) => s.closedAt !== null).length,
+      }
+    })
+  }, [employeesRaw, rangeOrders, rangeShifts])
+
+  const selected = useMemo(
+    () => (selectedEmpId ? employeeStats.find((s) => s.employee.id === selectedEmpId) ?? null : null),
+    [selectedEmpId, employeeStats],
+  )
+
+  const handleExportList = () => {
+    downloadCsv(
+      `laporan-pegawai_${from}_${to}.csv`,
+      ['Pegawai', 'Jabatan', 'Transaksi', 'Total Penjualan', 'Rekap Kas'],
+      employeeStats.map((s) => [s.employee.name, roleLabel[s.employee.role], s.trxCount, s.totalSales, s.recapCount]),
+    )
+  }
+
+  const reprint = async (order: PaidOrder) => {
+    setPrinting(true)
+    try {
+      await printer.print(buildReceipt(order, receiptSettings, outlet))
+    } catch {
+      /* abaikan pembatalan picker */
+    } finally {
+      setPrinting(false)
+    }
+  }
+
+  // Halaman Detail Pegawai
+  if (selected) {
+    const { employee, orders, shifts, trxCount, totalSales, recapCount } = selected
+    return (
+      <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+        <header className="flex flex-none flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Laporan Pegawai · {employee.name}</h1>
+            <span className="text-xs text-ink-muted">
+              Detail transaksi dan rekap kas periode {formatRangeReadable(from, to)}
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <DateRangePicker compact />
+            <Button variant="secondary" size="sm" onClick={() => setSelectedEmpId(null)}>
+              <Icon name="back" size={15} /> Daftar Pegawai
+            </Button>
+          </div>
+        </header>
+
+        {/* Kartu Ringkasan Pegawai (terkunci di atas) */}
+        <Card className="flex flex-none flex-wrap items-center justify-between gap-4 p-4">
+          <div className="flex items-center gap-3">
+            <span className="flex size-11 items-center justify-center rounded-full bg-core-soft text-sm font-extrabold text-core">
+              {employee.name.slice(0, 2).toUpperCase()}
+            </span>
+            <div>
+              <div className="text-sm font-extrabold text-ink">{employee.name}</div>
+              <div className="text-xs text-ink-muted">{roleLabel[employee.role]}</div>
+            </div>
+          </div>
+          <div className="flex items-center gap-6 text-xs">
+            <div>
+              <div className="text-ink-muted">Jabatan</div>
+              <div className="mt-0.5 font-extrabold text-ink">{roleLabel[employee.role]}</div>
+            </div>
+            <div>
+              <div className="text-ink-muted">Total Penjualan</div>
+              <div className="mt-0.5 font-extrabold text-brand">{formatRupiah(totalSales)}</div>
+            </div>
+          </div>
+        </Card>
+
+        {/* Sub-tab Transaksi / Rekap Kas (terkunci di atas) */}
+        <div className="flex flex-none items-center gap-5 border-b border-line text-xs font-extrabold">
+          <button
+            type="button"
+            onClick={() => setDetailTab('trx')}
+            className={cn(
+              'cursor-pointer border-0 border-b-2 bg-transparent pb-2.5 transition',
+              detailTab === 'trx' ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink',
+            )}
+          >
+            Transaksi ({trxCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setDetailTab('rekap')}
+            className={cn(
+              'cursor-pointer border-0 border-b-2 bg-transparent pb-2.5 transition',
+              detailTab === 'rekap' ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink',
+            )}
+          >
+            Rekap Kas ({recapCount})
+          </button>
+        </div>
+
+        {/* Tabel (hanya bagian ini yang di-scroll) */}
+        <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+          {detailTab === 'trx' ? (
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead className="sticky top-0 z-10 bg-page">
+                <tr className="border-b border-line text-left text-xs text-ink-muted">
+                  <th className="px-4 py-3 font-bold">Tanggal &amp; Waktu</th>
+                  <th className="px-3 py-3 font-bold">Outlet</th>
+                  <th className="px-3 py-3 text-right font-bold">Nilai Transaksi</th>
+                  <th className="px-3 py-3 font-bold">Status</th>
+                  <th className="px-4 py-3 text-right font-bold">Aksi</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {orders.map((o) => {
+                  const dt = new Date(o.paidAt)
+                  const method = o.payments[0]?.method
+                  return (
+                    <tr key={o.id}>
+                      <td className="px-4 py-3 font-semibold text-ink">
+                        {longDate(dt)}, {clock(dt)}
+                      </td>
+                      <td className="px-3 py-3 text-ink-soft">{tenantName}</td>
+                      <td className="px-3 py-3 text-right font-bold text-ink">{formatRupiah(o.total)}</td>
+                      <td className="px-3 py-3 text-ink-soft">
+                        Kasir{method ? ` (${paymentMethodLabel[method]})` : ''}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <Button variant="secondary" size="sm" onClick={() => setPickedOrder(o)}>
+                          Detail
+                        </Button>
+                      </td>
+                    </tr>
+                  )
+                })}
+                {orders.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-sm text-ink-muted">
+                      Belum ada transaksi oleh {employee.name} pada periode ini.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          ) : (
+            <table className="w-full min-w-[640px] border-collapse text-sm">
+              <thead className="sticky top-0 z-10 bg-page">
+                <tr className="border-b border-line text-left text-xs text-ink-muted">
+                  <th className="px-4 py-3 font-bold">Tanggal Shift</th>
+                  <th className="px-3 py-3 text-right font-bold">Modal Awal</th>
+                  <th className="px-3 py-3 text-right font-bold">Seharusnya</th>
+                  <th className="px-3 py-3 text-right font-bold">Fisik Laci</th>
+                  <th className="px-4 py-3 text-right font-bold">Selisih</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line-soft">
+                {shifts.map((sh) => {
+                  const openDt = new Date(sh.openedAt)
+                  const closeDt = sh.closedAt ? new Date(sh.closedAt) : null
+                  const diff = sh.difference
+                  return (
+                    <tr key={sh.id}>
+                      <td className="px-4 py-3 font-bold text-ink">
+                        {longDate(openDt)} · {clock(openDt)}
+                        {closeDt ? `–${clock(closeDt)}` : ' (Aktif)'}
+                      </td>
+                      <td className="px-3 py-3 text-right text-ink-soft">{formatRupiah(sh.openingCash)}</td>
+                      <td className="px-3 py-3 text-right text-ink-soft">
+                        {sh.expectedCash !== null ? formatRupiah(sh.expectedCash) : '—'}
+                      </td>
+                      <td className="px-3 py-3 text-right font-bold text-ink">
+                        {sh.closingCash !== null ? formatRupiah(sh.closingCash) : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        {diff === null ? (
+                          <Badge tone="neutral">Shift berjalan</Badge>
+                        ) : diff === 0 ? (
+                          <Badge tone="success">Pas (Rp0)</Badge>
+                        ) : diff > 0 ? (
+                          <Badge tone="brand">+{formatRupiah(diff)}</Badge>
+                        ) : (
+                          <Badge tone="danger">−{formatRupiah(Math.abs(diff))}</Badge>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+                {shifts.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-10 text-center text-sm text-ink-muted">
+                      Belum ada catatan rekap kas pada periode ini.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          )}
+        </Card>
+
+        {/* Pop-up Detail Transaksi */}
+        <Dialog
+          open={!!pickedOrder}
+          onClose={() => setPickedOrder(null)}
+          title="Detail Transaksi"
+          className="max-w-[460px]"
+        >
+          {pickedOrder && (
+            <div className="flex flex-col gap-3.5 text-xs">
+              <div className="border-b border-line-soft pb-2.5 text-center">
+                <div className="text-base font-extrabold text-ink">{outlet.name || tenantName}</div>
+                {(outlet.address || outlet.phone) && (
+                  <div className="mt-0.5 text-ink-muted">
+                    {[outlet.address, outlet.phone].filter(Boolean).join(' · ')}
+                  </div>
+                )}
+              </div>
+              <div className="space-y-1">
+                <div className="font-extrabold text-ink">Detail Pembelian</div>
+                <div className="flex justify-between text-ink-muted">
+                  <span className="font-mono">{pickedOrder.number}</span>
+                  <span>
+                    {longDate(new Date(pickedOrder.paidAt))}, {clock(new Date(pickedOrder.paidAt))}
+                  </span>
+                </div>
+                <div className="flex justify-between text-ink-muted">
+                  <span>Kasir {pickedOrder.employeeName}</span>
+                  <span className="font-bold text-success">
+                    Lunas · {pickedOrder.payments[0] ? paymentMethodLabel[pickedOrder.payments[0].method] : '-'}
+                  </span>
+                </div>
+              </div>
+              <div className="divide-y divide-line-soft border-y border-line-soft">
+                {pickedOrder.lines.map((it) => (
+                  <div key={it.id} className="flex justify-between gap-2 py-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-ink">{it.name}</div>
+                      <div className="text-ink-muted">
+                        {it.qty} × {formatRupiah(it.unitPrice)}
+                      </div>
+                    </div>
+                    <div className="flex-none font-bold text-ink">{formatRupiah(lineTotal(it))}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="space-y-1">
+                <div className="flex justify-between text-ink-soft">
+                  <span>Subtotal</span>
+                  <span>{formatRupiah(pickedOrder.subtotal + pickedOrder.discount)}</span>
+                </div>
+                {pickedOrder.discount > 0 && (
+                  <div className="flex justify-between font-semibold text-success">
+                    <span>Diskon</span>
+                    <span>−{formatRupiah(pickedOrder.discount)}</span>
+                  </div>
+                )}
+                {pickedOrder.serviceCharge + (pickedOrder.taxIncluded ? 0 : pickedOrder.tax) > 0 && (
+                  <div className="flex justify-between text-ink-soft">
+                    <span>Service &amp; Pajak</span>
+                    <span>{formatRupiah(pickedOrder.serviceCharge + (pickedOrder.taxIncluded ? 0 : pickedOrder.tax))}</span>
+                  </div>
+                )}
+                <div className="flex justify-between pt-1 text-sm font-extrabold text-ink">
+                  <span>Total</span>
+                  <span>{formatRupiah(pickedOrder.total)}</span>
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <Button variant="secondary" size="md" loading={printing} onClick={() => void reprint(pickedOrder)}>
+                  <Icon name="printer" size={15} /> Cetak Struk
+                </Button>
+                <Button size="md" onClick={() => setPickedOrder(null)}>
+                  Tutup
+                </Button>
+              </div>
+            </div>
+          )}
+        </Dialog>
+      </div>
+    )
+  }
+
+  // Halaman Daftar Pegawai
+  return (
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Laporan Pegawai</h1>
+          <span className="text-xs text-ink-muted">
+            {formatRangeReadable(from, to)} · Ringkasan transaksi, total penjualan, dan rekap kas per pegawai.
+          </span>
+        </div>
+        <Button variant="secondary" size="sm" onClick={handleExportList} disabled={employeeStats.length === 0}>
+          <Icon name="download" size={15} /> Export
+        </Button>
+      </header>
+
+      <div className="flex-none">
+        <DateRangePicker />
+      </div>
+
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[660px] border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">Pegawai</th>
+              <th className="px-3 py-3 font-bold">Jabatan</th>
+              <th className="px-3 py-3 text-right font-bold">Transaksi</th>
+              <th className="px-3 py-3 text-right font-bold">Total Penjualan</th>
+              <th className="px-3 py-3 text-right font-bold">Rekap Kas</th>
+              <th className="px-4 py-3 text-right font-bold">Aksi</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {employeeStats.map((s) => (
+              <tr key={s.employee.id}>
+                <td className="px-4 py-3">
+                  <div className="font-bold text-ink">{s.employee.name}</div>
+                  <div className="text-xs text-ink-muted">{roleLabel[s.employee.role]}</div>
+                </td>
+                <td className="px-3 py-3 text-ink-soft">{roleLabel[s.employee.role]}</td>
+                <td className="px-3 py-3 text-right font-semibold text-ink">{s.trxCount}</td>
+                <td className="px-3 py-3 text-right font-bold text-ink">{formatRupiah(s.totalSales)}</td>
+                <td className="px-3 py-3 text-right text-ink-soft">{s.recapCount}</td>
+                <td className="px-4 py-3 text-right">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedEmpId(s.employee.id)
+                      setDetailTab('trx')
+                    }}
+                  >
+                    Detail
+                  </Button>
+                </td>
+              </tr>
+            ))}
+            {employeeStats.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-sm text-ink-muted">
+                  Belum ada data pegawai.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  )
+}

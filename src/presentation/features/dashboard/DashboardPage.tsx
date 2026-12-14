@@ -1,288 +1,388 @@
-import { useEffect, useState } from 'react'
-import { Card, CardTitle, InsetCard, Pill, Segmented } from '../../components/ui'
+import { useEffect, useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Card, CardTitle, Pill } from '../../components/ui'
+import { DateRangePicker } from '../../components/ui/DateRangePicker'
 import { container } from '@/di/container'
 import type { DashboardSummary } from '@/domain/entities/dashboard'
-import { channelLabel } from '@/domain/entities/order'
+import { channelLabel, type PaidOrder } from '@/domain/entities/order'
+import { netRevenue, summarize } from '@/domain/usecases/dashboard'
 import { formatRupiah } from '@/core/lib/money'
-import { isoDate, longDate } from '@/core/lib/date'
+import { isoDate } from '@/core/lib/date'
 import { errorMessage } from '@/core/lib/result'
 import { ErrorBox } from '../auth/LoginPage'
 import { cn } from '@/core/lib/cn'
-import { useLocale, useT, type TFunction } from '../../i18n/useT'
+import { useLocale, useT } from '../../i18n/useT'
+import {
+  addDaysLocal,
+  dayCountBetween,
+  formatRangeReadable,
+  parseIsoLocal,
+  useReportDateStore,
+} from '../../stores/report-date-store'
 
-type Period = 'today' | 'week' | 'month'
+const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+const MONTHS_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
 
-const range = (p: Period) => {
-  const to = new Date()
-  const from = new Date()
-  from.setDate(to.getDate() - (p === 'today' ? 0 : p === 'week' ? 6 : 29))
-  return { from: isoDate(from), to: isoDate(to) }
-}
-
-/** Dashboard penjualan v1: satu layar, angka hari ini dulu, lalu penjelasannya. */
+/**
+ * Halaman Ringkasan penjualan (PC & Tablet):
+ * - Pemilih rentang tanggal 2 bulan + preset (tersinkron dengan semua halaman Laporan)
+ * - 1 layar penuh tanpa scroll di tablet (md:h-[calc(100dvh-56px-32px)]) & leluasa di PC
+ * - 4 KPI (Omzet, Transaksi, Total produk terjual, Item custom)
+ * - Grafik "Tren" adaptif sesuai rentang tanggal + Menu terlaris
+ * - Metode bayar & Kanal ojol + kartu Wawasan 4 baris
+ */
 export function DashboardPage() {
   const t = useT()
   const locale = useLocale()
-  const periods = [
-    { value: 'today', label: t('dash.period.today') },
-    { value: 'week', label: t('dash.period.week') },
-    { value: 'month', label: t('dash.period.month') },
-  ] as const
-  const [period, setPeriod] = useState<Period>('today')
-  const [data, setData] = useState<DashboardSummary | null>(null)
-  const [trend, setTrend] = useState<DashboardSummary['daily']>([])
+  const c = container()
+  const { from, to } = useReportDateStore()
+  const allOrdersRaw = useLiveQuery(() => c.orders.all(), [])
+  const allOrders = useMemo(() => allOrdersRaw ?? [], [allOrdersRaw])
+
+  const [remoteData, setRemoteData] = useState<DashboardSummary | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
-    const { from, to } = range(period)
-    const week = range('week')
-    Promise.all([container().admin.dashboard(from, to), container().admin.dashboard(week.from, week.to)])
-      .then(([d, w]) => {
+    container()
+      .admin.dashboard(from, to)
+      .then((d) => {
         if (!alive) return
         setError(null)
-        setData(d)
-        setTrend(w.daily)
+        setRemoteData(d)
       })
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
       alive = false
     }
-  }, [period])
+  }, [from, to])
+
+  const periodDays = dayCountBetween(from, to)
+
+  // Filter pesanan nyata di perangkat untuk menghitung total produk terjual, tren adaptif, dan wawasan.
+  const rangeOrders = useMemo(
+    () =>
+      allOrders.filter((o) => {
+        const d = isoDate(new Date(o.paidAt))
+        return d >= from && d <= to
+      }),
+    [allOrders, from, to],
+  )
+
+  const prevOrders = useMemo(() => {
+    const prevEnd = addDaysLocal(parseIsoLocal(from), -1)
+    const prevStart = addDaysLocal(prevEnd, -(periodDays - 1))
+    const pFrom = isoDate(prevStart)
+    const pTo = isoDate(prevEnd)
+    return allOrders.filter((o) => {
+      const d = isoDate(new Date(o.paidAt))
+      return d >= pFrom && d <= pTo
+    })
+  }, [allOrders, from, periodDays])
+
+  const localSummary = useMemo(() => summarize(rangeOrders, from, to, prevOrders), [rangeOrders, from, to, prevOrders])
+  const data = remoteData && remoteData.trxCount >= localSummary.trxCount ? remoteData : localSummary
+
+  const totalProductsSold = useMemo(() => {
+    if (rangeOrders.length > 0) {
+      return rangeOrders.reduce((s, o) => s + o.lines.reduce((ls, l) => ls + l.qty, 0), 0)
+    }
+    return data.topItems.reduce((s, it) => s + it.qty, 0)
+  }, [rangeOrders, data.topItems])
+
+  // Wawasan 4 baris
+  const insights = useMemo(() => {
+    const avgPerDay = Math.round(data.omzet / periodDays)
+    const avgPerTrx = data.trxCount > 0 ? Math.round(data.omzet / data.trxCount) : 0
+
+    // Hari paling ramai
+    const dowTotals = new Map<number, number>()
+    const hourTotals = new Map<number, number>()
+    for (const o of rangeOrders) {
+      const dt = new Date(o.paidAt)
+      dowTotals.set(dt.getDay(), (dowTotals.get(dt.getDay()) ?? 0) + 1)
+      hourTotals.set(dt.getHours(), (hourTotals.get(dt.getHours()) ?? 0) + 1)
+    }
+    if (dowTotals.size === 0 && data.heatmap.length > 0) {
+      for (const cell of data.heatmap) {
+        dowTotals.set(cell.dow, (dowTotals.get(cell.dow) ?? 0) + cell.count)
+        hourTotals.set(cell.hour, (hourTotals.get(cell.hour) ?? 0) + cell.count)
+      }
+    }
+    let bestDow: number | null = null
+    let bestDowVal = -1
+    for (const [dow, v] of dowTotals) {
+      if (v > bestDowVal) {
+        bestDowVal = v
+        bestDow = dow
+      }
+    }
+    let bestHour: number | null = null
+    let bestHourVal = -1
+    for (const [h, v] of hourTotals) {
+      if (v > bestHourVal) {
+        bestHourVal = v
+        bestHour = h
+      }
+    }
+    return {
+      avgPerDay,
+      avgPerTrx,
+      busiestDay: bestDow !== null ? DAY_NAMES_ID[bestDow] : '—',
+      busiestHour: bestHour !== null ? `${String(bestHour).padStart(2, '0')}:00` : '—',
+    }
+  }, [data, periodDays, rangeOrders])
+
+  // Grafik Tren adaptif sesuai rentang tanggal
+  const trendChart = useMemo(() => buildAdaptiveTrend(rangeOrders, data.daily, from, to, periodDays), [rangeOrders, data.daily, from, to, periodDays])
+
+  const paymentTotal = data.payments.reduce((s, p) => s + p.amount, 0)
+  const topMax = Math.max(1, ...data.topItems.map((i) => i.qty))
 
   return (
-    <div className="mx-auto flex max-w-[1200px] flex-col gap-5">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <span className="text-sm text-ink-muted">{longDate(new Date(), locale)}</span>
-          <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{t('dash.title')}</h1>
+    <div className="mx-auto flex max-w-[1220px] flex-col gap-3 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+      {/* Header */}
+      <header className="flex flex-none flex-wrap items-center justify-between gap-2.5">
+        <div className="min-w-0">
+          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">{t('dash.title')}</h1>
+          <span className="text-xs text-ink-muted">{formatRangeReadable(from, to)} · Performa penjualan outlet</span>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {data?.unsyncedDevices.map((d) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {data.unsyncedDevices.map((d) => (
             <Pill key={d.code} tone="warning" dot>
               {t('dash.unsynced', { code: d.code })}
             </Pill>
           ))}
-          <Segmented label={t('dash.period')} value={period} options={periods} onChange={setPeriod} size="sm" />
+          <DateRangePicker compact />
         </div>
       </header>
 
       {error && <ErrorBox text={error} />}
-      {!data && !error && <p className="text-ink-muted">{t('common.loading')}</p>}
-      {data && (
-        <>
-          <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            <Kpi
-              label={t('dash.kpi.omzet')}
-              value={formatRupiah(data.omzet)}
-              sub={data.deltaPct === null ? t('dash.kpi.noCompare') : t('dash.kpi.delta', { delta: `${data.deltaPct >= 0 ? '+' : '−'}${Math.abs(Math.round(data.deltaPct * 100))}` })}
-              tone={data.deltaPct === null ? undefined : data.deltaPct >= 0 ? 'up' : 'down'}
-            />
-            <Kpi label={t('dash.kpi.trx')} value={data.trxCount.toLocaleString(locale)} sub={t('dash.kpi.trxSub')} />
-            <Kpi label={t('dash.kpi.avg')} value={formatRupiah(data.avgTicket)} sub={t('dash.kpi.avgSub')} />
-            <Kpi label={t('dash.kpi.custom')} value={`${(data.customShare * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`} sub={t('dash.kpi.customSub', { amount: formatRupiah(data.customAmount) })} />
-          </div>
 
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card>
-              <PanelTitle title={t('dash.trend')} sub={t('dash.trend.unit')} />
-              <TrendChart daily={trend} t={t} locale={locale} />
-            </Card>
-            <Card>
-              <PanelTitle title={t('dash.top')} sub={t('dash.top.unit')} />
-              <TopItems items={data.topItems} t={t} />
-              <p className="m-0 mt-3 text-[13px] text-ink-muted">{t('dash.top.note')}</p>
-            </Card>
-            <Card>
-              <PanelTitle title={t('dash.heat')} sub={t('dash.heat.unit')} />
-              <Heatmap cells={data.heatmap} t={t} locale={locale} />
-            </Card>
-            <Card className="flex flex-col gap-6">
-              <div>
-                <PanelTitle title={t('dash.pay')} />
-                <Payments items={data.payments} t={t} />
-              </div>
-              <div>
-                <PanelTitle title={t('dash.ojol')} sub={t('dash.ojol.unit')} />
-                <Channels items={data.channels} total={data.omzet} t={t} />
-              </div>
-            </Card>
-          </div>
+      {/* Row 1: 4 KPI Cards */}
+      <div className="grid flex-none grid-cols-2 gap-2.5 md:grid-cols-4">
+        <KpiCard
+          label="Omzet"
+          value={formatRupiah(data.omzet)}
+          sub={
+            data.deltaPct === null
+              ? 'belum ada pembanding'
+              : `${data.deltaPct >= 0 ? '+' : '−'}${Math.abs(Math.round(data.deltaPct * 100))}% dibanding sebelumnya`
+          }
+          tone={data.deltaPct === null ? undefined : data.deltaPct >= 0 ? 'up' : 'down'}
+        />
+        <KpiCard label="Transaksi" value={data.trxCount.toLocaleString(locale)} sub="Pesanan lunas" />
+        <KpiCard label="Total produk terjual" value={totalProductsSold.toLocaleString(locale)} sub="Item terjual" />
+        <KpiCard
+          label="Item custom"
+          value={`${(data.customShare * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}
+          sub={formatRupiah(data.customAmount)}
+        />
+      </div>
 
-          <Card>
-            <CardTitle className="mb-3">{t('dash.review')}</CardTitle>
-            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-              <InsetCard>
-                <strong className="block">{t('dash.review.custom', { count: data.review.customCount })}</strong>
-                <span className="text-sm text-ink-soft">{formatRupiah(data.review.customAmount)}</span>
-              </InsetCard>
-              <InsetCard>
-                <strong className="block">{t('dash.review.price', { count: data.review.priceChangedCount })}</strong>
-                <span className="text-sm text-ink-soft">{t('dash.review.priceDiff', { amount: formatRupiah(data.review.priceChangedDiff) })}</span>
-              </InsetCard>
-              <InsetCard>
-                <strong className="block">{t('dash.review.void', { count: data.review.voidCount })}</strong>
-                <span className="text-sm text-ink-soft">{formatRupiah(data.review.voidAmount)}</span>
-              </InsetCard>
-              <InsetCard>
-                <strong className="block">{t('dash.review.discount')} {formatRupiah(data.review.discountTotal ?? 0)}</strong>
-                <span className="text-sm text-ink-soft">{t('dash.review.discountHint')}</span>
-              </InsetCard>
+      {/* Row 2: Tren & Menu Terlaris (mengisi sisa ruang secara proporsional tanpa scroll) */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-2">
+        <Card className="flex min-h-[190px] flex-col p-3.5 md:min-h-0 md:p-4">
+          <div className="flex flex-none items-baseline justify-between gap-2">
+            <CardTitle className="text-sm md:text-base">Tren</CardTitle>
+            <span className="text-[11px] text-ink-muted">{trendChart.unit}</span>
+          </div>
+          <div className="mt-2 flex min-h-0 flex-1 items-end justify-between gap-2 pt-2">
+            {trendChart.bars.map((b) => (
+              <div key={b.label} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+                <span className="text-[10px] leading-none font-bold text-ink-muted">
+                  {b.value > 0 ? b.valueLabel : ''}
+                </span>
+                <div
+                  className="w-full rounded-t-[6px] bg-brand transition-all"
+                  style={{ height: `${Math.max(b.value > 0 ? 10 : 3, Math.round((b.value / trendChart.maxVal) * 78))}%` }}
+                />
+                <span className="truncate text-[10.5px] leading-none font-semibold text-ink-muted">{b.label}</span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="flex min-h-[190px] flex-col p-3.5 md:min-h-0 md:p-4">
+          <div className="mb-2 flex flex-none items-baseline justify-between gap-2">
+            <CardTitle className="text-sm md:text-base">Menu terlaris</CardTitle>
+            <span className="text-[11px] text-ink-muted">porsi terjual</span>
+          </div>
+          {data.topItems.length === 0 ? (
+            <div className="m-auto text-xs text-ink-muted">Belum ada penjualan di periode ini.</div>
+          ) : (
+            <div className="flex min-h-0 flex-1 flex-col justify-between gap-1.5 text-xs">
+              {data.topItems.slice(0, 5).map((it) => (
+                <div key={it.name} className="space-y-1">
+                  <div className="flex items-center justify-between gap-2 leading-tight font-bold text-ink">
+                    <span className="truncate">{it.name}</span>
+                    <span className="flex-none">{it.qty.toLocaleString(locale)}x</span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-sunken">
+                    <div
+                      className={cn('h-full rounded-full', it.isCustom ? 'bg-brand' : 'bg-core')}
+                      style={{ width: `${Math.max(4, Math.round((it.qty / topMax) * 100))}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
-          </Card>
-        </>
-      )}
+          )}
+        </Card>
+      </div>
+
+      {/* Row 3: Metode Bayar & Wawasan */}
+      <div className="grid flex-none grid-cols-1 gap-3 md:grid-cols-2">
+        <Card className="flex flex-col justify-between p-3.5 md:p-4">
+          <CardTitle className="mb-1.5 text-sm md:text-base">Metode bayar &amp; Kanal ojol</CardTitle>
+          {paymentTotal === 0 ? (
+            <p className="m-0 py-3 text-xs text-ink-muted">Belum ada pembayaran di periode ini.</p>
+          ) : (
+            <div className="divide-y divide-line-soft text-xs">
+              {[...data.payments]
+                .sort((a, b) => b.amount - a.amount)
+                .map((p) => (
+                  <div key={p.method} className="flex items-center justify-between py-1.5">
+                    <span className="text-ink-soft">{t(`pay.${p.method}`)}</span>
+                    <span className="font-bold text-ink">
+                      {formatRupiah(p.amount)} ({Math.round((p.amount / paymentTotal) * 100)}%)
+                    </span>
+                  </div>
+                ))}
+              {data.channels.length > 0 && (
+                <div className="flex items-center justify-between pt-1.5 text-[11px] text-ink-muted">
+                  <span>Kanal ojol</span>
+                  <span className="font-semibold text-ink">
+                    {data.channels.map((ch) => `${channelLabel[ch.channel]} (${ch.count})`).join(' · ')}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </Card>
+
+        <Card className="flex flex-col justify-between p-3.5 md:p-4">
+          <CardTitle className="mb-1 text-sm md:text-base">Wawasan</CardTitle>
+          <div className="divide-y divide-line-soft text-xs">
+            <InsightRow label="Rata-rata penjualan per hari" value={formatRupiah(insights.avgPerDay)} />
+            <InsightRow label="Rata-rata nilai penjualan per transaksi" value={formatRupiah(insights.avgPerTrx)} />
+            <InsightRow label="Hari paling ramai" value={insights.busiestDay} />
+            <InsightRow label="Jam paling ramai" value={insights.busiestHour} last />
+          </div>
+        </Card>
+      </div>
     </div>
   )
 }
 
-function Kpi({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: 'up' | 'down' }) {
+function KpiCard({ label, value, sub, tone }: { label: string; value: string; sub: string; tone?: 'up' | 'down' }) {
   return (
-    <Card className="flex flex-col gap-1.5 p-5">
-      <span className="text-sm font-semibold text-ink-muted">{label}</span>
-      <span className="text-[24px] font-extrabold tracking-tight md:text-[28px]">{value}</span>
-      <span className={cn('text-[13px]', tone === 'up' ? 'font-semibold text-success' : tone === 'down' ? 'font-semibold text-danger' : 'text-ink-muted')}>{sub}</span>
+    <Card className="flex flex-col gap-0.5 px-3.5 py-2.5 md:px-4 md:py-3">
+      <span className="text-[11px] font-semibold text-ink-muted md:text-xs">{label}</span>
+      <span className="text-lg leading-tight font-extrabold tracking-tight text-ink md:text-xl">{value}</span>
+      <span
+        className={cn(
+          'truncate text-[10.5px] md:text-[11px]',
+          tone === 'up' ? 'font-bold text-success' : tone === 'down' ? 'font-bold text-danger' : 'text-ink-muted',
+        )}
+      >
+        {sub}
+      </span>
     </Card>
   )
 }
 
-function PanelTitle({ title, sub }: { title: string; sub?: string }) {
+function InsightRow({ label, value, last }: { label: string; value: string; last?: boolean }) {
   return (
-    <div className="mb-4 flex items-baseline justify-between gap-2">
-      <CardTitle>{title}</CardTitle>
-      {sub && <span className="text-[13px] text-ink-muted">{sub}</span>}
+    <div className={cn('flex items-center justify-between gap-3', last ? 'pt-1.5 pb-0.5' : 'py-1.5')}>
+      <span className="text-ink-soft">{label}</span>
+      <span className="font-bold whitespace-nowrap text-ink">{value}</span>
     </div>
   )
 }
 
-function TrendChart({ daily, t, locale }: { daily: DashboardSummary['daily']; t: TFunction; locale: string }) {
-  const days: { date: string; omzet: number }[] = []
-  for (let i = 6; i >= 0; i--) {
-    const d = new Date()
-    d.setDate(d.getDate() - i)
-    const key = isoDate(d)
-    days.push({ date: key, omzet: daily.find((x) => x.date === key)?.omzet ?? 0 })
+function buildAdaptiveTrend(
+  orders: PaidOrder[],
+  dailyFallback: DashboardSummary['daily'],
+  from: string,
+  to: string,
+  days: number,
+): { unit: string; bars: Array<{ label: string; value: number; valueLabel: string }>; maxVal: number } {
+  // 1 hari -> blok per 2 jam (08-10 s/d 20-22)
+  if (days === 1) {
+    const blocks: Array<[string, number, number]> = [
+      ['08-10', 0, 10],
+      ['10-12', 10, 12],
+      ['12-14', 12, 14],
+      ['14-16', 14, 16],
+      ['16-18', 16, 18],
+      ['18-20', 18, 20],
+      ['20-22', 20, 24],
+    ]
+    const bars = blocks.map(([label, startH, endH]) => {
+      const sum = orders
+        .filter((o) => {
+          const h = new Date(o.paidAt).getHours()
+          return h >= startH && h < endH
+        })
+        .reduce((s, o) => s + netRevenue(o), 0)
+      const val = Math.round(sum / 1000)
+      return { label, value: val, valueLabel: `${val.toLocaleString('id-ID')}` }
+    })
+    return { unit: 'per 2 jam · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
   }
-  const max = Math.max(1, ...days.map((d) => d.omzet))
-  const label = (iso: string) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(iso))
-  return (
-    <div className="flex h-48 items-end gap-2" role="img" aria-label={t('dash.trend.aria', { list: days.map((d) => `${label(d.date)} ${formatRupiah(d.omzet)}`).join(', ') })}>
-      {days.map((d, i) => (
-        <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1.5">
-          <span className="text-[11px] font-semibold text-ink-muted">{d.omzet ? `${Math.round(d.omzet / 1000)}${t('dash.thousand')}` : ''}</span>
-          <div className={cn('w-full rounded-t-[6px]', i === 6 ? 'bg-brand' : 'bg-brand-soft')} style={{ height: `${Math.max(2, (d.omzet / max) * 100)}%` }} />
-          <span className="text-xs text-ink-muted">{label(d.date)}</span>
-        </div>
-      ))}
-    </div>
-  )
-}
 
-function TopItems({ items, t }: { items: DashboardSummary['topItems']; t: TFunction }) {
-  if (!items.length) return <p className="m-0 text-sm text-ink-muted">{t('dash.top.empty')}</p>
-  const max = Math.max(...items.map((i) => i.qty))
-  return (
-    <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
-      {items.slice(0, 8).map((t) => (
-        <li key={t.name} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)_36px] items-center gap-3 text-sm">
-          <span className={cn('truncate font-semibold', t.isCustom && 'text-brand')}>{t.name}</span>
-          <span className="h-2.5 rounded-full bg-sunken">
-            <span className={cn('block h-full rounded-full', t.isCustom ? 'bg-core' : 'bg-brand')} style={{ width: `${(t.qty / max) * 100}%` }} />
-          </span>
-          <span className="text-right font-bold">{t.qty}</span>
-        </li>
-      ))}
-    </ol>
-  )
-}
+  // <= 14 hari -> harian (maks 7 batang terakhir agar bersih di tablet)
+  if (days <= 14) {
+    const endDate = parseIsoLocal(to)
+    const count = Math.min(days, 7)
+    const bars: Array<{ label: string; value: number; valueLabel: string }> = []
+    for (let i = count - 1; i >= 0; i--) {
+      const d = addDaysLocal(endDate, -i)
+      const key = isoDate(d)
+      const fromOrders = orders.filter((o) => isoDate(new Date(o.paidAt)) === key).reduce((s, o) => s + netRevenue(o), 0)
+      const fromDaily = dailyFallback.find((x) => x.date === key)?.omzet ?? 0
+      const sum = Math.max(fromOrders, fromDaily)
+      const val = Math.round(sum / 1000)
+      bars.push({
+        label: DAY_NAMES_ID[d.getDay()].slice(0, 3),
+        value: val,
+        valueLabel: `${val.toLocaleString('id-ID')}`,
+      })
+    }
+    return { unit: 'harian · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
+  }
 
-const hours = Array.from({ length: 16 }, (_, i) => i + 8)
+  // <= 65 hari -> mingguan (4–5 minggu)
+  if (days <= 65) {
+    const start = parseIsoLocal(from)
+    const bucketCount = Math.min(6, Math.max(4, Math.ceil(days / 7)))
+    const bucketDays = Math.ceil(days / bucketCount)
+    const bars = Array.from({ length: bucketCount }, (_, idx) => {
+      const bStart = isoDate(addDaysLocal(start, idx * bucketDays))
+      const bEnd = isoDate(addDaysLocal(start, (idx + 1) * bucketDays - 1))
+      const sum = orders
+        .filter((o) => {
+          const k = isoDate(new Date(o.paidAt))
+          return k >= bStart && k <= bEnd
+        })
+        .reduce((s, o) => s + netRevenue(o), 0)
+      const val = Math.round(sum / 1000)
+      return { label: `Mgg ${idx + 1}`, value: val, valueLabel: `${val.toLocaleString('id-ID')}` }
+    })
+    return { unit: 'mingguan · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
+  }
 
-function Heatmap({ cells, t, locale }: { cells: DashboardSummary['heatmap']; t: TFunction; locale: string }) {
-  // 2023-01-01 adalah hari Minggu (dow 0).
-  const dowLabel = Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(new Date(2023, 0, 1 + i)))
-  const max = Math.max(0.01, ...cells.map((c) => c.count))
-  const get = (dow: number, h: number) => cells.find((c) => c.dow === dow && c.hour === h)?.count ?? 0
-  const order = [1, 2, 3, 4, 5, 6, 0]
-  const peak = cells.reduce<(typeof cells)[number] | null>((a, c) => (!a || c.count > a.count ? c : a), null)
-  return (
-    <div className="flex flex-col gap-2">
-      <div className="overflow-x-auto">
-        <table className="border-separate border-spacing-[3px] text-[11px]" aria-label={t('dash.heat.aria')}>
-          <thead>
-            <tr>
-              <th />
-              {hours.map((h) => (
-                <th key={h} className="font-semibold text-ink-muted">
-                  {h % 2 === 0 ? String(h).padStart(2, '0') : ''}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {order.map((d) => (
-              <tr key={d}>
-                <th className="pr-1 text-left font-semibold text-ink-muted">{dowLabel[d]}</th>
-                {hours.map((h) => {
-                  const v = get(d, h)
-                  return <td key={h} title={t('dash.heat.cell', { day: dowLabel[d], hour: h, count: v.toFixed(1) })} className="size-5 rounded-[4px]" style={{ background: v ? `rgba(47,94,162,${0.12 + (v / max) * 0.88})` : 'var(--color-sunken)' }} />
-                })}
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className="m-0 text-[13px] text-ink-muted">{peak ? t('dash.heat.peak', { day: dowLabel[peak.dow], hour: String(peak.hour).padStart(2, '0') }) : t('dash.heat.empty')}</p>
-    </div>
-  )
-}
-
-function Channels({ items, total, t }: { items: DashboardSummary['channels']; total: number; t: TFunction }) {
-  if (!items.length) return <p className="m-0 text-sm text-ink-muted">{t('dash.ojol.empty')}</p>
-  const sum = items.reduce((s, i) => s + i.amount, 0)
-  return (
-    <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-      {[...items].sort((a, b) => b.amount - a.amount).map((c) => (
-        <li key={c.channel} className="flex items-center justify-between gap-3">
-          <span className="font-semibold">{channelLabel[c.channel]}</span>
-          <span className="text-ink-soft">
-            {formatRupiah(c.amount)} · {t('dash.ojol.orders', { count: c.count })}
-          </span>
-        </li>
-      ))}
-      <li className="flex justify-between gap-3 border-t border-line-soft pt-2 text-ink-muted">
-        <span>{t('dash.ojol.share')}</span>
-        <span className="font-semibold text-ink">{total ? Math.round((sum / total) * 100) : 0}%</span>
-      </li>
-    </ul>
-  )
-}
-
-function Payments({ items, t }: { items: DashboardSummary['payments']; t: TFunction }) {
-  const total = items.reduce((s, i) => s + i.amount, 0)
-  if (!total) return <p className="m-0 text-sm text-ink-muted">{t('dash.pay.empty')}</p>
-  const colors: Record<string, string> = { qris: 'bg-brand', cash: 'bg-[#8FB0E8]', edc: 'bg-core', ojol: 'bg-[#0F6B4F]' }
-  const sorted = [...items].sort((a, b) => b.amount - a.amount)
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex h-4 overflow-hidden rounded-full bg-sunken" aria-hidden="true">
-        {sorted.map((p) => (
-          <span key={p.method} className={colors[p.method]} style={{ width: `${(p.amount / total) * 100}%` }} />
-        ))}
-      </div>
-      <ul className="m-0 flex list-none flex-col gap-2 p-0 text-sm">
-        {sorted.map((p) => (
-          <li key={p.method} className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 font-semibold">
-              <span className={cn('size-3 rounded-[3px]', colors[p.method])} aria-hidden="true" />
-              {t(`pay.${p.method}`)} {Math.round((p.amount / total) * 100)}%
-            </span>
-            <span className="text-ink-soft">
-              {formatRupiah(p.amount)} · {t('dash.pay.trx', { count: p.count })}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
+  // > 65 hari -> bulanan (6 bulan terakhir dalam rentang)
+  const endD = parseIsoLocal(to)
+  const bars = Array.from({ length: 6 }, (_, idx) => {
+    const d = new Date(endD.getFullYear(), endD.getMonth() - (5 - idx), 1)
+    const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
+    const sum = orders
+      .filter((o) => isoDate(new Date(o.paidAt)).startsWith(ym))
+      .reduce((s, o) => s + netRevenue(o), 0)
+    const val = Math.round(sum / 1000)
+    return { label: MONTHS_SHORT_ID[d.getMonth()], value: val, valueLabel: `${val.toLocaleString('id-ID')}` }
+  })
+  return { unit: 'bulanan · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
 }

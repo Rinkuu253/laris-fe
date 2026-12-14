@@ -58,6 +58,7 @@ export interface OrderRepository {
   /** Satu transaksi atomik: order paid + entri outbox. Gagal satu, gagal semua. */
   savePaid(order: PaidOrder, outbox: OutboxEntry): Promise<void>
   recent(limit: number): Promise<PaidOrder[]>
+  all(): Promise<PaidOrder[]>
   byShift(shiftId: string): Promise<PaidOrder[]>
   nextSequence(deviceCode: string, date: string): Promise<number>
   markSynced(orderIds: string[]): Promise<void>
@@ -65,7 +66,9 @@ export interface OrderRepository {
 
 export interface ShiftRepository {
   current(deviceId: string): Promise<Shift | null>
+  all(): Promise<Shift[]>
   open(shift: Shift, outbox: OutboxEntry): Promise<void>
+  updateOpeningCash(shiftId: string, openingCash: number): Promise<void>
   close(shift: Shift, outbox: OutboxEntry): Promise<void>
 }
 

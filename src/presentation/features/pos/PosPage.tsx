@@ -15,8 +15,9 @@ import { useCartStore } from '../../stores/cart-store'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useSavedOrdersStore, type SavedOrder } from '../../stores/saved-orders-store'
+import { useTaxStore } from '../../stores/tax-store'
 import { container } from '@/di/container'
-import { calculateTotals, isPriceChanged, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
+import { calculateTotalsWithTaxes, isPriceChanged, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
 import { channelLabel, orderTypeLabel, type OrderLine, type OrderType } from '@/domain/entities/order'
 import { addonsForItem, type MenuItem } from '@/domain/entities/menu'
@@ -74,6 +75,12 @@ export function PosPage() {
   const cashier = useCashierStore((s) => s.cashier)
   const cart = useCartStore()
   const savedStore = useSavedOrdersStore()
+  const taxRules = useTaxStore((s) => s.rules)
+  const ensureTaxesSeeded = useTaxStore((s) => s.ensureSeeded)
+
+  useEffect(() => {
+    if (menu.length > 0) ensureTaxesSeeded(menu.map((m) => m.id))
+  }, [menu, ensureTaxesSeeded])
 
   const channels = activeChannels(payment).map((v) => ({ value: v, label: channelLabel[v] }))
   const orderTypes = allOrderTypes.filter((o) => o.value !== 'online' || channels.length > 0 || cart.orderType === 'online')
@@ -150,7 +157,7 @@ export function PosPage() {
   }, [menu, tab, favoriteIds, cat, q])
 
   const tintOf = (categoryId: string) => tints[Math.max(0, categories.findIndex((x) => x.id === categoryId)) % tints.length]
-  const totals = calculateTotals(cart.lines, settings, cart.orderType, cart.orderDiscount)
+  const totals = calculateTotalsWithTaxes(cart.lines, settings.roundTo100, cart.orderType, cart.orderDiscount, taxRules)
   const itemsTotal = totals.subtotal + totals.discount
   const totalQty = cart.lines.reduce((s, l) => s + l.qty, 0)
   const online = cart.orderType === 'online'
@@ -669,13 +676,31 @@ export function PosPage() {
                 <span>−{formatRupiah(totals.discount)}</span>
               </div>
             )}
-            {settings.serviceOn && !online && (
-              <Row label={`Service charge ${settings.servicePct}%`} value={formatRupiah(totals.serviceCharge)} />
+            {online && totalQty > 0 ? (
+              <div className="flex justify-between text-ink-muted italic">
+                <span>Pajak &amp; layanan</span>
+                <span>Bebas pajak (Ojek online)</span>
+              </div>
+            ) : (
+              totals.taxBreakdown.map((tb) =>
+                tb.included ? (
+                  <div key={tb.taxId} className="flex justify-between text-ink-muted">
+                    <span>
+                      {tb.name} {tb.pct}% (termasuk)
+                    </span>
+                    <span>{formatRupiah(tb.amount)}</span>
+                  </div>
+                ) : (
+                  <Row key={tb.taxId} label={`${tb.name} ${tb.pct}%`} value={formatRupiah(tb.amount)} />
+                ),
+              )
             )}
-            {settings.taxOn && !settings.priceIncludesTax && (
-              <Row label={`${settings.taxType} ${settings.taxPct}%`} value={formatRupiah(totals.tax)} />
+            {totals.rounding !== 0 && (
+              <Row
+                label="Pembulatan Rp100"
+                value={`${totals.rounding > 0 ? '+' : '−'}${formatRupiah(Math.abs(totals.rounding))}`}
+              />
             )}
-            {totals.rounding !== 0 && <Row label="Pembulatan" value={formatRupiah(totals.rounding)} />}
           </div>
         )}
 

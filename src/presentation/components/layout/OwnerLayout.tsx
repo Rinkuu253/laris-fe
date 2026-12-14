@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo } from '../brand/Logo'
 import { Icon } from '../ui'
 import { cn } from '@/core/lib/cn'
@@ -8,21 +8,27 @@ import { useCashierStore } from '../../stores/cashier-store'
 import { canAccessAdminRoute, canEditReceiptSettings } from '@/domain/entities/employee'
 import { useT } from '../../i18n/useT'
 import { Topbar } from './Topbar'
-import { ownerNav } from './owner-nav'
+import { groupForPath, ownerNavTree, type OwnerNavGroup } from './owner-nav'
 import { PosDrawer } from '../../features/pos/PosDrawer'
 
 /**
  * Kerangka halaman kelola (/admin/*):
- * - PC (lg+): sidebar gelap tetap di kiri (difilter sesuai peran Pemilik/Supervisor/Kasir).
+ * - PC (lg+): sidebar gelap tetap di kiri dengan grup accordion 1-grup-aktif (Laporan, Produk, Layanan).
  * - Tablet / layar < lg: drawer gelap lewat tombol ☰ di Topbar, agar tabel & form mendapat lebar penuh 100%.
  */
 export function OwnerLayout() {
   const tenant = useSessionStore((s) => s.auth?.tenant)
   const role = useCashierStore((s) => s.cashier?.role)
   const t = useT()
+  const location = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [openGroup, setOpenGroup] = useState<OwnerNavGroup['id'] | null>(() => groupForPath(location.pathname) ?? 'reports')
 
-  const allowedNav = ownerNav.filter((n) => canAccessAdminRoute(role, n.to))
+  const currentPath = location.pathname.replace(/\/$/, '') || '/admin'
+
+  const toggleGroup = (id: OwnerNavGroup['id']) => {
+    setOpenGroup((cur) => (cur === id ? null : id))
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-page lg:flex-row">
@@ -38,32 +44,87 @@ export function OwnerLayout() {
             {t('nav.section.manage')}
           </span>
           <div className="flex flex-col gap-1">
-            {allowedNav.map((n) => {
-              const printerOnly = n.to === '/admin/struk' && !canEditReceiptSettings(role)
-              return (
-                <NavLink
-                  key={n.to}
-                  to={n.to}
-                  end
-                  className={({ isActive }) =>
-                    cn(
-                      'flex h-11 items-center justify-between gap-2 rounded-control px-3 text-[15px] font-semibold no-underline',
-                      isActive
-                        ? 'bg-core text-white'
-                        : 'text-on-brand-surface hover:bg-white/7 hover:text-white active:bg-white/7',
-                    )
-                  }
-                >
-                  <span className="flex min-w-0 items-center gap-3">
-                    <Icon name={n.icon} className="flex-none" />
-                    <span className="truncate">{t(n.label)}</span>
-                  </span>
-                  {printerOnly && (
-                    <span className="flex-none rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-core-on-surface">
-                      Printer
+            {ownerNavTree.map((node) => {
+              if (node.kind === 'item') {
+                if (!canAccessAdminRoute(role, node.to)) return null
+                const printerOnly = node.to === '/admin/struk' && !canEditReceiptSettings(role)
+                return (
+                  <NavLink
+                    key={node.to}
+                    to={node.to}
+                    end
+                    className={({ isActive }) =>
+                      cn(
+                        'flex h-10 items-center justify-between gap-2 rounded-control px-3 text-[14px] font-semibold no-underline transition',
+                        isActive
+                          ? 'bg-core font-bold text-white'
+                          : 'text-on-brand-surface hover:bg-white/7 hover:text-white active:bg-white/7',
+                      )
+                    }
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon name={node.icon} size={17} className="flex-none" />
+                      <span className="truncate">{t(node.label)}</span>
                     </span>
+                    {printerOnly && (
+                      <span className="flex-none rounded bg-white/10 px-1.5 py-0.5 text-[10px] font-bold text-core-on-surface">
+                        Printer
+                      </span>
+                    )}
+                  </NavLink>
+                )
+              }
+
+              const visibleChildren = node.children.filter((ch) => canAccessAdminRoute(role, ch.to))
+              if (visibleChildren.length === 0) return null
+              const hasActiveChild = visibleChildren.some((ch) => ch.to === currentPath)
+              const isOpen = openGroup === node.id
+
+              return (
+                <div key={node.id} className="flex flex-col gap-0.5">
+                  <button
+                    type="button"
+                    aria-expanded={isOpen}
+                    onClick={() => toggleGroup(node.id)}
+                    className={cn(
+                      'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                      hasActiveChild
+                        ? 'bg-white/10 font-bold text-core-on-surface'
+                        : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/7 hover:text-white',
+                    )}
+                  >
+                    <span className="flex min-w-0 items-center gap-3">
+                      <Icon name={node.icon} size={17} className="flex-none" />
+                      <span className="truncate">{t(node.label)}</span>
+                    </span>
+                    <Icon
+                      name="chevronDown"
+                      size={15}
+                      className={cn('flex-none transition-transform', isOpen && 'rotate-180')}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="flex flex-col gap-0.5 py-0.5 pr-1 pl-8">
+                      {visibleChildren.map((ch) => (
+                        <NavLink
+                          key={ch.to}
+                          to={ch.to}
+                          end
+                          className={({ isActive }) =>
+                            cn(
+                              'flex h-9 items-center rounded-control px-3 text-[13px] no-underline transition',
+                              isActive
+                                ? 'bg-core font-bold text-white'
+                                : 'font-medium text-on-brand-surface-muted hover:bg-white/10 hover:text-white',
+                            )
+                          }
+                        >
+                          <span className="truncate">{t(ch.label)}</span>
+                        </NavLink>
+                      ))}
+                    </div>
                   )}
-                </NavLink>
+                </div>
               )
             })}
           </div>

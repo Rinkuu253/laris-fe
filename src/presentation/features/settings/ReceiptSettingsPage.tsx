@@ -5,12 +5,14 @@ import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { usePrinterStore } from '../../stores/printer-store'
 import { useCashierStore } from '../../stores/cashier-store'
+import { useTaxStore } from '../../stores/tax-store'
 import { canEditReceiptSettings, roleLabel } from '@/domain/entities/employee'
 import { container } from '@/di/container'
 import { defaultReceiptSettings, receiptSettingsSchema, type ReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile, type OutletProfile } from '@/domain/entities/outlet-profile'
 import { buildReceipt } from '@/domain/usecases/build-receipt'
-import { calculateTotals } from '@/domain/usecases/calculate-totals'
+import { calculateTotalsWithTaxes } from '@/domain/usecases/calculate-totals'
+import type { TaxRule } from '@/domain/entities/tax'
 import type { OrderLine, PaidOrder } from '@/domain/entities/order'
 import type { BluetoothTransport, PrinterKind, SystemPrintMode, SystemPrinter } from '@/domain/services/printer'
 import { errorMessage, isAppError } from '@/core/lib/result'
@@ -23,12 +25,13 @@ const sampleLines: OrderLine[] = [
   { id: '3', menuItemId: 'm6', isCustom: false, name: 'Croissant Butter', unitPrice: 22000, menuPrice: 22000, qty: 1, note: null, addons: [], discount: { discountId: 'd', name: 'Happy hour', kind: 'amount', value: 5000, maxAmount: null } },
 ]
 
-function sampleOrder(s: ReceiptSettings): PaidOrder {
-  const t = calculateTotals(sampleLines, s)
+function sampleOrder(s: ReceiptSettings, taxRules: TaxRule[]): PaidOrder {
+  const sampleRules = taxRules.map((r) => ({ ...r, productIds: [...r.productIds, 'm1', 'm6', 'manual'] }))
+  const { taxBreakdown, taxIncluded, ...t } = calculateTotalsWithTaxes(sampleLines, s.roundTo100, 'dine_in', null, sampleRules)
   const now = toLocalIso()
   return {
     id: 'x', number: 'KSR1-20261129-0043', deviceId: 'd', shiftId: 's', employeeId: 'e', employeeName: 'Rina', orderType: 'dine_in', channel: null, table: null,
-    lines: sampleLines, ...t, taxIncluded: s.taxOn && s.priceIncludesTax, createdAt: now, paidAt: now, syncStatus: 'local',
+    lines: sampleLines, ...t, taxBreakdown, taxIncluded, createdAt: now, paidAt: now, syncStatus: 'local',
     payments: [{ id: 'p', method: 'cash', amount: t.total, received: Math.ceil(t.total / 50000) * 50000, change: Math.ceil(t.total / 50000) * 50000 - t.total, reference: null }],
   }
 }
@@ -43,6 +46,7 @@ export function ReceiptSettingsPage() {
   const [printerMsg, setPrinterMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const printer = usePrinterStore()
   const cashier = useCashierStore((st) => st.cashier)
+  const taxRules = useTaxStore((st) => st.rules)
   const fullAccess = canEditReceiptSettings(cashier?.role)
   const t = useT()
   const te = useTErr()
@@ -61,7 +65,7 @@ export function ReceiptSettingsPage() {
   }, [])
 
   const set = <K extends keyof ReceiptSettings>(k: K, v: ReceiptSettings[K]) => setS((x) => ({ ...x, [k]: v }))
-  const preview = useMemo(() => buildReceipt(sampleOrder(s), s, outlet), [s, outlet])
+  const preview = useMemo(() => buildReceipt(sampleOrder(s, taxRules), s, outlet), [s, outlet, taxRules])
 
   const save = async () => {
     const r = receiptSettingsSchema.safeParse(s)
@@ -188,21 +192,6 @@ export function ReceiptSettingsPage() {
                 <CardTitle>{t('rcp.texts')}</CardTitle>
                 <TextAreaField label={t('rcp.header')} value={s.header} onChange={(e) => set('header', e.target.value)} maxLength={128} />
                 <TextAreaField label={t('rcp.footer')} value={s.footer} onChange={(e) => set('footer', e.target.value)} maxLength={160} hint={t('rcp.footerHint')} />
-              </Card>
-              <Card className="flex flex-col gap-4">
-                <CardTitle>{t('rcp.charges')}</CardTitle>
-                <Switch label={t('rcp.service')} checked={s.serviceOn} onChange={(v) => set('serviceOn', v)} />
-                {s.serviceOn && <PercentField label={t('rcp.servicePct')} value={s.servicePct} onChange={(v) => set('servicePct', v)} />}
-                <Switch label={t('rcp.tax')} checked={s.taxOn} onChange={(v) => set('taxOn', v)} />
-                {s.taxOn && (
-                  <div className="flex flex-wrap items-end gap-4">
-                    <Segmented label={t('rcp.taxType')} value={s.taxType} options={[{ value: 'PB1', label: 'PB1' }, { value: 'PPN', label: 'PPN' }]} onChange={(v) => set('taxType', v)} />
-                    <PercentField label={t('rcp.taxPct')} value={s.taxPct} onChange={(v) => set('taxPct', v)} />
-                  </div>
-                )}
-                {s.taxOn && <Switch label={t('rcp.taxIncluded')} checked={s.priceIncludesTax} onChange={(v) => set('priceIncludesTax', v)} />}
-                <Switch label={t('rcp.round')} checked={s.roundTo100} onChange={(v) => set('roundTo100', v)} />
-                <p className="m-0 text-[13px] text-ink-muted">{t('rcp.order')}</p>
               </Card>
               <Card className="flex flex-col gap-3">
                 <CardTitle>{t('rcp.show')}</CardTitle>
@@ -340,17 +329,5 @@ function StatusBox({ text }: { text: string }) {
     <div role="status" className="rounded-control bg-success-soft px-3.5 py-3 text-sm font-semibold text-success">
       {text}
     </div>
-  )
-}
-
-function PercentField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
-  return (
-    <TextField
-      wrapperClassName="w-40"
-      label={`${label} (%)`}
-      inputMode="decimal"
-      value={String(value)}
-      onChange={(e) => onChange(Math.min(30, Math.max(0, parseFloat(e.target.value.replace(',', '.')) || 0)))}
-    />
   )
 }

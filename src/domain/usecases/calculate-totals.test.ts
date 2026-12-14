@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { calculateTotals, lineTotal } from './calculate-totals'
+import { calculateTotals, calculateTotalsWithTaxes, lineTotal } from './calculate-totals'
 import type { OrderLine } from '../entities/order'
+import type { TaxRule } from '../entities/tax'
 
 const line = (unitPrice: number, qty: number, addons: number[] = []): OrderLine => ({
   id: String(Math.random()),
@@ -80,5 +81,45 @@ describe('diskon', () => {
   it('potongan tidak melebihi jumlah pesanan', () => {
     const t = calculateTotals([line(10000, 1)], plain, 'dine_in', amt(50000))
     expect(t).toMatchObject({ discount: 10000, subtotal: 0, total: 0 })
+  })
+})
+
+describe('calculateTotalsWithTaxes (1 pintu Produk -> Pajak)', () => {
+  const rules: TaxRule[] = [
+    { id: 't-svc', name: 'Service', pct: 5, nature: 'exclusive', active: true, productIds: ['m', 'manual'] },
+    { id: 't-pb1', name: 'PB1', pct: 10, nature: 'exclusive', active: true, productIds: ['m'] },
+  ]
+
+  it('menghitung Service 5% dan PB1 10% secara paralel setelah diskon', () => {
+    const t = calculateTotalsWithTaxes([line(100000, 1)], false, 'dine_in', null, rules)
+    expect(t.serviceCharge).toBe(5000)
+    expect(t.tax).toBe(10000)
+    expect(t.total).toBe(115000)
+    expect(t.taxBreakdown).toHaveLength(2)
+  })
+
+  it('hanya mengenakan pajak pada produk yang dicentang (termasuk Tagihan tambahan)', () => {
+    const manualLine: OrderLine = { ...line(20000, 1), menuItemId: null, isCustom: true }
+    const t = calculateTotalsWithTaxes([manualLine], false, 'take_away', null, rules)
+    // Hanya Service 5% yang punya 'manual'; PB1 tidak punya 'manual'
+    expect(t.serviceCharge).toBe(1000)
+    expect(t.tax).toBe(0)
+    expect(t.total).toBe(21000)
+  })
+
+  it('pesanan Ojek online otomatis bebas pajak dan service', () => {
+    const t = calculateTotalsWithTaxes([line(100000, 1)], true, 'online', null, rules)
+    expect(t.serviceCharge).toBe(0)
+    expect(t.tax).toBe(0)
+    expect(t.taxBreakdown).toHaveLength(0)
+    expect(t.total).toBe(100000)
+  })
+
+  it('pembulatan Rp100 diterapkan di akhir setelah pajak', () => {
+    const t = calculateTotalsWithTaxes([line(10333, 1)], true, 'dine_in', null, [rules[1]])
+    // 10333 + 10% (1033) = 11366 -> bulat ke 11400
+    expect(t.tax).toBe(1033)
+    expect(t.total).toBe(11400)
+    expect(t.rounding).toBe(34)
   })
 })

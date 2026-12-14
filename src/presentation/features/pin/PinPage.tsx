@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { LogoMark } from '../../components/brand/Logo'
-import { Button, Card, Icon, MoneyField, Pill, keypadKeyClass } from '../../components/ui'
+import { Card, Icon, Pill, keypadKeyClass } from '../../components/ui'
 import { SyncBadge } from '../../components/layout/SyncBadge'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
@@ -38,9 +38,6 @@ export function PinPage() {
   const [pin, setPin] = useState('')
   const [checking, setChecking] = useState(false)
   const [wrong, setWrong] = useState(false)
-  const [needShift, setNeedShift] = useState(false)
-  const [openingCash, setOpeningCash] = useState(200_000)
-  const [opening, setOpening] = useState(false)
 
   const sel = employees.find((e) => e.id === selId) ?? employees[0]
   const locked = cashier.lockedUntil > now.getTime()
@@ -71,7 +68,12 @@ export function PinPage() {
     if (current) {
       cashier.setShift(current.id, current.openedAt)
       navigate('/kasir', { replace: true })
-    } else setNeedShift(true)
+    } else if (device) {
+      // Modal kas awal dipindah ke halaman Rekap Kas; buka shift otomatis dengan modal awal Rp0 (dapat diubah di Rekap Kas).
+      const opened = await openShift(container().shifts, { employeeId: sel.id, deviceId: device.id, openingCash: 0 })
+      cashier.setShift(opened.id, opened.openedAt)
+      navigate('/kasir', { replace: true })
+    }
   }
 
   const press = (d: string) => {
@@ -83,15 +85,6 @@ export function PinPage() {
     if (next.length === 4) void submit(next)
   }
 
-  const startShift = async () => {
-    if (!device || !sel) return
-    setOpening(true)
-    const s = await openShift(container().shifts, { employeeId: sel.id, deviceId: device.id, openingCash })
-    cashier.setShift(s.id, s.openedAt)
-    setOpening(false)
-    navigate('/kasir', { replace: true })
-  }
-
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del']
 
   // Keyboard fisik (tablet dengan keyboard/numpad) tetap bisa dipakai.
@@ -100,7 +93,6 @@ export function PinPage() {
     pressRef.current = press
   })
   useEffect(() => {
-    if (needShift) return
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (/^\d$/.test(e.key)) pressRef.current(e.key)
@@ -109,7 +101,7 @@ export function PinPage() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [needShift])
+  }, [])
 
   return (
     <div className="flex min-h-dvh flex-col bg-page">
@@ -159,7 +151,6 @@ export function PinPage() {
                   onClick={() => {
                     setSelId(e.id)
                     setPin('')
-                    setNeedShift(false)
                     setWrong(false)
                   }}
                 />
@@ -172,63 +163,36 @@ export function PinPage() {
         </section>
 
         <Card className="flex min-w-0 flex-[0_1_380px] flex-col gap-5 p-7">
-          {!needShift ? (
-            <>
-              <div className="flex flex-col items-center gap-1.5 text-center">
-                <span className="text-sm text-ink-muted">PIN untuk</span>
-                <span className="text-[22px] font-extrabold">{sel?.name ?? '-'}</span>
-              </div>
-              <div className="flex justify-center gap-4" aria-label={`${pin.length} dari 4 digit terisi`} role="status">
-                {[0, 1, 2, 3].map((i) => (
-                  <span key={i} className={cn('size-[18px] rounded-full border-2', wrong ? 'border-danger' : 'border-brand', i < pin.length && 'bg-brand')} />
-                ))}
-              </div>
-              <div className="grid grid-cols-3 gap-3">
-                {keys.map((k) => (
-                  <button
-                    key={k}
-                    type="button"
-                    disabled={locked || checking || !sel}
-                    aria-label={k === 'C' ? 'Hapus semua' : k === 'del' ? 'Hapus satu digit' : `Angka ${k}`}
-                    onClick={() => (k === 'C' ? setPin('') : k === 'del' ? setPin(pin.slice(0, -1)) : press(k))}
-                    className={cn(keypadKeyClass, 'h-16 text-2xl md:h-[72px]', /\d/.test(k) ? 'bg-page text-ink' : 'bg-card text-[15px] text-ink-soft')}
-                  >
-                    {k === 'C' ? 'Hapus' : k === 'del' ? <Icon name="backspace" size={22} /> : k}
-                  </button>
-                ))}
-              </div>
-              <p className={cn('m-0 text-center text-[13px]', wrong || locked ? 'font-semibold text-danger' : 'text-ink-muted')} role="alert">
-                {locked
-                  ? `Perangkat terkunci sampai ${clock(new Date(cashier.lockedUntil))}.`
-                  : wrong
-                    ? `PIN salah. Sisa ${5 - cashier.failedAttempts} percobaan.`
-                    : 'Salah 5 kali, perangkat terkunci 5 menit.'}
-              </p>
-            </>
-          ) : (
-            <>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-[13px] font-semibold text-brand">PIN benar</span>
-                <h2 className="m-0 text-2xl font-extrabold">Halo, {sel?.name}. Buka shift?</h2>
-                <p className="m-0 text-sm leading-normal text-ink-muted">Belum ada shift terbuka di perangkat ini. Hitung uang di laci, lalu isi modal awal.</p>
-              </div>
-              <MoneyField label="Modal kas awal" value={openingCash} onValueChange={setOpeningCash} />
-              <Button size="lg" block onClick={startShift} loading={opening}>
-                Buka shift dan mulai
-              </Button>
-              <Button
-                variant="secondary"
-                size="lg"
-                onClick={() => {
-                  cashier.lock()
-                  setNeedShift(false)
-                  setPin('')
-                }}
+          <div className="flex flex-col items-center gap-1.5 text-center">
+            <span className="text-sm text-ink-muted">PIN untuk</span>
+            <span className="text-[22px] font-extrabold">{sel?.name ?? '-'}</span>
+          </div>
+          <div className="flex justify-center gap-4" aria-label={`${pin.length} dari 4 digit terisi`} role="status">
+            {[0, 1, 2, 3].map((i) => (
+              <span key={i} className={cn('size-[18px] rounded-full border-2', wrong ? 'border-danger' : 'border-brand', i < pin.length && 'bg-brand')} />
+            ))}
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            {keys.map((k) => (
+              <button
+                key={k}
+                type="button"
+                disabled={locked || checking || !sel}
+                aria-label={k === 'C' ? 'Hapus semua' : k === 'del' ? 'Hapus satu digit' : `Angka ${k}`}
+                onClick={() => (k === 'C' ? setPin('') : k === 'del' ? setPin(pin.slice(0, -1)) : press(k))}
+                className={cn(keypadKeyClass, 'h-16 text-2xl md:h-[72px]', /\d/.test(k) ? 'bg-page text-ink' : 'bg-card text-[15px] text-ink-soft')}
               >
-                Bukan saya
-              </Button>
-            </>
-          )}
+                {k === 'C' ? 'Hapus' : k === 'del' ? <Icon name="backspace" size={22} /> : k}
+              </button>
+            ))}
+          </div>
+          <p className={cn('m-0 text-center text-[13px]', wrong || locked ? 'font-semibold text-danger' : 'text-ink-muted')} role="alert">
+            {locked
+              ? `Perangkat terkunci sampai ${clock(new Date(cashier.lockedUntil))}.`
+              : wrong
+                ? `PIN salah. Sisa ${5 - cashier.failedAttempts} percobaan.`
+                : 'Salah 5 kali, perangkat terkunci 5 menit.'}
+          </p>
         </Card>
       </main>
     </div>

@@ -9,8 +9,9 @@ import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { usePrinterStore } from '../../stores/printer-store'
 import { useSyncStore } from '../../stores/sync-store'
+import { useTaxStore } from '../../stores/tax-store'
 import { container } from '@/di/container'
-import { calculateTotals, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
+import { calculateTotalsWithTaxes, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
 import { defaultMemberSettings } from '@/domain/entities/member'
@@ -41,6 +42,7 @@ export function PaymentPage() {
   const memberSettings = useLiveQuery(() => c.members.settings(), []) ?? defaultMemberSettings
   const outlet = useLiveQuery(() => c.catalog.outletProfile(), []) ?? defaultOutletProfile()
   const cart = useCartStore()
+  const taxRules = useTaxStore((s) => s.rules)
   const { cashier, shiftId } = useCashierStore()
   const device = useSessionStore((s) => s.device)
   const printer = usePrinterStore()
@@ -63,7 +65,7 @@ export function PaymentPage() {
   const [paid, setPaid] = useState<PaidOrder | null>(null)
   const [printState, setPrintState] = useState<{ ok: boolean; count: number; message?: string }>({ ok: true, count: 0 })
 
-  const totals = calculateTotals(cart.lines, settings, cart.orderType, cart.orderDiscount)
+  const totals = calculateTotalsWithTaxes(cart.lines, settings.roundTo100, cart.orderType, cart.orderDiscount, taxRules)
   const received = receivedInput ?? totals.total
   const check = checkPayment(method, totals.total, received)
   const quick = useMemo(() => quickCashOptions(totals.total), [totals.total])
@@ -114,6 +116,7 @@ export function PaymentPage() {
         received: method === 'cash' ? received : totals.total,
         reference: method === 'cash' ? null : method === 'edc' ? edcReference(bank, reference) : reference,
         settings,
+        taxRules,
         device,
         shiftId,
         employee: cashier,
@@ -204,8 +207,25 @@ export function PaymentPage() {
               <span>−{formatRupiah(totals.discount)}</span>
             </div>
           )}
-          {settings.serviceOn && !online && <SumRow label={`Service charge ${settings.servicePct}%`} value={totals.serviceCharge} />}
-          {settings.taxOn && !settings.priceIncludesTax && <SumRow label={`${settings.taxType} ${settings.taxPct}%`} value={totals.tax} />}
+          {online ? (
+            <div className="flex justify-between text-xs text-ink-muted italic">
+              <span>Pajak &amp; layanan</span>
+              <span>Bebas pajak (Ojek online)</span>
+            </div>
+          ) : (
+            totals.taxBreakdown.map((tb) =>
+              tb.included ? (
+                <div key={tb.taxId} className="flex justify-between text-xs text-ink-muted">
+                  <span>
+                    {tb.name} {tb.pct}% (termasuk)
+                  </span>
+                  <span>{formatRupiah(tb.amount)}</span>
+                </div>
+              ) : (
+                <SumRow key={tb.taxId} label={`${tb.name} ${tb.pct}%`} value={tb.amount} />
+              ),
+            )
+          )}
           {totals.rounding !== 0 && <SumRow label="Pembulatan" value={totals.rounding} />}
           <div className="flex items-baseline justify-between pt-2">
             <span className="text-base font-bold">Total tagihan</span>

@@ -1,0 +1,199 @@
+import { useMemo, useState } from 'react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Button, Card, Icon } from '../../components/ui'
+import { DateRangePicker } from '../../components/ui/DateRangePicker'
+import { container } from '@/di/container'
+import { lineTotal } from '@/domain/usecases/calculate-totals'
+import { formatRupiah } from '@/core/lib/money'
+import { isoDate } from '@/core/lib/date'
+import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
+import { downloadCsv } from './csv'
+
+interface CategoryRow {
+  id: string
+  name: string
+  sold: number
+  gross: number
+  service: number
+  tax: number
+  sales: number
+}
+
+/**
+ * Laporan > Penjualan Per Kategori:
+ * - Filter rentang tanggal & dropdown kategori + 5 kartu KPI terkunci di atas
+ * - Hanya bagian tabel yang di-scroll dengan header kolom menempel
+ * - Termasuk baris Transaksi Manual dari item custom / tab Manual
+ */
+export function CategorySalesReportPage() {
+  const c = container()
+  const { from, to } = useReportDateStore()
+  const [catFilter, setCatFilter] = useState('all')
+
+  const ordersRaw = useLiveQuery(() => c.orders.all(), [])
+  const categoriesRaw = useLiveQuery(() => c.catalog.categories(), [])
+  const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
+
+  const rows = useMemo<CategoryRow[]>(() => {
+    const orders = (ordersRaw ?? []).filter((o) => {
+      const d = isoDate(new Date(o.paidAt))
+      return d >= from && d <= to
+    })
+    const cats = categoriesRaw ?? []
+    const menu = menuRaw ?? []
+    const menuCatMap = new Map(menu.map((m) => [m.id, m.categoryId]))
+    const catNameMap = new Map(cats.map((ct) => [ct.id, ct.name]))
+
+    const bucket = new Map<string, CategoryRow>()
+    const ensure = (id: string, name: string) => {
+      let row = bucket.get(id)
+      if (!row) {
+        row = { id, name, sold: 0, gross: 0, service: 0, tax: 0, sales: 0 }
+        bucket.set(id, row)
+      }
+      return row
+    }
+
+    for (const o of orders) {
+      const orderLineGross = o.lines.reduce((s, l) => s + lineTotal(l), 0)
+      for (const l of o.lines) {
+        const lt = lineTotal(l)
+        const share = orderLineGross > 0 ? lt / orderLineGross : 0
+        const isManual = l.isCustom || !l.menuItemId
+        const catId = isManual ? 'manual' : (menuCatMap.get(l.menuItemId!) ?? 'uncategorized')
+        const catLabel = isManual ? 'Transaksi Manual' : (catNameMap.get(catId) ?? 'Lainnya')
+        const row = ensure(catId, catLabel)
+        const svcPart = Math.round(o.serviceCharge * share)
+        const taxPart = Math.round((o.taxIncluded ? 0 : o.tax) * share)
+        row.sold += l.qty
+        row.gross += lt
+        row.service += svcPart
+        row.tax += taxPart
+        row.sales += lt + svcPart + taxPart
+      }
+    }
+
+    return [...bucket.values()].sort((a, b) => {
+      if (a.id === 'manual') return -1
+      if (b.id === 'manual') return 1
+      return b.sales - a.sales
+    })
+  }, [ordersRaw, categoriesRaw, menuRaw, from, to])
+
+  const filtered = useMemo(
+    () => (catFilter === 'all' ? rows : rows.filter((r) => r.id === catFilter)),
+    [rows, catFilter],
+  )
+
+  const totals = useMemo(
+    () =>
+      filtered.reduce(
+        (acc, r) => ({
+          sold: acc.sold + r.sold,
+          gross: acc.gross + r.gross,
+          service: acc.service + r.service,
+          tax: acc.tax + r.tax,
+          sales: acc.sales + r.sales,
+        }),
+        { sold: 0, gross: 0, service: 0, tax: 0, sales: 0 },
+      ),
+    [filtered],
+  )
+
+  const handleExport = () => {
+    downloadCsv(
+      `penjualan-per-kategori_${from}_${to}.csv`,
+      ['Kategori', 'Terjual', 'Penjualan Kotor', 'Biaya Layanan', 'Pajak', 'Penjualan'],
+      filtered.map((r) => [r.name, r.sold, r.gross, r.service, r.tax, r.sales]),
+    )
+  }
+
+  return (
+    <div className="mx-auto flex max-w-[1200px] flex-col gap-3.5 md:h-[calc(100dvh-56px-48px)] md:overflow-hidden lg:h-[calc(100dvh-64px-64px)]">
+      <header className="flex flex-none flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="m-0 text-xl font-extrabold tracking-tight md:text-2xl">Penjualan Per Kategori</h1>
+          <span className="text-xs text-ink-muted">
+            {formatRangeReadable(from, to)} · Rincian produk terjual, penjualan kotor, biaya layanan, dan pajak per kategori.
+          </span>
+        </div>
+        <Button variant="secondary" size="sm" onClick={handleExport} disabled={filtered.length === 0}>
+          <Icon name="download" size={15} /> Export
+        </Button>
+      </header>
+
+      {/* Filter Bar (terkunci di atas) */}
+      <div className="flex flex-none flex-wrap items-center gap-2.5">
+        <DateRangePicker />
+        <select
+          aria-label="Pilih kategori"
+          value={catFilter}
+          onChange={(e) => setCatFilter(e.target.value)}
+          className="h-10 cursor-pointer rounded-control border border-line bg-card px-3 text-xs font-semibold text-ink outline-none focus:border-brand"
+        >
+          <option value="all">Semua Kategori</option>
+          {rows.map((r) => (
+            <option key={r.id} value={r.id}>
+              {r.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* 5 KPI Strip (terkunci di atas) */}
+      <div className="grid flex-none grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        <MiniKpi label="Produk Terjual" value={totals.sold.toLocaleString('id-ID')} />
+        <MiniKpi label="Total Penjualan Kotor" value={formatRupiah(totals.gross)} />
+        <MiniKpi label="Total Biaya Layanan" value={formatRupiah(totals.service)} />
+        <MiniKpi label="Total Pajak" value={formatRupiah(totals.tax)} />
+        <MiniKpi label="Total Penjualan" value={formatRupiah(totals.sales)} highlight />
+      </div>
+
+      {/* Tabel (hanya bagian ini yang di-scroll) */}
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[680px] border-collapse text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">Kategori</th>
+              <th className="px-3 py-3 text-right font-bold">Terjual</th>
+              <th className="px-3 py-3 text-right font-bold">Penjualan Kotor</th>
+              <th className="px-3 py-3 text-right font-bold">Biaya Layanan</th>
+              <th className="px-3 py-3 text-right font-bold">Pajak</th>
+              <th className="px-4 py-3 text-right font-bold">Penjualan</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line-soft">
+            {filtered.map((r) => (
+              <tr key={r.id}>
+                <td className="px-4 py-3 font-bold text-ink">{r.name}</td>
+                <td className="px-3 py-3 text-right font-semibold text-ink">{r.sold.toLocaleString('id-ID')}</td>
+                <td className="px-3 py-3 text-right text-ink-soft">{formatRupiah(r.gross)}</td>
+                <td className="px-3 py-3 text-right text-ink-soft">{formatRupiah(r.service)}</td>
+                <td className="px-3 py-3 text-right text-ink-soft">{formatRupiah(r.tax)}</td>
+                <td className="px-4 py-3 text-right font-extrabold text-ink">{formatRupiah(r.sales)}</td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={6} className="px-4 py-10 text-center text-sm text-ink-muted">
+                  Belum ada penjualan pada rentang tanggal ini.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </Card>
+    </div>
+  )
+}
+
+function MiniKpi({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
+  return (
+    <Card className="px-3.5 py-2.5">
+      <div className="text-[11px] font-semibold text-ink-muted">{label}</div>
+      <div className={highlight ? 'mt-0.5 text-base font-extrabold text-brand' : 'mt-0.5 text-base font-extrabold text-ink'}>
+        {value}
+      </div>
+    </Card>
+  )
+}
