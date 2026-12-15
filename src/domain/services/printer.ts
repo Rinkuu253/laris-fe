@@ -27,8 +27,8 @@ export interface ThermalBluetoothPrinter extends ReceiptPrinter {
 }
 
 export type ReceiptLine =
-  | { kind: 'text'; text: string; align?: 'left' | 'center' | 'right'; bold?: boolean; big?: boolean }
-  | { kind: 'pair'; left: string; right: string; bold?: boolean }
+  | { kind: 'text'; text: string; align?: 'left' | 'center' | 'right'; bold?: boolean; big?: boolean; tall?: boolean }
+  | { kind: 'pair'; left: string; right: string; bold?: boolean; tall?: boolean }
   | { kind: 'divider' }
   | { kind: 'feed'; lines: number }
 

@@ -49,9 +49,19 @@ type OutletLines = Pick<OutletProfile, 'name' | 'address' | 'phone' | 'social' |
 /** Kepala struk: identitas outlet (dari Profil outlet) lalu teks header (dari pengaturan struk). */
 export function receiptHeader(outlet: OutletLines, header: string, width = COLS_58): ReceiptLine[] {
   const L: ReceiptLine[] = []
-  const center = (t: string, bold = false, big = false) =>
-    wrapText(t, width).forEach((x) => L.push({ kind: 'text', text: x, align: 'center', bold, big }))
-  center(outlet.name.toUpperCase(), true, true)
+  const center = (t: string, opts?: { bold?: boolean; big?: boolean; tall?: boolean }) => {
+    const maxW = opts?.big ? Math.floor(width / 2) : width
+    wrapText(t, maxW).forEach((x) =>
+      L.push({ kind: 'text', text: x, align: 'center', bold: opts?.bold, big: opts?.big, tall: opts?.tall }),
+    )
+  }
+  const title = outlet.name.trim().toUpperCase()
+  // Nama <= 16 huruf pakai 2x lebar+tinggi; nama > 16 huruf pakai 2x tinggi (tetap 32 kolom) agar tidak terpotong!
+  if (title.length <= Math.floor(width / 2)) {
+    center(title, { bold: true, big: true })
+  } else {
+    center(title, { bold: true, tall: true })
+  }
   if (outlet.address) center(outlet.address)
   const contact = contactLine(outlet)
   if (contact) center(contact)
@@ -103,7 +113,9 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
     if (order.tax && !order.taxIncluded) L.push({ kind: 'pair', left: `${s.taxType} ${s.taxPct}%`, right: formatPlain(order.tax) })
   }
   if (order.rounding) L.push({ kind: 'pair', left: 'Pembulatan', right: formatPlain(order.rounding) })
-  L.push({ kind: 'pair', left: 'TOTAL', right: formatPlain(order.total), bold: true })
+  L.push({ kind: 'divider' })
+  L.push({ kind: 'pair', left: 'TOTAL', right: formatPlain(order.total), bold: true, tall: true })
+  L.push({ kind: 'divider' })
   for (const p of order.payments) {
     L.push({ kind: 'pair', left: paymentMethodLabel[p.method], right: formatPlain(p.received ?? p.amount) })
     if (p.method === 'cash' && p.change !== null) L.push({ kind: 'pair', left: 'Kembali', right: formatPlain(p.change) })
@@ -126,6 +138,6 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
     L.push({ kind: 'divider' })
     center(s.footer)
   }
-  L.push({ kind: 'feed', lines: 3 })
+  L.push({ kind: 'feed', lines: 4 })
   return L
 }

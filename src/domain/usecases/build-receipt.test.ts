@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildReceipt, pairLine, wrapText } from './build-receipt'
+import { buildReceipt, pairLine, receiptHeader, wrapText } from './build-receipt'
+import { encodeEscPos } from '@/data/printer/escpos'
 import { defaultReceiptSettings } from '../entities/receipt-settings'
 import { defaultOutletProfile } from '../entities/outlet-profile'
 import type { PaidOrder } from '../entities/order'
@@ -31,5 +32,13 @@ describe('struk 58mm', () => {
     expect(text).toContain('0812 · IG @kopimat')
     expect(text).toContain('Teh tarik less sugar')
     expect(text).toContain('Kembali 2.000')
+  })
+
+  it('nama outlet panjang (> 16 huruf) tidak terpotong di struk maupun ESC/POS', () => {
+    const lines = receiptHeader(defaultOutletProfile('Tentang Kopi Carwash'), '')
+    expect(lines[0]).toMatchObject({ kind: 'text', text: 'TENTANG KOPI CARWASH', bold: true, tall: true })
+    const bytes = encodeEscPos(lines)
+    const decoded = new TextDecoder().decode(bytes)
+    expect(decoded).toContain('TENTANG KOPI CARWASH')
   })
 })

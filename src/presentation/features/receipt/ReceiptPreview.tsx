@@ -13,14 +13,21 @@ export function ReceiptPreview({ lines, className, label = 'Pratinjau struk 58mm
           if (l.kind === 'feed') return null
           if (l.kind === 'pair')
             return (
-              <pre key={i} className={cn('m-0 font-mono whitespace-pre', l.bold && 'font-extrabold')}>
+              <pre key={i} className={cn('m-0 font-mono whitespace-pre', l.bold && 'font-extrabold', l.tall && 'py-0.5 text-[12.5px] leading-tight')}>
                 {pairLine(l.left, l.right, COLS_58)}
               </pre>
             )
           return (
             <pre
               key={i}
-              className={cn('m-0 font-mono whitespace-pre-wrap', l.align === 'center' && 'text-center', l.align === 'right' && 'text-right', l.bold && 'font-bold', l.big && 'text-[14px]')}
+              className={cn(
+                'm-0 font-mono whitespace-pre-wrap',
+                l.align === 'center' && 'text-center',
+                l.align === 'right' && 'text-right',
+                l.bold && 'font-bold',
+                l.big && 'text-[14px] font-extrabold',
+                l.tall && 'py-0.5 text-[13px] leading-tight font-extrabold',
+              )}
             >
               {l.text || ' '}
             </pre>
