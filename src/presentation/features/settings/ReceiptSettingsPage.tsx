@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, Card, CardTitle, Icon, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
+import { Badge, Button, Card, CardTitle, Icon, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
 import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
@@ -260,12 +260,34 @@ export function ReceiptSettingsPage() {
                     <span className="text-[13px] text-ink-muted">{t('rcp.btTypeHint')}</span>
                   </div>
                 )}
-                <div className="flex items-center gap-2.5 rounded-control bg-page px-3.5 py-3 text-sm">
-                  <Icon name="printer" size={18} className={printer.connectedName ? 'text-brand' : 'text-ink-muted'} />
-                  <span className={printer.connectedName ? 'font-semibold text-ink' : 'text-ink-muted'}>
-                    {printer.connectedName ? t('rcp.printerReady', { name: printer.connectedName }) : t('rcp.printerNotPicked')}
-                  </span>
+                <div className="flex items-center justify-between gap-2.5 rounded-control border border-line-soft bg-page px-3.5 py-2.5 text-xs lg:text-sm">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Icon name="printer" size={18} className={printer.connectedName ? 'flex-none text-brand' : 'flex-none text-ink-muted'} />
+                    <div className="min-w-0">
+                      <div className={printer.connectedName ? 'truncate font-bold text-ink' : 'text-ink-muted'}>
+                        {printer.connectedName
+                          ? printer.btCustomName.trim() || printer.connectedName
+                          : t('rcp.printerNotPicked')}
+                      </div>
+                      {printer.connectedName && (
+                        <div className="text-[11px] text-ink-muted">
+                          {printer.btTransport === 'spp' ? t('rcp.btTypeSpp') : t('rcp.btTypeBle')}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {printer.connectedName && <Badge tone="success">Tersimpan</Badge>}
                 </div>
+                {printer.connectedName && printer.btTransport === 'spp' && (
+                  <TextField
+                    label="Nama printer (opsional)"
+                    placeholder="Mis. RPP02N / Printer Kasir"
+                    hint="Chrome Android tidak membaca nama Bluetooth SPP otomatis; beri label di sini agar mudah dikenali."
+                    maxLength={40}
+                    value={printer.btCustomName}
+                    onChange={(e) => printer.setBtCustomName(e.target.value)}
+                  />
+                )}
               </div>
             )}
 
@@ -308,7 +330,9 @@ export function ReceiptSettingsPage() {
             <div className="flex flex-wrap gap-2">
               {printer.kind === 'bluetooth' && (
                 <Button variant="secondary" loading={connecting} onClick={pickBluetoothPrinter}>
-                  {printer.connectedName ? t('rcp.changePrinter', { name: printer.connectedName }) : t('rcp.findPrinter')}
+                  {printer.connectedName
+                    ? t('rcp.changePrinter', { name: printer.btCustomName.trim() || printer.connectedName })
+                    : t('rcp.findPrinter')}
                 </Button>
               )}
               <Button onClick={savePrinter} loading={connecting || finding}>

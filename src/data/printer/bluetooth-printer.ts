@@ -32,10 +32,10 @@ const SPP_CHUNK = 256
 const SPP_GAP_MS = 15
 const SPP_FLUSH_MS = 350
 /** Jeda minimum setelah menutup soket RFCOMM sebelum membuka ulang agar Bluetooth Android sempat melepas kanal lama. */
-const SPP_REOPEN_COOLDOWN_MS = 450
+const SPP_REOPEN_COOLDOWN_MS = 900
 const SPP_OPEN_TIMEOUT_MS = 8000
 const SPP_CLOSE_TIMEOUT_MS = 2500
-const SPP_RETRY_DELAY_MS = 800
+const SPP_RETRY_DELAY_MS = 1200
 const SPP_MAX_OPEN_ATTEMPTS = 3
 
 const STORE_KEY = 'laris.printer.bt'
@@ -362,16 +362,27 @@ export class BluetoothPrinter implements ThermalBluetoothPrinter {
         )
         if (port.writable) return port
       } catch (e) {
+        // Jika port ternyata sudah terbuka (InvalidStateError) dan writable siap dipakai, langsung gunakan.
+        if (e && typeof e === 'object' && (e as { name?: string }).name === 'InvalidStateError' && port.writable) {
+          return port
+        }
         lastErr = e
         // Bersihkan soket setengah-terbuka (mis. InvalidStateError / NetworkError saat printer bangun dari sleep).
         await this.safeCloseSpp(port)
 
         if (attempt < SPP_MAX_OPEN_ATTEMPTS - 1) {
           // Segarkan referensi port dari browser bila Android sempat meng-enumerasi ulang perangkat Bluetooth.
+          const prevPort: SerialPort = port
           this.port = null
           await sleep(SPP_RETRY_DELAY_MS)
-          await this.restoreSpp()
-          if (!this.port) this.port = port
+          const ports: SerialPort[] = (await navigator.serial?.getPorts?.().catch((): SerialPort[] => [])) ?? []
+          const alt = ports.find((p) => p !== prevPort)
+          if (alt && attempt === 1) {
+            this.port = alt
+          } else {
+            await this.restoreSpp()
+            if (!this.port) this.port = prevPort
+          }
         }
       }
     }
@@ -406,8 +417,6 @@ export class BluetoothPrinter implements ThermalBluetoothPrinter {
         await this.writeSppOnce(port, data)
         return
       } catch (e) {
-        // Bila koneksi RFCOMM putus di tengah pengiriman, tutup bersih lalu ulangi sekali.
-        await this.safeCloseSpp(port)
         if (attempt >= 1) {
           if (isAppError(e)) throw e
           throw new AppError(

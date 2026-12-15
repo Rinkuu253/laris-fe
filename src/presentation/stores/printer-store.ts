@@ -20,8 +20,11 @@ interface PrinterState {
   /** Mode koneksi Bluetooth: SPP (Bluetooth Klasik / USB Serial) atau BLE. */
   btTransport: BluetoothTransport
   btPrinterName: string | null
+  /** Label nama ramah buatan pengguna untuk printer Bluetooth SPP (karena Web Serial tidak mengirim nama perangkat). */
+  btCustomName: string
   setWindowsMode: (m: SystemPrintMode) => void
   setBtTransport: (t: BluetoothTransport) => void
+  setBtCustomName: (name: string) => void
   /** Sambung ulang tanpa dialog ke printer Bluetooth terakhir. */
   restore: () => Promise<void>
   setKind: (k: PrinterKind) => void
@@ -55,7 +58,9 @@ export const usePrinterStore = create<PrinterState>()(
         windowsMode: 'driver',
         btTransport: defaultBtTransport(),
         btPrinterName: null,
+        btCustomName: '',
         setWindowsMode: (windowsMode) => set({ windowsMode }),
+        setBtCustomName: (btCustomName) => set({ btCustomName }),
         setBtTransport: (btTransport) => {
           set({ btTransport, connectedName: null, btPrinterName: null })
           if (get().kind === 'bluetooth') void get().restore()
@@ -136,6 +141,7 @@ export const usePrinterStore = create<PrinterState>()(
         windowsMode: s.windowsMode,
         btTransport: s.btTransport,
         btPrinterName: s.btPrinterName,
+        btCustomName: s.btCustomName,
       }),
       merge: (persisted, current) => {
         const p = persisted as Partial<PrinterState> | undefined
