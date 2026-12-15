@@ -64,7 +64,7 @@ export function AddonsPage() {
     })
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <PageHeader
         title={t('add.title')}
         sub={t('add.sub')}
@@ -76,53 +76,51 @@ export function AddonsPage() {
       />
       {error && <ErrorBox text={te(error)!} />}
       {list.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-none flex-wrap items-center gap-2">
           <SearchBox value={q} onChange={setQ} label={t('add.search')} />
         </div>
       )}
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[680px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('add.col.name')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('add.col.price')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('add.col.usedBy')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[640px] border-collapse text-xs md:text-[13px] lg:text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">{t('add.col.name')}</th>
+              <th className="px-3.5 py-3 text-right font-bold">{t('add.col.price')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('add.col.usedBy')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('common.status')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line-soft">
             {visible.map((x) => {
               const i = list.indexOf(x)
               const users = usersOf(menu, x.id)
               return (
-                <tr key={x.id} className="border-t border-line-soft">
-                  <td className="px-[18px] py-3 font-bold">{x.name}</td>
-                  <td className="px-[18px] py-3 text-right font-semibold whitespace-nowrap">{formatRupiah(x.price)}</td>
-                  <td className="max-w-[320px] px-[18px] py-3 text-ink-soft">
+                <tr key={x.id}>
+                  <td className="px-4 py-2.5 font-bold">{x.name}</td>
+                  <td className="px-3.5 py-2.5 text-right font-semibold whitespace-nowrap">{formatRupiah(x.price)}</td>
+                  <td className="max-w-[300px] px-3.5 py-2.5 text-ink-soft">
                     {users.length ? (
                       <>
                         <span className="block font-semibold text-ink">{t('add.usedCount', { count: users.length })}</span>
-                        <span className="block truncate text-[13px]">{users.map((m) => m.name).join(', ')}</span>
+                        <span className="block truncate text-[12px]">{users.map((m) => m.name).join(', ')}</span>
                       </>
                     ) : (
-                      <span className="text-[13px] text-ink-muted">{t('add.unused')}</span>
+                      <span className="text-[12px] text-ink-muted">{t('add.unused')}</span>
                     )}
                   </td>
-                  <td className="px-[18px] py-3">
+                  <td className="px-3.5 py-2">
                     <button
                       type="button"
                       aria-pressed={x.available}
                       onClick={() => run(() => container().admin.updateSharedAddon(x.id, { available: !x.available }))}
-                      className="flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
+                      className="flex min-h-9 cursor-pointer items-center border-0 bg-transparent p-0"
                       title={t('menu.tapToChange')}
                     >
                       <Badge tone={x.available ? 'success' : 'warning'}>{x.available ? t('menu.available') : t('menu.soldOut')}</Badge>
                     </button>
                   </td>
-                  <td className="px-[18px] py-2 text-right whitespace-nowrap">
+                  <td className="px-4 py-2 text-right whitespace-nowrap">
                     {!q && (
                       <>
                         <MoveButton label={t('add.moveUp', { name: x.name })} up disabled={i === 0} onClick={() => move(i, i - 1)} />
@@ -141,7 +139,7 @@ export function AddonsPage() {
             })}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                <td colSpan={5} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {list.length ? t('add.noMatch') : t('add.empty')}
                 </td>
               </tr>

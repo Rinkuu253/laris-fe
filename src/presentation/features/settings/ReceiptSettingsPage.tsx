@@ -173,8 +173,14 @@ export function ReceiptSettingsPage() {
       )}
       {msg && (msg.ok ? <StatusBox text={msg.text} /> : <ErrorBox text={te(msg.text)!} />)}
 
-      <div className="flex flex-wrap items-start gap-5">
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
+      <div
+        className={
+          fullAccess
+            ? 'grid grid-cols-1 items-start gap-4 md:grid-cols-12'
+            : 'mx-auto flex w-full max-w-[640px] flex-col gap-4'
+        }
+      >
+        <div className={fullAccess ? 'flex min-w-0 flex-col gap-3.5 md:col-span-7 lg:gap-4' : 'flex min-w-0 flex-col gap-4'}>
           {fullAccess && (
             <>
               <Card className="flex flex-col gap-4">
@@ -313,10 +319,10 @@ export function ReceiptSettingsPage() {
           )}
         </div>
         {fullAccess && (
-          <div className="flex-none lg:sticky lg:top-6">
+          <Card className="flex flex-col items-center gap-2 p-4 md:sticky md:top-[68px] md:col-span-5 lg:top-6 lg:p-5">
             <ReceiptPreview lines={preview} label={t('rcp.preview')} />
-            <p className="m-0 mt-2 max-w-[300px] text-[12px] text-ink-muted">{t('rcp.previewNote')}</p>
-          </div>
+            <p className="m-0 max-w-[280px] text-center text-[12px] text-ink-muted">{t('rcp.previewNote')}</p>
+          </Card>
         )}
       </div>
     </div>

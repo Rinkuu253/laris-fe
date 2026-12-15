@@ -90,7 +90,7 @@ export function OutletProfilePage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3.5 lg:gap-5">
       <PageHeader
         title={t('out.title')}
         sub={t('out.sub')}
@@ -102,54 +102,54 @@ export function OutletProfilePage() {
       />
       {msg && (msg.ok ? <div role="status" className="rounded-control bg-success-soft px-3.5 py-3 text-sm font-semibold text-success">{msg.text}</div> : <ErrorBox text={te(msg.text)!} />)}
 
-      <div className="flex flex-wrap items-start gap-5">
-        <div className="flex min-w-0 flex-[1_1_520px] flex-col gap-5">
-          <Card className="flex flex-col gap-4">
-            <CardTitle>{t('out.identity')}</CardTitle>
+      <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-12">
+        <div className="flex min-w-0 flex-col gap-3.5 md:col-span-7 lg:gap-4">
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <CardTitle className="text-sm lg:text-base">{t('out.identity')}</CardTitle>
             <TextField label={t('out.name')} value={p.name} onChange={(e) => set('name', e.target.value)} error={te(errors.name)} maxLength={32} />
             <TextAreaField label={t('out.address')} value={p.address} onChange={(e) => set('address', e.target.value)} error={te(errors.address)} maxLength={96} rows={2} />
             <TextField label={t('out.npwp')} value={p.npwp} onChange={(e) => set('npwp', e.target.value)} error={te(errors.npwp)} maxLength={32} inputMode="numeric" />
           </Card>
-          <Card className="flex flex-col gap-4">
-            <CardTitle>{t('out.contact')}</CardTitle>
-            <div className="grid gap-4 md:grid-cols-2">
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <CardTitle className="text-sm lg:text-base">{t('out.contact')}</CardTitle>
+            <div className="grid gap-3.5 sm:grid-cols-2">
               <TextField label={t('out.phone')} value={p.phone} onChange={(e) => set('phone', e.target.value)} error={te(errors.phone)} maxLength={30} inputMode="tel" autoComplete="tel" />
               <TextField label={t('out.social')} placeholder={t('out.socialPlaceholder')} value={p.social} onChange={(e) => set('social', e.target.value)} error={te(errors.social)} maxLength={64} />
             </div>
             <TextField label={t('out.email')} value={p.email} onChange={(e) => set('email', e.target.value)} error={te(errors.email)} maxLength={100} type="email" inputMode="email" autoComplete="email" />
           </Card>
-          <Card className="flex flex-col gap-4">
-            <CardTitle>{t('out.logo')}</CardTitle>
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <CardTitle className="text-sm lg:text-base">{t('out.logo')}</CardTitle>
             <div className="flex flex-wrap items-center gap-4">
-              <div className="flex size-24 flex-none items-center justify-center overflow-hidden rounded-control border border-line bg-page">
+              <div className="flex size-20 flex-none items-center justify-center overflow-hidden rounded-control border border-line bg-page lg:size-24">
                 {p.logoUrl ? <img src={p.logoUrl} alt={t('out.logo')} className="size-full object-contain" /> : <span className="px-2 text-center text-xs text-ink-muted">{t('out.noLogo')}</span>}
               </div>
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="secondary" onClick={() => fileRef.current?.click()} loading={uploading} disabled={!loaded}>
-                    <Icon name="plus" size={16} /> {p.logoUrl ? t('out.logoChange') : t('out.logoUpload')}
+                  <Button variant="secondary" size="sm" onClick={() => fileRef.current?.click()} loading={uploading} disabled={!loaded}>
+                    <Icon name="plus" size={15} /> {p.logoUrl ? t('out.logoChange') : t('out.logoUpload')}
                   </Button>
                   {p.logoUrl && (
-                    <Button variant="ghost" onClick={removeLogo}>
+                    <Button variant="ghost" size="sm" onClick={removeLogo}>
                       {t('out.logoRemove')}
                     </Button>
                   )}
                 </div>
-                <span className="text-[13px] text-ink-muted">{t('out.logoHint')}</span>
+                <span className="text-xs text-ink-muted">{t('out.logoHint')}</span>
               </div>
               <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => void upload(e.target.files?.[0])} />
             </div>
           </Card>
         </div>
-        <div className="flex flex-none flex-col gap-2 lg:sticky lg:top-6">
+        <Card className="flex flex-col items-center gap-2.5 p-4 md:sticky md:top-[68px] md:col-span-5 lg:top-6 lg:p-5">
           <ReceiptPreview lines={preview} label={t('out.preview')} />
-          <p className="m-0 max-w-[260px] text-[12px] text-ink-muted">
+          <p className="m-0 max-w-[260px] text-center text-[12px] text-ink-muted">
             {t('out.receiptNote')}{' '}
             <Link to="/admin/struk" className="font-semibold text-brand">
               {t('nav.receipt')}
             </Link>
           </p>
-        </div>
+        </Card>
       </div>
     </div>
   )

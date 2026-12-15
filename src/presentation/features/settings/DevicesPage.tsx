@@ -35,35 +35,33 @@ export function DevicesPage() {
   const fmt = (iso: string) => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso))
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <PageHeader title={t('dev.title')} sub={t('dev.sub')} />
       {error && <ErrorBox text={te(error)!} />}
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('common.name')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('dev.col.code')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('dev.col.lastSync')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[580px] border-collapse text-xs md:text-[13px] lg:text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">{t('common.name')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('dev.col.code')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('dev.col.lastSync')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line-soft">
             {(list ?? []).map((d) => {
               const isThis = current?.id === d.id
               const stale = !d.lastSyncAt || loadedAt - new Date(d.lastSyncAt).getTime() > STALE_MS
               return (
-                <tr key={d.id} className="border-t border-line-soft">
-                  <td className="px-[18px] py-3">
+                <tr key={d.id}>
+                  <td className="px-4 py-3">
                     <span className="font-bold">{d.name}</span> {isThis && <Badge tone="brand">{t('dev.thisDevice')}</Badge>}
                   </td>
-                  <td className="px-[18px] py-3 font-mono text-ink-soft">{d.code}</td>
-                  <td className="px-[18px] py-3">
+                  <td className="px-3.5 py-3 font-mono text-ink-soft">{d.code}</td>
+                  <td className="px-3.5 py-3">
                     {d.lastSyncAt ? <span className={stale ? 'text-warning' : 'text-ink-soft'}>{fmt(d.lastSyncAt)}</span> : <span className="text-ink-muted">{t('dev.never')}</span>}
                   </td>
-                  <td className="px-[18px] py-2 text-right">
+                  <td className="px-4 py-2 text-right">
                     <Button variant="danger" size="sm" disabled={isThis} title={isThis ? t('dev.thisDeviceHint') : undefined} onClick={() => setRevoke(d)}>
                       {t('dev.revoke')}
                     </Button>
@@ -73,14 +71,14 @@ export function DevicesPage() {
             })}
             {list?.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                <td colSpan={4} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {t('dev.empty')}
                 </td>
               </tr>
             )}
             {list === null && !error && (
               <tr>
-                <td colSpan={4} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                <td colSpan={4} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {t('common.loading')}
                 </td>
               </tr>
@@ -88,7 +86,7 @@ export function DevicesPage() {
           </tbody>
         </table>
       </Card>
-      <InsetCard className="text-sm leading-normal text-ink-soft">{t('dev.note')}</InsetCard>
+      <InsetCard className="flex-none text-xs leading-normal text-ink-soft lg:text-sm">{t('dev.note')}</InsetCard>
       <ConfirmDialog
         open={!!revoke}
         title={t('dev.revokeTitle', { name: revoke?.name ?? '' })}

@@ -186,7 +186,7 @@ export function CashRecapPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1120px] flex-col gap-4">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)]">
       <AdminPageHeader
         title="Rekap kas"
         subtitle={`${cashier ? `Shift aktif: ${cashier.name} (${roleLabel[cashier.role]})` : 'Shift aktif'}${shiftOpenedAt ? ` · Mulai ${clock(new Date(shiftOpenedAt))}` : ''}`}
@@ -201,7 +201,7 @@ export function CashRecapPage() {
         <div
           role="status"
           className={cn(
-            'rounded-control px-4 py-3 text-sm font-semibold',
+            'flex-none rounded-control px-3.5 py-2.5 text-xs font-semibold lg:px-4 lg:py-3 lg:text-sm',
             statusMsg.ok ? 'bg-success-soft text-success' : 'bg-danger-soft text-danger',
           )}
         >
@@ -209,17 +209,17 @@ export function CashRecapPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-3 md:grid-cols-12 lg:gap-4">
         {/* Left: Ringkasan Penjualan Shift & Kas Masuk/Keluar */}
-        <div className="flex flex-col gap-4 lg:col-span-7">
-          <Card className="flex flex-col gap-3 p-4 md:p-5">
+        <div className="flex min-h-0 flex-col gap-3 md:col-span-7">
+          <Card className="flex flex-none flex-col gap-2.5 p-3.5 lg:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Ringkasan penjualan shift</CardTitle>
+              <CardTitle className="text-sm lg:text-base">Ringkasan penjualan shift</CardTitle>
               <span className="text-xs font-extrabold text-brand">
                 {summary.trxCount} transaksi · {formatRupiah(summary.totalSales)}
               </span>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <StatTile label={`Tunai (${summary.cashCount})`} value={formatRupiah(summary.cash)} />
               <StatTile label={`QRIS (${summary.qrisCount})`} value={formatRupiah(summary.qris)} />
               <StatTile label={`Kartu EDC (${summary.edcCount})`} value={formatRupiah(summary.edc)} />
@@ -227,57 +227,59 @@ export function CashRecapPage() {
             </div>
           </Card>
 
-          <Card className="flex flex-col gap-3 p-4 md:p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle>Kas masuk / keluar operasional</CardTitle>
+          <Card className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5 lg:p-4">
+            <div className="flex flex-none flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-sm lg:text-base">Kas masuk / keluar operasional</CardTitle>
               <Button size="sm" variant="secondary" disabled={!shiftId} onClick={() => setEntryOpen(true)}>
                 <Icon name="plus" size={15} /> Catat kas
               </Button>
             </div>
-            {shiftEntries.length === 0 ? (
-              <p className="m-0 rounded-control bg-page px-4 py-5 text-center text-xs text-ink-muted">
-                Belum ada catatan kas masuk atau kas keluar tambahan pada shift ini.
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {shiftEntries.map((e) => (
-                  <div
-                    key={e.id}
-                    className="flex items-center justify-between gap-3 rounded-control border border-line-soft bg-page px-3.5 py-2.5 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-bold text-ink">{e.note}</div>
-                      <div className="text-[11px] text-ink-muted">
-                        {e.type === 'in' ? 'Kas masuk' : 'Kas keluar'} · {clock(new Date(e.createdAt))}
+            <div className="scroll-touch min-h-0 flex-1 overflow-y-auto pr-0.5">
+              {shiftEntries.length === 0 ? (
+                <p className="m-0 rounded-control bg-page px-4 py-5 text-center text-xs text-ink-muted">
+                  Belum ada catatan kas masuk atau kas keluar tambahan pada shift ini.
+                </p>
+              ) : (
+                <div className="flex flex-col gap-2">
+                  {shiftEntries.map((e) => (
+                    <div
+                      key={e.id}
+                      className="flex items-center justify-between gap-3 rounded-control border border-line-soft bg-page px-3.5 py-2.5 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-ink">{e.note}</div>
+                        <div className="text-[11px] text-ink-muted">
+                          {e.type === 'in' ? 'Kas masuk' : 'Kas keluar'} · {clock(new Date(e.createdAt))}
+                        </div>
+                      </div>
+                      <div className="flex flex-none items-center gap-2">
+                        <span className={cn('text-sm font-extrabold', e.type === 'in' ? 'text-success' : 'text-danger')}>
+                          {e.type === 'in' ? '+' : '−'}
+                          {formatRupiah(e.amount)}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Hapus ${e.note}`}
+                          onClick={() => removeEntry(e.id)}
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-danger-soft hover:text-danger"
+                        >
+                          <Icon name="x" size={14} />
+                        </button>
                       </div>
                     </div>
-                    <div className="flex flex-none items-center gap-2">
-                      <span className={cn('text-sm font-extrabold', e.type === 'in' ? 'text-success' : 'text-danger')}>
-                        {e.type === 'in' ? '+' : '−'}
-                        {formatRupiah(e.amount)}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Hapus ${e.note}`}
-                        onClick={() => removeEntry(e.id)}
-                        className="flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-danger-soft hover:text-danger"
-                      >
-                        <Icon name="x" size={14} />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+                  ))}
+                </div>
+              )}
+            </div>
           </Card>
         </div>
 
         {/* Right: Perhitungan Uang Laci & Tutup Shift */}
-        <Card className="flex flex-col justify-between gap-4 p-4 md:p-5 lg:col-span-5">
-          <div className="flex flex-col gap-3.5">
-            <CardTitle>Perhitungan uang laci (Tunai)</CardTitle>
+        <Card className="flex min-h-0 flex-col justify-between gap-3 p-3.5 md:col-span-5 lg:p-4">
+          <div className="scroll-touch flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
+            <CardTitle className="text-sm lg:text-base">Perhitungan uang laci (Tunai)</CardTitle>
             {/* Modal kas awal laci (dipindah dari layar login PIN ke Rekap Kas) */}
-            <div className="rounded-card border border-line bg-page p-3.5">
+            <div className="rounded-card border border-line bg-page p-2.5 lg:p-3">
               <MoneyField
                 label="Modal kas awal laci"
                 value={openingCash}
@@ -285,17 +287,17 @@ export function CashRecapPage() {
               />
             </div>
 
-            <div className="space-y-2 text-sm">
+            <div className="space-y-1.5 text-xs lg:text-sm">
               <RecapRow label="Penjualan tunai" value={`+${formatRupiah(summary.cash)}`} />
               {cashIn > 0 && <RecapRow label="Kas masuk tambahan" value={`+${formatRupiah(cashIn)}`} tone="success" />}
               {cashOut > 0 && <RecapRow label="Kas keluar operasional" value={`−${formatRupiah(cashOut)}`} tone="danger" />}
-              <div className="flex justify-between border-t border-line pt-2 text-base font-extrabold text-ink">
+              <div className="flex justify-between border-t border-line pt-1.5 text-sm font-extrabold text-ink lg:text-base">
                 <span>Seharusnya di laci</span>
                 <span>{formatRupiah(expectedCash)}</span>
               </div>
             </div>
 
-            <div className="flex flex-col gap-2.5 rounded-card border border-line bg-page p-3.5">
+            <div className="flex flex-col gap-2 rounded-card border border-line bg-page p-2.5 lg:p-3">
               <MoneyField
                 label="Uang tunai fisik di laci (hasil hitung kasir)"
                 value={actualCash}
@@ -305,7 +307,7 @@ export function CashRecapPage() {
                 <span className="font-semibold text-ink-muted">Selisih kas</span>
                 <span
                   className={cn(
-                    'rounded-badge px-2.5 py-1 font-extrabold',
+                    'rounded-badge px-2.5 py-0.5 font-extrabold',
                     diff === 0
                       ? 'bg-success-soft text-success'
                       : diff > 0
@@ -319,12 +321,12 @@ export function CashRecapPage() {
             </div>
           </div>
 
-          <div className="flex gap-2 border-t border-line-soft pt-3">
-            <Button variant="secondary" size="lg" className="flex-1" loading={printing} onClick={() => void printRecap()}>
-              <Icon name="printer" size={16} /> Cetak
+          <div className="flex flex-none gap-2 border-t border-line-soft pt-2.5">
+            <Button variant="secondary" size="md" className="flex-1" loading={printing} onClick={() => void printRecap()}>
+              <Icon name="printer" size={15} /> Cetak
             </Button>
             <Button
-              size="lg"
+              size="md"
               className="flex-[1.6]"
               disabled={!activeShift}
               onClick={() => setConfirmClose(true)}
@@ -397,9 +399,9 @@ export function CashRecapPage() {
 
 function StatTile({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-control border border-line bg-page p-3">
-      <div className="text-xs font-semibold text-ink-muted">{label}</div>
-      <div className="mt-0.5 text-base font-extrabold text-ink">{value}</div>
+    <div className="rounded-control border border-line bg-page p-2.5 lg:p-3">
+      <div className="truncate text-[11px] font-semibold text-ink-muted lg:text-xs">{label}</div>
+      <div className="mt-0.5 truncate text-sm font-extrabold text-ink lg:text-base">{value}</div>
     </div>
   )
 }

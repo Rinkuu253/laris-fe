@@ -45,7 +45,7 @@ export function EmployeesPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <PageHeader
         title={t('emp.title')}
         sub={t('emp.sub')}
@@ -56,7 +56,7 @@ export function EmployeesPage() {
         }
       />
       {error && <ErrorBox text={te(error)!} />}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-none flex-wrap items-center gap-2">
         <SearchBox value={q} onChange={setQ} label={t('emp.search')} />
         <Segmented
           size="sm"
@@ -70,29 +70,27 @@ export function EmployeesPage() {
           ]}
         />
       </div>
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('common.name')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('emp.col.role')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('emp.col.pin')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[600px] border-collapse text-xs md:text-[13px] lg:text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">{t('common.name')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('emp.col.role')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('emp.col.pin')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('common.status')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line-soft">
             {visible.map((e) => (
-              <tr key={e.id} className="border-t border-line-soft">
-                <td className="px-[18px] py-3.5 font-bold">{e.name}</td>
-                <td className="px-[18px] py-3.5">
+              <tr key={e.id}>
+                <td className="px-4 py-2.5 font-bold">{e.name}</td>
+                <td className="px-3.5 py-2.5">
                   <Badge tone={e.role === 'kasir' ? 'brand' : e.role === 'supervisor' ? 'core' : 'neutral'}>{t(`role.${e.role}`)}</Badge>
                 </td>
-                <td className="px-[18px] py-3.5 tracking-[0.2em] text-ink-soft">••••</td>
-                <td className={e.active ? 'px-[18px] py-3.5 text-sm font-bold text-success' : 'px-[18px] py-3.5 text-sm font-bold text-ink-muted'}>{e.active ? t('emp.active') : t('emp.inactive')}</td>
-                <td className="px-[18px] py-2.5 text-right whitespace-nowrap">
+                <td className="px-3.5 py-2.5 tracking-[0.2em] text-ink-soft">••••</td>
+                <td className={e.active ? 'px-3.5 py-2.5 font-bold text-success' : 'px-3.5 py-2.5 font-bold text-ink-muted'}>{e.active ? t('emp.active') : t('emp.inactive')}</td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">
                   <Button variant="secondary" size="sm" onClick={() => setEditFor(e)}>
                     {t('common.edit')}
                   </Button>{' '}
@@ -109,7 +107,7 @@ export function EmployeesPage() {
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                <td colSpan={5} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {t('emp.noMatch')}
                 </td>
               </tr>
@@ -117,20 +115,20 @@ export function EmployeesPage() {
           </tbody>
         </table>
       </Card>
-      <Card className="grid gap-3 p-5 md:grid-cols-3">
-        <InsetCard>
-          <strong className="block">{t('role.kasir')}</strong>
-          <span className="text-sm text-ink-soft">{t('emp.role.kasirDesc')}</span>
-        </InsetCard>
-        <InsetCard>
-          <strong className="block">{t('role.supervisor')}</strong>
-          <span className="text-sm text-ink-soft">{t('emp.role.supervisorDesc')}</span>
-        </InsetCard>
-        <InsetCard>
-          <strong className="block">{t('role.pemilik')}</strong>
-          <span className="text-sm text-ink-soft">{t('emp.role.pemilikDesc')}</span>
-        </InsetCard>
-      </Card>
+      <div className="grid flex-none gap-2.5 md:grid-cols-3">
+        <Card className="p-3 text-xs">
+          <strong className="block text-ink">{t('role.kasir')}</strong>
+          <span className="text-ink-soft">{t('emp.role.kasirDesc')}</span>
+        </Card>
+        <Card className="p-3 text-xs">
+          <strong className="block text-ink">{t('role.supervisor')}</strong>
+          <span className="text-ink-soft">{t('emp.role.supervisorDesc')}</span>
+        </Card>
+        <Card className="p-3 text-xs">
+          <strong className="block text-ink">{t('role.pemilik')}</strong>
+          <span className="text-ink-soft">{t('emp.role.pemilikDesc')}</span>
+        </Card>
+      </div>
       <AddDialog open={adding} onClose={() => setAdding(false)} onDone={after} />
       <ResetDialog employee={resetFor} onClose={() => setResetFor(null)} onDone={after} />
       <Dialog open={!!editFor} onClose={() => setEditFor(null)} title={t('emp.editTitle', { name: editFor?.name ?? '' })}>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Badge, Button, Card, CardTitle, Dialog, Icon, InsetCard, MoneyField, Switch, TextField } from '../../components/ui'
+import { Badge, Button, Card, Dialog, Icon, InsetCard, MoneyField, Switch, TextField } from '../../components/ui'
 import { ErrorBox } from '../auth/LoginPage'
 import { ConfirmDialog, FormButtons, PageHeader, SearchBox } from './shared'
 import { useSyncStore } from '../../stores/sync-store'
@@ -47,7 +47,7 @@ export function MembersPage() {
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <PageHeader
         title={t('mem.title')}
         sub={t('mem.sub')}
@@ -59,40 +59,38 @@ export function MembersPage() {
       />
       {error && <ErrorBox text={te(error)!} />}
       <SettingsCard onSaved={after} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-none flex-wrap items-center gap-2.5">
         <SearchBox value={q} onChange={setQ} label={t('mem.search')} />
-        <span className="text-sm text-ink-muted">{t('mem.count', { n: list.length })}</span>
+        <span className="text-xs font-semibold text-ink-muted lg:text-sm">{t('mem.count', { n: list.length })}</span>
       </div>
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[760px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('mem.col.name')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('mem.col.phone')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('mem.col.points')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('mem.col.visits')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('mem.col.spent')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('mem.col.last')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[680px] border-collapse text-xs md:text-[13px] lg:text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">{t('mem.col.name')}</th>
+              <th className="px-3 py-3 font-bold">{t('mem.col.phone')}</th>
+              <th className="px-3 py-3 text-right font-bold">{t('mem.col.points')}</th>
+              <th className="px-3 py-3 text-right font-bold">{t('mem.col.visits')}</th>
+              <th className="px-3 py-3 text-right font-bold">{t('mem.col.spent')}</th>
+              <th className="px-3 py-3 font-bold">{t('mem.col.last')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line-soft">
             {visible.map((m) => (
-              <tr key={m.id} className="border-t border-line-soft">
-                <td className="min-w-[180px] px-[18px] py-3">
-                  <button type="button" onClick={() => setDetail(m)} className="flex min-h-11 cursor-pointer flex-col items-start justify-center border-0 bg-transparent p-0 text-left text-ink">
+              <tr key={m.id}>
+                <td className="min-w-[150px] px-4 py-2.5">
+                  <button type="button" onClick={() => setDetail(m)} className="flex min-h-9 cursor-pointer flex-col items-start justify-center border-0 bg-transparent p-0 text-left text-ink">
                     <span className="font-bold">{m.name}</span>
-                    {m.note && <span className="text-[13px] text-ink-muted">{m.note}</span>}
+                    {m.note && <span className="text-[11px] text-ink-muted">{m.note}</span>}
                   </button>
                 </td>
-                <td className="px-[18px] py-3 whitespace-nowrap text-ink-soft">{formatPhone(m.phone)}</td>
-                <td className="px-[18px] py-3 text-right font-semibold">{m.points.toLocaleString(locale)}</td>
-                <td className="px-[18px] py-3 text-right">{m.visitCount}</td>
-                <td className="px-[18px] py-3 text-right whitespace-nowrap">{formatRupiah(m.totalSpent)}</td>
-                <td className="px-[18px] py-3 whitespace-nowrap text-ink-soft">{date(m.lastVisitAt)}</td>
-                <td className="px-[18px] py-2 text-right whitespace-nowrap">
+                <td className="px-3 py-2.5 whitespace-nowrap text-ink-soft">{formatPhone(m.phone)}</td>
+                <td className="px-3 py-2.5 text-right font-bold text-core">{m.points.toLocaleString(locale)}</td>
+                <td className="px-3 py-2.5 text-right">{m.visitCount}</td>
+                <td className="px-3 py-2.5 text-right whitespace-nowrap font-semibold">{formatRupiah(m.totalSpent)}</td>
+                <td className="px-3 py-2.5 whitespace-nowrap text-ink-soft">{date(m.lastVisitAt)}</td>
+                <td className="px-4 py-2 text-right whitespace-nowrap">
                   <Button variant="secondary" size="sm" onClick={() => setDetail(m)}>
                     {t('mem.history')}
                   </Button>{' '}
@@ -107,7 +105,7 @@ export function MembersPage() {
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                <td colSpan={7} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {list.length ? t('mem.notFound') : t('mem.empty')}
                 </td>
               </tr>
@@ -115,7 +113,7 @@ export function MembersPage() {
           </tbody>
         </table>
       </Card>
-      <InsetCard className="flex flex-col gap-1 text-sm">
+      <InsetCard className="hidden flex-none flex-col gap-0.5 text-xs lg:flex lg:text-sm">
         <strong>{t('mem.rulesTitle')}</strong>
         <span className="text-ink-soft">{t('mem.rules')}</span>
       </InsetCard>
@@ -182,23 +180,24 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <Card className="flex flex-col gap-4">
-      <CardTitle>{t('mem.pointsTitle')}</CardTitle>
-      <Switch label={t('mem.pointsOn')} hint={t('mem.pointsOnHint')} checked={s.pointsOn} onChange={(pointsOn) => setS({ ...s, pointsOn })} />
-      {s.pointsOn && (
-        <div className="flex flex-wrap items-end gap-3">
-          <div className="w-60">
-            <MoneyField label={t('mem.perPoint')} value={s.pointsPerAmount} onValueChange={(n) => setS({ ...s, pointsPerAmount: n })} />
-          </div>
-          <span className="pb-3 text-sm text-ink-muted">{t('mem.perPointExample', { amount: formatRupiah(s.pointsPerAmount * 5), n: 5 })}</span>
+    <Card className="flex flex-none flex-col gap-2.5 p-3.5 lg:gap-3 lg:p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <Switch label={t('mem.pointsOn')} hint={t('mem.pointsOnHint')} checked={s.pointsOn} onChange={(pointsOn) => setS({ ...s, pointsOn })} />
         </div>
-      )}
-      {err && <ErrorBox text={te(err)!} />}
-      <div>
-        <Button size="lg" disabled={!dirty} loading={busy} onClick={save}>
+        {s.pointsOn && (
+          <div className="flex flex-wrap items-end gap-2.5">
+            <div className="w-48 lg:w-56">
+              <MoneyField label={t('mem.perPoint')} value={s.pointsPerAmount} onValueChange={(n) => setS({ ...s, pointsPerAmount: n })} />
+            </div>
+            <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.perPointExample', { amount: formatRupiah(s.pointsPerAmount * 5), n: 5 })}</span>
+          </div>
+        )}
+        <Button size="md" disabled={!dirty} loading={busy} onClick={save}>
           {t('common.save')}
         </Button>
       </div>
+      {err && <ErrorBox text={te(err)!} />}
     </Card>
   )
 }

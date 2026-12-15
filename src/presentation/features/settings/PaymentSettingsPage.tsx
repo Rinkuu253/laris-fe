@@ -80,7 +80,7 @@ export function PaymentSettingsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[860px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3.5 lg:gap-4">
       <PageHeader
         title={t('pm.title')}
         sub={t('pm.sub')}
@@ -92,122 +92,128 @@ export function PaymentSettingsPage() {
       />
       {msg && (msg.ok ? <InsetCard className="text-sm font-semibold text-success" role="status">{msg.text}</InsetCard> : <ErrorBox text={te(msg.text)!} />)}
 
-      <Card className="flex flex-col gap-4 p-5">
-        <CardTitle>{t('pm.methods')}</CardTitle>
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex flex-col gap-0.5">
-            <span className="text-[15px] font-semibold">{t('pm.cash')}</span>
-            <span className="text-[13px] text-ink-muted">{t('pm.cashHint')}</span>
-          </div>
-          <Badge tone="success">{t('pm.alwaysOn')}</Badge>
-        </div>
-        <Switch label={t('pm.qris')} hint={t('pm.qrisHint')} checked={s.qrisOn} onChange={(on) => set('qrisOn', on)} />
-        {s.qrisOn && <TextField label={t('pm.qrisLabel')} placeholder={t('pm.qrisLabelPlaceholder')} value={s.qrisLabel} maxLength={60} onChange={(e) => set('qrisLabel', e.target.value)} />}
-        <Switch label={t('pm.edc')} hint={t('pm.edcHint')} checked={s.edcOn} onChange={(on) => set('edcOn', on)} />
-        {s.edcOn && (
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-semibold">{t('pm.banks')}</span>
-            <span className="text-[13px] text-ink-muted">{t('pm.banksHint')}</span>
-            {s.edcBanks.length > 0 && (
-              <div className="flex flex-wrap gap-2">
-                {s.edcBanks.map((b) => (
-                  <span key={b} className="flex items-center gap-1 rounded-control border border-line bg-page py-1 pr-1 pl-3.5 text-[15px] font-bold">
-                    {b}
-                    <button
-                      type="button"
-                      aria-label={t('pm.removeBank', { name: b })}
-                      onClick={() => set('edcBanks', s.edcBanks.filter((x) => x !== b))}
-                      className="flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken active:bg-sunken"
-                    >
-                      <Icon name="x" size={16} />
-                    </button>
-                  </span>
-                ))}
+      <div className="grid grid-cols-1 items-start gap-3.5 md:grid-cols-12 lg:gap-4">
+        {/* Kolom Kiri (7/12): Metode Pembayaran + Pembulatan & Ringkasan Pajak Aktif */}
+        <div className="flex flex-col gap-3.5 md:col-span-7 lg:gap-4">
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <CardTitle className="text-sm lg:text-base">{t('pm.methods')}</CardTitle>
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold lg:text-[15px]">{t('pm.cash')}</span>
+                <span className="text-xs text-ink-muted lg:text-[13px]">{t('pm.cashHint')}</span>
+              </div>
+              <Badge tone="success">{t('pm.alwaysOn')}</Badge>
+            </div>
+            <Switch label={t('pm.qris')} hint={t('pm.qrisHint')} checked={s.qrisOn} onChange={(on) => set('qrisOn', on)} />
+            {s.qrisOn && <TextField label={t('pm.qrisLabel')} placeholder={t('pm.qrisLabelPlaceholder')} value={s.qrisLabel} maxLength={60} onChange={(e) => set('qrisLabel', e.target.value)} />}
+            <Switch label={t('pm.edc')} hint={t('pm.edcHint')} checked={s.edcOn} onChange={(on) => set('edcOn', on)} />
+            {s.edcOn && (
+              <div className="flex flex-col gap-2">
+                <span className="text-xs font-semibold lg:text-sm">{t('pm.banks')}</span>
+                <span className="text-xs text-ink-muted">{t('pm.banksHint')}</span>
+                {s.edcBanks.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {s.edcBanks.map((b) => (
+                      <span key={b} className="flex items-center gap-1 rounded-control border border-line bg-page py-0.5 pr-1 pl-3 text-xs font-bold lg:text-sm">
+                        {b}
+                        <button
+                          type="button"
+                          aria-label={t('pm.removeBank', { name: b })}
+                          onClick={() => set('edcBanks', s.edcBanks.filter((x) => x !== b))}
+                          className="flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent text-ink-muted hover:bg-sunken active:bg-sunken"
+                        >
+                          <Icon name="x" size={14} />
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                )}
+                <form
+                  className="flex items-start gap-2"
+                  onSubmit={(e) => {
+                    e.preventDefault()
+                    addBank()
+                  }}
+                >
+                  <TextField wrapperClassName="flex-1" label={<span className="sr-only">{t('pm.bankName')}</span>} placeholder={t('pm.bankPlaceholder')} value={bank} maxLength={30} onChange={(e) => setBank(e.target.value)} />
+                  <Button type="submit" variant="secondary" className="h-12" disabled={!bank.trim()}>
+                    <Icon name="plus" size={16} /> {t('pm.addBank')}
+                  </Button>
+                </form>
               </div>
             )}
-            <form
-              className="flex items-start gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                addBank()
-              }}
-            >
-              <TextField wrapperClassName="flex-1" label={<span className="sr-only">{t('pm.bankName')}</span>} placeholder={t('pm.bankPlaceholder')} value={bank} maxLength={30} onChange={(e) => setBank(e.target.value)} />
-              <Button type="submit" variant="secondary" className="h-12" disabled={!bank.trim()}>
-                <Icon name="plus" size={16} /> {t('pm.addBank')}
+            <InsetCard className="flex items-center gap-2 px-3 py-2 text-xs text-ink-soft lg:text-[13px]">
+              <Icon name="info" size={15} className="flex-none" /> {t('pm.manualNote')}
+            </InsetCard>
+          </Card>
+
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="text-sm lg:text-base">Pembulatan &amp; Pajak</CardTitle>
+              <Button variant="secondary" size="sm" onClick={() => navigate('/admin/pajak')}>
+                Atur di Produk → Pajak
               </Button>
-            </form>
-          </div>
-        )}
-        <InsetCard className="flex items-center gap-2 px-3 py-2.5 text-[13px] text-ink-soft">
-          <Icon name="info" size={16} /> {t('pm.manualNote')}
-        </InsetCard>
-      </Card>
-
-      <Card className="flex flex-col gap-4 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <CardTitle>Pembulatan &amp; Pajak</CardTitle>
-          <Button variant="secondary" size="sm" onClick={() => navigate('/admin/pajak')}>
-            Atur di Produk → Pajak
-          </Button>
-        </div>
-        <Switch
-          label="Bulatkan total ke kelipatan Rp100"
-          hint="Pembulatan diterapkan di akhir setelah perhitungan pajak."
-          checked={rcp.roundTo100}
-          onChange={(on) => {
-            setRcp((x) => ({ ...x, roundTo100: on }))
-            setMsg(null)
-          }}
-        />
-        <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
-          <span className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
-            Pajak &amp; Biaya Aktif (dari Produk → Pajak)
-          </span>
-          {taxRules.filter((x) => x.active).length > 0 ? (
-            <div className="flex flex-col gap-1.5">
-              {taxRules
-                .filter((x) => x.active)
-                .map((rule) => (
-                  <div
-                    key={rule.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line-soft bg-page px-3.5 py-2.5 text-sm"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-bold text-ink">{rule.name}</span>
-                      <span className="ml-2 text-xs text-ink-muted">· {taxNatureLabel[rule.nature]}</span>
-                    </div>
-                    <Badge tone="brand">
-                      {rule.pct}% · {rule.productIds.length} produk
-                    </Badge>
-                  </div>
-                ))}
             </div>
-          ) : (
-            <p className="m-0 text-sm text-ink-muted">
-              Belum ada pajak aktif. Aktifkan di menu <strong>Produk → Pajak</strong>.
-            </p>
-          )}
-          <span className="text-[13px] text-ink-muted">
-            Aturan: Pajak &amp; biaya layanan dihitung paralel dari harga produk setelah diskon. Pesanan <strong>Ojek online</strong> otomatis bebas pajak.
-          </span>
+            <Switch
+              label="Bulatkan total ke kelipatan Rp100"
+              hint="Pembulatan diterapkan di akhir setelah perhitungan pajak."
+              checked={rcp.roundTo100}
+              onChange={(on) => {
+                setRcp((x) => ({ ...x, roundTo100: on }))
+                setMsg(null)
+              }}
+            />
+            <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
+              <span className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
+                Pajak &amp; Biaya Aktif (dari Produk → Pajak)
+              </span>
+              {taxRules.filter((x) => x.active).length > 0 ? (
+                <div className="flex flex-col gap-1.5">
+                  {taxRules
+                    .filter((x) => x.active)
+                    .map((rule) => (
+                      <div
+                        key={rule.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-line-soft bg-page px-3 py-2 text-xs lg:text-sm"
+                      >
+                        <div className="min-w-0">
+                          <span className="font-bold text-ink">{rule.name}</span>
+                          <span className="ml-1.5 text-[11px] text-ink-muted">· {taxNatureLabel[rule.nature]}</span>
+                        </div>
+                        <Badge tone="brand">
+                          {rule.pct}% · {rule.productIds.length} produk
+                        </Badge>
+                      </div>
+                    ))}
+                </div>
+              ) : (
+                <p className="m-0 text-xs text-ink-muted lg:text-sm">
+                  Belum ada pajak aktif. Aktifkan di menu <strong>Produk → Pajak</strong>.
+                </p>
+              )}
+              <span className="text-xs text-ink-muted">
+                Aturan: Pajak &amp; biaya layanan dihitung paralel dari harga produk setelah diskon. Pesanan <strong>Ojek online</strong> otomatis bebas pajak.
+              </span>
+            </div>
+          </Card>
         </div>
-      </Card>
 
-      <Card className="flex flex-col gap-4 p-5">
-        <CardTitle>{t('pm.ojol')}</CardTitle>
-        <Switch label={t('pm.ojolOn')} hint={t('pm.ojolHint')} checked={s.ojolOn} onChange={(on) => set('ojolOn', on)} />
-        {s.ojolOn && (
-          <div className="grid gap-3 sm:grid-cols-3">
-            {channelSchema.options.map((c) => (
-              <InsetCard key={c}>
-                <Switch label={channelLabel[c]} checked={s.channels[c]} onChange={(on) => set('channels', { ...s.channels, [c]: on })} />
-              </InsetCard>
-            ))}
-          </div>
-        )}
-        <span className="text-[13px] text-ink-muted">{t('pm.ojolPriceNote')}</span>
-      </Card>
+        {/* Kolom Kanan (5/12 sticky): Pesanan Ojek Online */}
+        <Card className="flex flex-col gap-3.5 p-4 md:sticky md:top-[68px] md:col-span-5 lg:top-6 lg:p-5">
+          <CardTitle className="text-sm lg:text-base">{t('pm.ojol')}</CardTitle>
+          <Switch label={t('pm.ojolOn')} hint={t('pm.ojolHint')} checked={s.ojolOn} onChange={(on) => set('ojolOn', on)} />
+          {s.ojolOn && (
+            <div className="flex flex-col gap-2">
+              {channelSchema.options.map((c) => (
+                <InsetCard key={c} className="px-3.5 py-2.5">
+                  <Switch label={channelLabel[c]} checked={s.channels[c]} onChange={(on) => set('channels', { ...s.channels, [c]: on })} />
+                </InsetCard>
+              ))}
+            </div>
+          )}
+          <span className="text-xs text-ink-muted">{t('pm.ojolPriceNote')}</span>
+        </Card>
+      </div>
     </div>
   )
 }

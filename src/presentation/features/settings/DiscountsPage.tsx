@@ -40,7 +40,7 @@ export function DiscountsPage() {
   }
 
   return (
-    <div className="mx-auto flex max-w-[1100px] flex-col gap-5">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <PageHeader
         title={t('disc.title')}
         sub={t('disc.sub')}
@@ -51,42 +51,40 @@ export function DiscountsPage() {
         }
       />
       {error && <ErrorBox text={te(error)!} />}
-      <Card className="overflow-x-auto p-0">
-        <table className="w-full min-w-[640px] border-collapse text-[15px]">
-          <thead>
-            <tr className="text-left text-[13px] text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('disc.col.name')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('disc.col.value')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('disc.col.scope')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+        <table className="w-full min-w-[600px] border-collapse text-xs md:text-[13px] lg:text-sm">
+          <thead className="sticky top-0 z-10 bg-page">
+            <tr className="border-b border-line text-left text-xs text-ink-muted">
+              <th className="px-4 py-3 font-bold">{t('disc.col.name')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('disc.col.value')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('disc.col.scope')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('common.status')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-line-soft">
             {list.map((d) => (
-              <tr key={d.id} className="border-t border-line-soft">
-                <td className="px-[18px] py-3 font-bold">
+              <tr key={d.id}>
+                <td className="px-4 py-2.5 font-bold">
                   {d.name} {d.membersOnly && <Badge tone="brand">{t('disc.memberBadge')}</Badge>}
                 </td>
-                <td className="px-[18px] py-3 whitespace-nowrap">
+                <td className="px-3.5 py-2.5 whitespace-nowrap">
                   <span className="font-semibold">{discountValueLabel(d, formatRupiah)}</span>
-                  {d.kind === 'percent' && d.maxAmount !== null && <span className="text-[13px] text-ink-muted"> · {t('disc.maxLabel', { amount: formatRupiah(d.maxAmount) })}</span>}
+                  {d.kind === 'percent' && d.maxAmount !== null && <span className="text-[12px] text-ink-muted"> · {t('disc.maxLabel', { amount: formatRupiah(d.maxAmount) })}</span>}
                 </td>
-                <td className="px-[18px] py-3 text-ink-soft">{d.scope === 'order' ? t('disc.scope.order') : t('disc.scope.item')}</td>
-                <td className="px-[18px] py-3">
+                <td className="px-3.5 py-2.5 text-ink-soft">{d.scope === 'order' ? t('disc.scope.order') : t('disc.scope.item')}</td>
+                <td className="px-3.5 py-2">
                   <button
                     type="button"
                     aria-pressed={d.active}
                     onClick={() => run(() => container().admin.updateDiscount(d.id, { active: !d.active }))}
-                    className="flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
+                    className="flex min-h-9 cursor-pointer items-center border-0 bg-transparent p-0"
                     title={t('menu.tapToChange')}
                   >
                     <Badge tone={d.active ? 'success' : 'neutral'}>{d.active ? t('disc.active') : t('disc.inactive')}</Badge>
                   </button>
                 </td>
-                <td className="px-[18px] py-2 text-right whitespace-nowrap">
+                <td className="px-4 py-2 text-right whitespace-nowrap">
                   <Button variant="secondary" size="sm" onClick={() => setDialog({ mode: 'edit', discount: d })}>
                     {t('common.edit')}
                   </Button>{' '}
@@ -98,7 +96,7 @@ export function DiscountsPage() {
             ))}
             {list.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-[18px] py-8 text-center text-sm text-ink-muted">
+                <td colSpan={5} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {t('disc.empty')}
                 </td>
               </tr>
