@@ -19,10 +19,10 @@ const variants: Record<Variant, string> = {
   soft: 'bg-page text-ink border border-line hover:bg-sunken active:bg-sunken',
 }
 const sizes: Record<Size, string> = {
-  sm: 'h-11 px-3.5 text-sm',
-  md: 'h-11 px-4 text-[15px]',
-  lg: 'h-[52px] px-5 text-base',
-  xl: 'h-[60px] px-6 text-[17px] font-extrabold',
+  sm: 'h-8 px-2.5 text-xs lg:h-10 lg:px-3.5 lg:text-sm',
+  md: 'h-9 px-3.5 text-[13px] lg:h-11 lg:px-4 lg:text-[15px]',
+  lg: 'h-10 px-4 text-sm lg:h-[52px] lg:px-5 lg:text-base',
+  xl: 'h-12 px-5 text-[15px] font-extrabold lg:h-[60px] lg:px-6 lg:text-[17px]',
 }
 
 /** Tombol Satu Inti: radius kontrol 10, target sentuh ≥44px di semua ukuran. Umpan balik tekan lewat active:, tidak bergantung hover. */

@@ -82,13 +82,13 @@ export function TablesPage() {
         </div>
       )}
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
-        <table className="w-full min-w-[640px] border-collapse text-sm">
+        <table className="w-full min-w-[580px] border-collapse text-xs lg:text-sm">
           <thead className="sticky top-0 z-10 bg-page">
-            <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('tbl.col.name')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('tbl.col.area')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('common.actions')}</th>
+            <tr className="border-b border-line text-left text-[11px] text-ink-muted lg:text-xs">
+              <th className="px-3.5 py-2.5 font-bold lg:px-[18px] lg:py-3.5">{t('tbl.col.name')}</th>
+              <th className="px-3.5 py-2.5 font-bold lg:px-[18px] lg:py-3.5">{t('tbl.col.area')}</th>
+              <th className="px-3.5 py-2.5 font-bold lg:px-[18px] lg:py-3.5">{t('common.status')}</th>
+              <th className="px-3.5 py-2.5 text-right font-bold lg:px-[18px] lg:py-3.5">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>

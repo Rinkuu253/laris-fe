@@ -10,10 +10,10 @@ export function PageHeader({ title, sub, action }: { title: string; sub: string;
 
 export function SearchBox({ value, onChange, label }: { value: string; onChange: (v: string) => void; label: string }) {
   return (
-    <label className="flex h-11 min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3.5">
-      <Icon name="search" className="text-ink-muted" />
+    <label className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3 text-xs lg:h-11 lg:px-3.5 lg:text-sm">
+      <Icon name="search" size={16} className="text-ink-muted" />
       <span className="sr-only">{label}</span>
-      <input value={value} onChange={(e) => onChange(e.target.value)} type="search" placeholder={label} className="h-full min-w-0 flex-1 border-0 bg-transparent outline-none" />
+      <input value={value} onChange={(e) => onChange(e.target.value)} type="search" placeholder={label} className="h-full min-w-0 flex-1 border-0 bg-transparent text-xs outline-none lg:text-sm" />
     </label>
   )
 }

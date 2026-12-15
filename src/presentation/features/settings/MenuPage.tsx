@@ -99,14 +99,14 @@ export function MenuPage() {
       />
       {error && <ErrorBox text={te(error)!} />}
 
-      <Card className="flex flex-none flex-col gap-2.5 p-4">
+      <Card className="flex flex-none flex-col gap-2 p-3 lg:gap-2.5 lg:p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-2">
-            <CardTitle>{t('menu.categories')}</CardTitle>
-            <span className="text-xs text-ink-muted">{t('menu.dragCatHint')}</span>
+            <CardTitle className="text-sm lg:text-lg">{t('menu.categories')}</CardTitle>
+            <span className="text-[11px] text-ink-muted lg:text-xs">{t('menu.dragCatHint')}</span>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setCatDialog({ mode: 'new' })}>
-            <Icon name="plus" size={16} /> {t('menu.addCategory')}
+            <Icon name="plus" size={14} /> {t('menu.addCategory')}
           </Button>
         </div>
         {cats.length === 0 ? (
@@ -147,14 +147,14 @@ export function MenuPage() {
                 }}
                 title={t('menu.dragCatHint')}
                 className={cn(
-                  'flex touch-none cursor-grab items-center gap-1 rounded-control border border-line bg-page py-1 pr-1 pl-2.5 transition select-none active:cursor-grabbing',
+                  'flex touch-none cursor-grab items-center gap-1 rounded-control border border-line bg-page py-0.5 pr-0.5 pl-2 transition select-none active:cursor-grabbing lg:py-1 lg:pr-1 lg:pl-2.5',
                   dragCatIdx === i && 'scale-[0.97] border-brand bg-brand-soft/40 opacity-75',
                   overCatIdx === i && dragCatIdx !== null && dragCatIdx !== i && 'ring-2 ring-brand',
                 )}
               >
-                <Icon name="grip" size={14} className="flex-none text-ink-muted" />
-                <span className="text-sm font-bold">{c.name}</span>
-                <span className="mr-1 text-xs text-ink-muted">{countIn(c.id)}</span>
+                <Icon name="grip" size={13} className="flex-none text-ink-muted" />
+                <span className="text-xs font-bold lg:text-sm">{c.name}</span>
+                <span className="mr-0.5 text-[11px] text-ink-muted lg:mr-1 lg:text-xs">{countIn(c.id)}</span>
                 <IconButton label={t('menu.editName', { name: c.name })} icon="edit" onClick={() => setCatDialog({ mode: 'edit', cat: c })} />
                 <IconButton label={t('menu.deleteName', { name: c.name })} icon="trash" danger onClick={() => setDel({ kind: 'cat', cat: c })} />
               </div>
@@ -164,12 +164,12 @@ export function MenuPage() {
       </Card>
 
       <div className="flex flex-none flex-wrap items-center gap-2">
-        <label className="flex h-10 min-w-[200px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3.5">
-          <Icon name="search" className="text-ink-muted" />
+        <label className="flex h-9 min-w-[180px] flex-1 items-center gap-2 rounded-control border border-line-strong bg-card px-3 lg:h-10 lg:px-3.5">
+          <Icon name="search" size={16} className="text-ink-muted" />
           <span className="sr-only">{t('menu.search')}</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={t('menu.search')} className="h-full min-w-0 flex-1 border-0 bg-transparent text-sm outline-none" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" placeholder={t('menu.search')} className="h-full min-w-0 flex-1 border-0 bg-transparent text-xs outline-none lg:text-sm" />
         </label>
-        <SelectField label={<span className="sr-only">{t('menu.col.category')}</span>} value={filter} onChange={(e) => setFilter(e.target.value)} className="h-10 min-w-[180px]">
+        <SelectField label={<span className="sr-only">{t('menu.col.category')}</span>} value={filter} onChange={(e) => setFilter(e.target.value)} className="h-9 min-w-[160px] lg:h-10 lg:min-w-[180px]">
           <option value="all">{t('menu.allCategories')}</option>
           {cats.map((c) => (
             <option key={c.id} value={c.id}>
@@ -180,41 +180,39 @@ export function MenuPage() {
       </div>
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
-        <table className="w-full min-w-[740px] border-collapse text-sm">
+        <table className="w-full min-w-[680px] border-collapse text-xs lg:text-sm">
           <thead className="sticky top-0 z-10 bg-page">
-            <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-[18px] py-3.5 font-bold">{t('menu.col.item')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('menu.col.category')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('menu.col.price')}</th>
-              <th className="px-[18px] py-3.5 text-right font-bold">{t('menu.col.online')}</th>
-              <th className="px-[18px] py-3.5 font-bold">{t('common.status')}</th>
-              <th className="px-[18px] py-3.5">
-                <span className="sr-only">{t('common.actions')}</span>
-              </th>
+            <tr className="border-b border-line text-left text-[11px] text-ink-muted lg:text-xs">
+              <th className="px-3.5 py-2.5 font-bold lg:px-[18px] lg:py-3.5">{t('menu.col.item')}</th>
+              <th className="px-3 py-2.5 font-bold lg:px-[18px] lg:py-3.5">{t('menu.col.category')}</th>
+              <th className="px-3 py-2.5 text-right font-bold lg:px-[18px] lg:py-3.5">{t('menu.col.price')}</th>
+              <th className="px-3 py-2.5 text-right font-bold lg:px-[18px] lg:py-3.5">{t('menu.col.online')}</th>
+              <th className="px-3 py-2.5 font-bold lg:px-[18px] lg:py-3.5">{t('common.status')}</th>
+              <th className="px-3.5 py-2.5 text-right font-bold lg:px-[18px] lg:py-3.5">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {visible.map((m) => (
               <tr key={m.id} className="border-t border-line-soft">
-                <td className="px-[18px] py-3">
+                <td className="px-3.5 py-2 lg:px-[18px] lg:py-3">
                   <span className="block font-bold">{m.name}</span>
-                  {addonNames(m, shared).length > 0 && <span className="text-[13px] text-ink-muted">{t('menu.addons', { list: addonNames(m, shared).join(', ') })}</span>}
+                  {addonNames(m, shared).length > 0 && <span className="text-[11px] text-ink-muted lg:text-[13px]">{t('menu.addons', { list: addonNames(m, shared).join(', ') })}</span>}
                 </td>
-                <td className="px-[18px] py-3 text-ink-soft">{catName(m.categoryId)}</td>
-                <td className="px-[18px] py-3 text-right font-semibold whitespace-nowrap">{formatRupiah(m.price)}</td>
-                <td className="px-[18px] py-3 text-right whitespace-nowrap text-ink-soft">{m.onlinePrice === null ? t('menu.samePrice') : formatRupiah(m.onlinePrice)}</td>
-                <td className="px-[18px] py-3">
+                <td className="px-3 py-2 text-ink-soft lg:px-[18px] lg:py-3">{catName(m.categoryId)}</td>
+                <td className="px-3 py-2 text-right font-semibold whitespace-nowrap lg:px-[18px] lg:py-3">{formatRupiah(m.price)}</td>
+                <td className="px-3 py-2 text-right whitespace-nowrap text-ink-soft lg:px-[18px] lg:py-3">{m.onlinePrice === null ? t('menu.samePrice') : formatRupiah(m.onlinePrice)}</td>
+                <td className="px-3 py-1.5 lg:px-[18px] lg:py-3">
                   <button
                     type="button"
                     aria-pressed={m.available}
                     onClick={() => run(() => container().admin.updateMenuItem(m.id, { available: !m.available }))}
-                    className="flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0"
+                    className="flex min-h-7 cursor-pointer items-center border-0 bg-transparent p-0 lg:min-h-10"
                     title={t('menu.tapToChange')}
                   >
                     <Badge tone={m.available ? 'success' : 'warning'}>{m.available ? t('menu.available') : t('menu.soldOut')}</Badge>
                   </button>
                 </td>
-                <td className="px-[18px] py-2 text-right whitespace-nowrap">
+                <td className="px-3.5 py-1.5 text-right whitespace-nowrap lg:px-[18px] lg:py-2">
                   <Button variant="secondary" size="sm" onClick={() => setItemDialog({ mode: 'edit', item: m })}>
                     {t('common.edit')}
                   </Button>{' '}
@@ -281,7 +279,7 @@ function IconButton({ label, icon, onClick, disabled, danger }: { label: string;
       disabled={disabled}
       onClick={onClick}
       className={cn(
-        'flex size-8 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30',
+        'flex size-7 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30 lg:size-8',
         danger ? 'text-danger' : 'text-ink-soft',
       )}
     >

@@ -95,31 +95,31 @@ export function LoginPage() {
   )
 
   return (
-    <div className="flex min-h-dvh flex-wrap bg-page">
-      <section className="flex min-w-0 flex-[1_1_420px] flex-col justify-between gap-10 bg-brand-surface p-8 text-on-brand-surface md:p-14">
-        <Logo tone="dark" size={38} />
-        <div className="flex max-w-[460px] flex-col gap-5">
-          <h1 className="m-0 text-[34px] leading-tight font-extrabold tracking-tight md:text-[40px]">Kelola kafe Anda dengan lebih tenang.</h1>
-          <p className="m-0 text-base leading-relaxed text-on-brand-surface-muted">
+    <div className="grid min-h-dvh grid-cols-1 bg-page md:h-dvh md:grid-cols-12 md:overflow-hidden">
+      <section className="flex min-w-0 flex-col justify-between gap-5 bg-brand-surface p-6 text-on-brand-surface md:col-span-5 lg:gap-10 lg:p-12">
+        <Logo tone="dark" size={32} />
+        <div className="flex max-w-[440px] flex-col gap-3 lg:gap-5">
+          <h1 className="m-0 text-2xl leading-tight font-extrabold tracking-tight lg:text-[38px]">Kelola kafe Anda dengan lebih tenang.</h1>
+          <p className="m-0 text-xs leading-relaxed text-on-brand-surface-muted lg:text-base">
             Catat pesanan, terima pembayaran, dan lihat perkembangan usaha Anda dari satu tempat.
           </p>
         </div>
-        <ul className="m-0 flex list-none flex-col gap-3 p-0 text-sm text-on-brand-surface-muted">
+        <ul className="m-0 flex list-none flex-col gap-2 p-0 text-xs text-on-brand-surface-muted lg:gap-3 lg:text-sm">
           {['Pesanan tercatat cepat dan rapi', 'Tetap jalan tanpa internet', 'Penjualan harian mudah dipantau'].map((t) => (
-            <li key={t} className="flex items-center gap-2.5">
-              <Icon name="check" className="text-brand-on-surface" />
+            <li key={t} className="flex items-center gap-2">
+              <Icon name="check" size={16} className="text-brand-on-surface" />
               {t}
             </li>
           ))}
         </ul>
       </section>
 
-      <section className="flex min-w-0 flex-[1_1_480px] items-center justify-center px-4 py-14">
-        <div className="flex w-full max-w-[420px] flex-col gap-6 rounded-dialog border border-line bg-card p-7 md:p-9">
+      <section className="scroll-touch flex min-w-0 items-center justify-center p-4 md:col-span-7 md:overflow-y-auto lg:p-10">
+        <div className="flex w-full max-w-[420px] flex-col gap-3.5 rounded-dialog border border-line bg-card p-5 lg:gap-5 lg:p-8">
           {step === 'login' && (
             <>
               <Header step="Langkah 1 dari 2" title="Masuk ke akun kafe" sub="Masuk untuk mengelola kafe Anda." />
-              <form onSubmit={onLogin} className="flex flex-col gap-4" noValidate>
+              <form onSubmit={onLogin} className="flex flex-col gap-3 lg:gap-4" noValidate>
                 <TextField label="Email" type="email" autoComplete="email" value={login.values.email} onChange={(e) => login.set('email', e.target.value)} error={login.errors.email} />
                 <TextField
                   label="Kata sandi"
@@ -138,7 +138,7 @@ export function LoginPage() {
                 {env.apiEnabled ? 'Coba mode demo tanpa server' : 'Coba dengan data contoh'}
               </Button>
               {!env.apiEnabled && <LocalNote />}
-              <p className="m-0 text-center text-sm text-ink-muted">
+              <p className="m-0 text-center text-xs text-ink-muted lg:text-sm">
                 Belum punya akun?{' '}
                 <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline" onClick={() => setStep('register')}>
                   Daftarkan kafe
@@ -151,7 +151,7 @@ export function LoginPage() {
           {step === 'register' && (
             <>
               <Header step="Langkah 1 dari 2" title="Daftarkan kafe" sub="Buat akun pemilik untuk kafe Anda." />
-              <form onSubmit={onRegister} className="flex flex-col gap-4" noValidate>
+              <form onSubmit={onRegister} className="flex flex-col gap-2.5 lg:gap-4" noValidate>
                 <TextField label="Nama kafe" value={reg.values.cafeName} onChange={(e) => reg.set('cafeName', e.target.value)} error={reg.errors.cafeName} />
                 <TextField label="Nama Anda" autoComplete="name" value={reg.values.ownerName} onChange={(e) => reg.set('ownerName', e.target.value)} error={reg.errors.ownerName} />
                 <TextField label="Email" type="email" autoComplete="email" value={reg.values.email} onChange={(e) => reg.set('email', e.target.value)} error={reg.errors.email} />
@@ -168,7 +168,7 @@ export function LoginPage() {
                 <Button type="submit" size="lg" block loading={busy}>
                   Daftar
                 </Button>
-                <Button variant="ghost" onClick={() => setStep('login')}>
+                <Button variant="ghost" size="sm" onClick={() => setStep('login')}>
                   Sudah punya akun? Masuk
                 </Button>
               </form>
@@ -180,9 +180,9 @@ export function LoginPage() {
           {step === 'device' && (
             <>
               <Header step="Langkah 2 dari 2" title="Daftarkan perangkat ini" sub="Beri nama perangkat ini supaya mudah dikenali, misalnya Tablet depan." />
-              <form onSubmit={onDevice} className="flex flex-col gap-4" noValidate>
+              <form onSubmit={onDevice} className="flex flex-col gap-3 lg:gap-4" noValidate>
                 <TextField label="Akun kafe" value={session.auth?.tenant.name ?? ''} readOnly disabled />
-                <div className="flex flex-wrap gap-3">
+                <div className="flex flex-wrap gap-2.5 lg:gap-3">
                   <TextField wrapperClassName="flex-[2_1_160px]" label="Nama perangkat" value={dev.values.name} onChange={(e) => dev.set('name', e.target.value)} error={dev.errors.name} />
                   <TextField
                     wrapperClassName="flex-[1_1_100px]"
@@ -193,8 +193,8 @@ export function LoginPage() {
                     error={dev.errors.code}
                   />
                 </div>
-                <div className="flex items-start gap-3 rounded-control bg-brand-soft p-3.5 text-[13px] leading-normal text-brand-hover">
-                  <Icon name="lock" className="mt-px" />
+                <div className="flex items-start gap-2.5 rounded-control bg-brand-soft p-3 text-xs leading-normal text-brand-hover lg:p-3.5 lg:text-[13px]">
+                  <Icon name="lock" size={16} className="mt-px flex-none" />
                   <span>Setelah ini, karyawan cukup masuk dengan PIN masing masing.</span>
                 </div>
                 {serverError && <ErrorBox text={serverError} />}
@@ -203,6 +203,7 @@ export function LoginPage() {
                 </Button>
                 <Button
                   variant="ghost"
+                  size="sm"
                   onClick={() => {
                     session.signOutOwner()
                     setStep('login')

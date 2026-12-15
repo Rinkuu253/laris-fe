@@ -377,15 +377,15 @@ export function TaxSettingsPage() {
       </div>
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
-        <table className="w-full min-w-[700px] border-collapse text-sm">
+        <table className="w-full min-w-[640px] border-collapse text-xs lg:text-sm">
           <thead className="sticky top-0 z-10 bg-page">
-            <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-3 font-bold">{bi('Nama Pajak', 'Tax Name')}</th>
-              <th className="px-3 py-3 font-bold">{bi('Sifat Pajak', 'Tax Type')}</th>
-              <th className="px-3 py-3 font-bold">{bi('Persentase Pajak', 'Tax Rate')}</th>
-              <th className="px-3 py-3 text-right font-bold">{bi('Produk Kena Pajak', 'Taxable Products')}</th>
-              <th className="px-3 py-3 font-bold">{t('common.status')}</th>
-              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
+            <tr className="border-b border-line text-left text-[11px] text-ink-muted lg:text-xs">
+              <th className="px-3.5 py-2.5 font-bold lg:px-4 lg:py-3">{bi('Nama Pajak', 'Tax Name')}</th>
+              <th className="px-3 py-2.5 font-bold lg:py-3">{bi('Sifat Pajak', 'Tax Type')}</th>
+              <th className="px-3 py-2.5 font-bold lg:py-3">{bi('Persentase Pajak', 'Tax Rate')}</th>
+              <th className="px-3 py-2.5 text-right font-bold lg:py-3">{bi('Produk Kena Pajak', 'Taxable Products')}</th>
+              <th className="px-3 py-2.5 font-bold lg:py-3">{t('common.status')}</th>
+              <th className="px-3.5 py-2.5 text-right font-bold lg:px-4 lg:py-3">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">

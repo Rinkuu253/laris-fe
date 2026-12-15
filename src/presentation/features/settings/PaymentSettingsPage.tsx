@@ -137,8 +137,8 @@ export function PaymentSettingsPage() {
                   }}
                 >
                   <TextField wrapperClassName="flex-1" label={<span className="sr-only">{t('pm.bankName')}</span>} placeholder={t('pm.bankPlaceholder')} value={bank} maxLength={30} onChange={(e) => setBank(e.target.value)} />
-                  <Button type="submit" variant="secondary" className="h-12" disabled={!bank.trim()}>
-                    <Icon name="plus" size={16} /> {t('pm.addBank')}
+                  <Button type="submit" variant="secondary" className="h-9 lg:h-12" disabled={!bank.trim()}>
+                    <Icon name="plus" size={15} /> {t('pm.addBank')}
                   </Button>
                 </form>
               </div>

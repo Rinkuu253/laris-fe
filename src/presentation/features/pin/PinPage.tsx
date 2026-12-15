@@ -104,44 +104,44 @@ export function PinPage() {
   }, [])
 
   return (
-    <div className="flex min-h-dvh flex-col bg-page">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-card px-5 py-3 pt-[max(12px,env(safe-area-inset-top))] md:px-7">
-        <div className="flex items-center gap-3">
-          <LogoMark size={30} />
-          <div className="flex flex-col">
-            <span className="text-base font-extrabold">{auth?.tenant.name ?? 'Laris'}</span>
-            <span className="text-[13px] text-ink-muted">
+    <div className="flex min-h-dvh flex-col bg-page md:h-dvh md:overflow-hidden">
+      <header className="flex h-12 flex-none flex-wrap items-center justify-between gap-2 border-b border-line bg-card px-4 pt-[env(safe-area-inset-top)] lg:h-14 lg:px-7">
+        <div className="flex items-center gap-2.5">
+          <LogoMark size={26} />
+          <div className="flex flex-col leading-tight">
+            <span className="text-sm font-extrabold lg:text-base">{auth?.tenant.name ?? 'Laris'}</span>
+            <span className="text-[11px] text-ink-muted lg:text-[13px]">
               {device?.name} · {device?.code}
             </span>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           {mode === 'demo' && <Pill tone="core">{useSessionStore.getState().auth?.tenant.id === 'demo-tenant' ? 'Mode demo' : 'Data lokal'}</Pill>}
           <SyncBadge />
-          <span className="text-[13px] text-ink-muted">
+          <span className="text-xs text-ink-muted lg:text-[13px]">
             {longDate(now)} · {clock(now)}
           </span>
         </div>
       </header>
 
-      <main className="flex flex-1 flex-wrap items-start justify-center content-center gap-6 px-5 py-6 md:gap-8 md:px-7 md:py-8 lg:items-center">
-        <section className="flex max-w-[560px] min-w-0 flex-[1_1_420px] flex-col gap-5">
-          <div className="flex flex-col gap-1.5">
-            <h1 className="m-0 text-[28px] font-extrabold tracking-tight">Siapa yang bertugas?</h1>
-            <p className="m-0 text-[15px] text-ink-muted">
+      <main className="mx-auto grid w-full max-w-[1060px] flex-1 grid-cols-1 content-center items-center gap-4 px-4 py-3 md:min-h-0 md:grid-cols-12 md:gap-6 md:px-6 lg:gap-8 lg:px-8">
+        <section className="flex min-w-0 flex-col gap-3 md:col-span-7 lg:gap-5">
+          <div className="flex flex-col gap-1">
+            <h1 className="m-0 text-xl font-extrabold tracking-tight lg:text-[28px]">Siapa yang bertugas?</h1>
+            <p className="m-0 text-xs text-ink-muted lg:text-[15px]">
               {adminTarget ? 'Dashboard dan pengaturan hanya untuk pemilik atau supervisor. Pilih nama, lalu masukkan PIN.' : 'Pilih nama, lalu masukkan PIN 4 digit.'}
             </p>
-            {denied && <p className="m-0 text-sm font-semibold text-danger" role="alert">PIN ini milik kasir. Dashboard dan pengaturan hanya untuk pemilik atau supervisor.</p>}
+            {denied && <p className="m-0 text-xs font-semibold text-danger lg:text-sm" role="alert">PIN ini milik kasir. Dashboard dan pengaturan hanya untuk pemilik atau supervisor.</p>}
             {adminTarget && (
-              <Link to="/pin" replace className="inline-flex min-h-11 items-center self-start text-sm font-semibold" onClick={() => setDenied(false)}>
+              <Link to="/pin" replace className="inline-flex min-h-8 items-center self-start text-xs font-semibold lg:min-h-11 lg:text-sm" onClick={() => setDenied(false)}>
                 Batal, masuk ke kasir saja
               </Link>
             )}
           </div>
           {employees.length === 0 ? (
-            <Card className="text-sm text-ink-muted">Belum ada data karyawan di perangkat ini. Sambungkan ke internet agar data tersinkron.</Card>
+            <Card className="p-4 text-xs text-ink-muted lg:text-sm">Belum ada data karyawan di perangkat ini. Sambungkan ke internet agar data tersinkron.</Card>
           ) : (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(200px,1fr))]">
+            <div className="scroll-touch grid max-h-[260px] grid-cols-2 gap-2.5 overflow-y-auto pr-0.5 lg:max-h-none lg:gap-3">
               {employees.map((e) => (
                 <StaffButton
                   key={e.id}
@@ -157,22 +157,22 @@ export function PinPage() {
               ))}
             </div>
           )}
-          <Link to="/masuk" className="inline-flex min-h-11 items-center self-start text-sm font-semibold">
+          <Link to="/masuk" className="inline-flex min-h-8 items-center self-start text-xs font-semibold text-brand lg:min-h-11 lg:text-sm">
             Ganti akun kafe atau perangkat
           </Link>
         </section>
 
-        <Card className="flex min-w-0 flex-[0_1_380px] flex-col gap-5 p-7">
-          <div className="flex flex-col items-center gap-1.5 text-center">
-            <span className="text-sm text-ink-muted">PIN untuk</span>
-            <span className="text-[22px] font-extrabold">{sel?.name ?? '-'}</span>
+        <Card className="flex min-w-0 flex-col gap-3 p-4 md:col-span-5 lg:gap-5 lg:p-7">
+          <div className="flex flex-col items-center gap-0.5 text-center">
+            <span className="text-xs text-ink-muted lg:text-sm">PIN untuk</span>
+            <span className="text-lg font-extrabold lg:text-[22px]">{sel?.name ?? '-'}</span>
           </div>
-          <div className="flex justify-center gap-4" aria-label={`${pin.length} dari 4 digit terisi`} role="status">
+          <div className="flex justify-center gap-3.5 lg:gap-4" aria-label={`${pin.length} dari 4 digit terisi`} role="status">
             {[0, 1, 2, 3].map((i) => (
-              <span key={i} className={cn('size-[18px] rounded-full border-2', wrong ? 'border-danger' : 'border-brand', i < pin.length && 'bg-brand')} />
+              <span key={i} className={cn('size-4 rounded-full border-2 lg:size-[18px]', wrong ? 'border-danger' : 'border-brand', i < pin.length && 'bg-brand')} />
             ))}
           </div>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-3 gap-2 lg:gap-3">
             {keys.map((k) => (
               <button
                 key={k}
@@ -180,13 +180,13 @@ export function PinPage() {
                 disabled={locked || checking || !sel}
                 aria-label={k === 'C' ? 'Hapus semua' : k === 'del' ? 'Hapus satu digit' : `Angka ${k}`}
                 onClick={() => (k === 'C' ? setPin('') : k === 'del' ? setPin(pin.slice(0, -1)) : press(k))}
-                className={cn(keypadKeyClass, 'h-16 text-2xl md:h-[72px]', /\d/.test(k) ? 'bg-page text-ink' : 'bg-card text-[15px] text-ink-soft')}
+                className={cn(keypadKeyClass, 'h-12 text-xl lg:h-[68px] lg:text-2xl', /\d/.test(k) ? 'bg-page text-ink' : 'bg-card text-xs text-ink-soft lg:text-[15px]')}
               >
-                {k === 'C' ? 'Hapus' : k === 'del' ? <Icon name="backspace" size={22} /> : k}
+                {k === 'C' ? 'Hapus' : k === 'del' ? <Icon name="backspace" size={20} /> : k}
               </button>
             ))}
           </div>
-          <p className={cn('m-0 text-center text-[13px]', wrong || locked ? 'font-semibold text-danger' : 'text-ink-muted')} role="alert">
+          <p className={cn('m-0 text-center text-[11px] lg:text-[13px]', wrong || locked ? 'font-semibold text-danger' : 'text-ink-muted')} role="alert">
             {locked
               ? `Perangkat terkunci sampai ${clock(new Date(cashier.lockedUntil))}.`
               : wrong
@@ -206,18 +206,18 @@ function StaffButton({ e, on, hint, onClick }: { e: Employee; on: boolean; hint?
       onClick={onClick}
       aria-pressed={on}
       className={cn(
-        'flex min-h-[76px] cursor-pointer items-center gap-3.5 rounded-control border-2 px-4 py-3 text-left text-ink transition-transform select-none active:scale-[0.98]',
+        'flex min-h-[60px] cursor-pointer items-center gap-2.5 rounded-control border-2 px-3 py-2 text-left text-ink transition-transform select-none active:scale-[0.98] lg:min-h-[76px] lg:gap-3.5 lg:px-4 lg:py-3',
         on ? 'border-brand bg-brand-soft' : 'border-line bg-card active:bg-sunken',
       )}
     >
-      <span className={cn('flex size-11 flex-none items-center justify-center rounded-full text-lg font-extrabold', on ? 'bg-brand text-white' : 'bg-sunken text-ink-soft')}>
+      <span className={cn('flex size-9 flex-none items-center justify-center rounded-full text-sm font-extrabold lg:size-11 lg:text-lg', on ? 'bg-brand text-white' : 'bg-sunken text-ink-soft')}>
         {e.name[0]}
       </span>
-      <span className="flex flex-col items-start gap-0.5">
-        <span className="text-base font-bold">{e.name}</span>
-        <span className="text-[13px] text-ink-muted">
+      <span className="flex min-w-0 flex-col items-start gap-0.5">
+        <span className="truncate text-sm font-bold lg:text-base">{e.name}</span>
+        <span className="truncate text-[11px] text-ink-muted lg:text-[13px]">
           {roleLabel[e.role]}
-          {hint ? ` · PIN demo ${hint}` : ''}
+          {hint ? ` · PIN ${hint}` : ''}
         </span>
       </span>
     </button>

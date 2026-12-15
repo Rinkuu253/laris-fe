@@ -16,17 +16,17 @@ function FieldShell({ label, error, hint, className, children }: FieldShellProps
   const id = useId()
   const descId = error || hint ? `${id}-desc` : undefined
   return (
-    <div className={cn('flex flex-col gap-1.5', className)}>
-      <label htmlFor={id} className="text-sm font-semibold text-ink">
+    <div className={cn('flex flex-col gap-1 lg:gap-1.5', className)}>
+      <label htmlFor={id} className="text-xs font-bold text-ink lg:text-sm lg:font-semibold">
         {label}
       </label>
       {children(id, descId)}
       {error ? (
-        <span id={descId} className="text-[13px] font-semibold text-danger">
+        <span id={descId} className="text-[11px] font-semibold text-danger lg:text-[13px]">
           {error}
         </span>
       ) : hint ? (
-        <span id={descId} className="text-[13px] text-ink-muted">
+        <span id={descId} className="text-[11px] text-ink-muted lg:text-[13px]">
           {hint}
         </span>
       ) : null}
@@ -53,7 +53,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
           id={id}
           aria-invalid={!!error || undefined}
           aria-describedby={desc}
-          className={cn(control, 'h-12', error && 'border-danger', className)}
+          className={cn(control, 'h-9 px-3 text-xs lg:h-12 lg:px-3.5 lg:text-sm', error && 'border-danger', className)}
           {...rest}
         />
       )}
@@ -77,12 +77,12 @@ export function MoneyField({ label, value, onValueChange, error, hint, large, cl
       {(id, desc) => (
         <span
           className={cn(
-            'flex items-center gap-2 rounded-control border bg-card px-4 focus-within:outline-2 focus-within:outline-brand',
-            large ? 'h-16 border-2 border-brand' : 'h-12 border-line-strong',
+            'flex items-center gap-2 rounded-control border bg-card px-3 focus-within:outline-2 focus-within:outline-brand lg:px-4',
+            large ? 'h-14 border-2 border-brand lg:h-16' : 'h-9 border-line-strong lg:h-12',
             error && 'border-danger',
           )}
         >
-          <span className={cn('font-bold text-ink-muted', large && 'text-lg')}>Rp</span>
+          <span className={cn('text-xs font-bold text-ink-muted lg:text-sm', large && 'text-base lg:text-lg')}>Rp</span>
           <input
             id={id}
             inputMode="numeric"
@@ -91,7 +91,7 @@ export function MoneyField({ label, value, onValueChange, error, hint, large, cl
             aria-describedby={desc}
             value={value ? value.toLocaleString('id-ID') : ''}
             onChange={(e) => onValueChange(parseInt(e.target.value.replace(/\D/g, '') || '0', 10))}
-            className={cn('min-w-0 flex-1 border-0 bg-transparent font-extrabold outline-none', large ? 'text-[30px]' : 'text-lg', className)}
+            className={cn('min-w-0 flex-1 border-0 bg-transparent font-extrabold outline-none', large ? 'text-2xl lg:text-[30px]' : 'text-sm lg:text-lg', className)}
             {...rest}
           />
         </span>
@@ -110,7 +110,7 @@ export function TextAreaField({ label, error, hint, className, ...rest }: TextAr
   return (
     <FieldShell label={label} error={error} hint={hint}>
       {(id, desc) => (
-        <textarea id={id} aria-describedby={desc} className={cn(control, 'min-h-20 py-3', className)} {...rest} />
+        <textarea id={id} aria-describedby={desc} className={cn(control, 'min-h-14 py-2 text-xs lg:min-h-20 lg:py-3 lg:text-sm', className)} {...rest} />
       )}
     </FieldShell>
   )
@@ -126,7 +126,7 @@ export function SelectField({ label, error, className, wrapperClassName, childre
   return (
     <FieldShell label={label} error={error} className={wrapperClassName}>
       {(id, desc) => (
-        <select id={id} aria-describedby={desc} className={cn(control, 'h-12', className)} {...rest}>
+        <select id={id} aria-describedby={desc} className={cn(control, 'h-9 px-3 text-xs lg:h-12 lg:px-3.5 lg:text-sm', className)} {...rest}>
           {children}
         </select>
       )}
