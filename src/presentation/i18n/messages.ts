@@ -139,6 +139,9 @@ const id = {
   'menu.item.addonRemove': 'Hapus add-on {name}',
   'menu.item.addAddon': 'Tambah add-on',
   'menu.item.saveChanges': 'Simpan perubahan',
+  'menu.dragCatHint': 'Seret untuk mengatur urutan tampil di kasir',
+  'tbl.dragHint': 'Seret ikon grip untuk mengatur urutan meja.',
+  'tbl.dragRow': 'Seret urutan meja {name}',
 
   // Karyawan
   'emp.title': 'Karyawan dan PIN',
@@ -549,6 +552,9 @@ const en: Record<MessageKey, string> = {
   'menu.item.addonRemove': 'Remove add-on {name}',
   'menu.item.addAddon': 'Add add-on',
   'menu.item.saveChanges': 'Save changes',
+  'menu.dragCatHint': 'Drag to reorder how categories appear in cashier',
+  'tbl.dragHint': 'Drag the grip handle to reorder tables.',
+  'tbl.dragRow': 'Drag to reorder table {name}',
 
   'emp.title': 'Staff and PINs',
   'emp.sub': 'Staff sign in to the cashier with a 4-digit PIN. Changes reach devices on the next sync.',

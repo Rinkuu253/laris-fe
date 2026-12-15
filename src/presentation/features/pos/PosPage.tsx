@@ -22,13 +22,13 @@ import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
 import { channelLabel, orderTypeLabel, type OrderLine, type OrderType } from '@/domain/entities/order'
 import { addonsForItem, type MenuItem } from '@/domain/entities/menu'
 import { memberOnlyIds, pickableDiscounts } from '@/domain/entities/discount'
-import { roleLabel } from '@/domain/entities/employee'
 import { activeChannels, defaultPaymentSettings } from '@/domain/entities/payment-settings'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
 import { formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
+import { useBilingual, useT } from '../../i18n/useT'
 
 type ModeTab = 'manual' | 'produk' | 'favorit'
 
@@ -54,7 +54,11 @@ function initialsOf(name: string) {
  */
 export function PosPage() {
   useKasirTouchMode()
+  const t = useT()
+  const bi = useBilingual()
   const navigate = useNavigate()
+  const orderTypeText = (v: OrderType) =>
+    v === 'dine_in' ? bi('Makan di sini', 'Dine-in') : v === 'take_away' ? bi('Bawa pulang', 'Takeaway') : bi('Ojek online', 'Online delivery')
   const c = container()
 
   const categories = useLiveQuery(() => c.catalog.categories(), []) ?? []
@@ -255,7 +259,7 @@ export function PosPage() {
             <span className="hidden max-w-[120px] flex-col leading-tight sm:flex">
               <span className="truncate text-[13px] font-extrabold text-ink">{tenant}</span>
               <span className="truncate text-[11px] text-ink-muted">
-                {cashier ? `${cashier.name} · ${roleLabel[cashier.role]}` : 'Kasir'}
+                {cashier ? `${cashier.name} · ${t(`role.${cashier.role}`)}` : t('role.kasir')}
               </span>
             </span>
             <Icon name="chevronDown" size={14} className="hidden text-ink-muted sm:block" />
@@ -273,7 +277,7 @@ export function PosPage() {
               }}
               type="search"
               enterKeyHint="search"
-              placeholder="Cari produk..."
+              placeholder={bi('Cari produk...', 'Search products...')}
               className="h-full min-w-0 flex-1 border-0 bg-transparent text-sm text-ink placeholder-ink-muted outline-none"
             />
             {q && (
@@ -322,8 +326,8 @@ export function PosPage() {
             {(
               [
                 ['manual', 'Manual'],
-                ['produk', 'Produk'],
-                ['favorit', 'Favorit'],
+                ['produk', bi('Produk', 'Products')],
+                ['favorit', bi('Favorit', 'Favorites')],
               ] as const
             ).map(([value, label]) => (
               <button
@@ -350,7 +354,7 @@ export function PosPage() {
                 onChange={(e) => setCat(e.target.value)}
                 className="h-10 w-full cursor-pointer appearance-none rounded-control border border-line bg-card pr-9 pl-3 text-[13px] font-semibold text-ink outline-none focus:border-brand"
               >
-                <option value="all">Semua Kategori ({menu.length})</option>
+                <option value="all">{bi('Semua Kategori', 'All Categories')} ({menu.length})</option>
                 {categories.map((k) => (
                   <option key={k.id} value={k.id}>
                     {k.name} ({menu.filter((m) => m.categoryId === k.id).length})
@@ -400,7 +404,7 @@ export function PosPage() {
                         </span>
                         {!m.available && (
                           <span className="flex-none rounded-badge bg-danger-soft px-2 py-0.5 text-[11px] font-bold text-danger">
-                            Habis
+                            {bi('Habis', 'Sold out')}
                           </span>
                         )}
                       </div>
@@ -444,7 +448,7 @@ export function PosPage() {
                 onClick={() => setOrderTypeMenuOpen((v) => !v)}
                 className="flex h-9 cursor-pointer items-center gap-1 rounded-[9px] border-0 bg-brand-soft px-2.5 text-xs font-bold text-brand transition active:scale-95"
               >
-                <span>{orderTypeLabel[cart.orderType]}</span>
+                <span>{orderTypeText(cart.orderType)}</span>
                 <Icon
                   name="chevronDown"
                   size={13}
@@ -572,9 +576,12 @@ export function PosPage() {
               <div className="flex size-14 items-center justify-center rounded-2xl bg-page text-ink-muted">
                 <Icon name="cartPlus" size={28} />
               </div>
-              <div className="text-sm font-extrabold text-ink">Keranjang Masih Kosong</div>
+              <div className="text-sm font-extrabold text-ink">{bi('Keranjang Masih Kosong', 'Cart is Empty')}</div>
               <p className="m-0 text-xs leading-relaxed text-ink-muted">
-                Ketuk produk di sebelah kiri atau gunakan tab Manual untuk menambah pesanan.
+                {bi(
+                  'Ketuk produk di sebelah kiri atau gunakan tab Manual untuk menambah pesanan.',
+                  'Tap a product on the left or use the Manual tab to add an item.',
+                )}
               </p>
             </div>
           ) : (
@@ -731,7 +738,7 @@ export function PosPage() {
               disabled={cart.lines.length === 0}
               onClick={handleSaveClick}
             >
-              Simpan
+              {t('common.save')}
             </Button>
             <Button
               size="lg"
@@ -739,7 +746,11 @@ export function PosPage() {
               disabled={cart.lines.length === 0 || needChannel}
               onClick={() => navigate('/kasir/bayar')}
             >
-              {needChannel ? 'Pilih kanal ojol' : totalQty > 0 ? `Bayar ${formatRupiah(totals.total)}` : 'Bayar'}
+              {needChannel
+                ? bi('Pilih kanal ojol', 'Select delivery app')
+                : totalQty > 0
+                  ? `${bi('Bayar', 'Pay')} ${formatRupiah(totals.total)}`
+                  : bi('Bayar', 'Pay')}
             </Button>
           </div>
         </div>

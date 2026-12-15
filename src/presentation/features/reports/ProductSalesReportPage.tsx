@@ -8,6 +8,7 @@ import { lineTotal } from '@/domain/usecases/calculate-totals'
 import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
+import { useBilingual, useT } from '../../i18n/useT'
 import { downloadXlsx } from './xlsx'
 
 interface ProductRow {
@@ -30,6 +31,8 @@ type SortBy = 'sold' | 'sales' | 'name'
  * - Hanya tabel yang di-scroll dengan header kolom menempel
  */
 export function ProductSalesReportPage() {
+  const t = useT()
+  const bi = useBilingual()
   const c = container()
   const { from, to } = useReportDateStore()
   const [query, setQuery] = useState('')
@@ -114,8 +117,8 @@ export function ProductSalesReportPage() {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3">
       <AdminPageHeader
-        title="Penjualan Per Produk"
-        subtitle={`${formatRangeReadable(from, to)} · Performa penjualan tiap menu termasuk add-on dan transaksi manual.`}
+        title={t('nav.repProduct')}
+        subtitle={`${formatRangeReadable(from, to)} · ${bi('Performa penjualan tiap menu termasuk add-on dan transaksi manual.', 'Sales performance per item including add-ons and manual transactions.')}`}
         actions={
           <Button variant="secondary" size="sm" onClick={handleExport} disabled={rows.length === 0}>
             <Icon name="download" size={15} /> Export
@@ -131,46 +134,46 @@ export function ProductSalesReportPage() {
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cari Produk..."
+            placeholder={bi('Cari Produk...', 'Search products...')}
             className="h-full min-w-0 flex-1 border-0 bg-transparent text-xs text-ink outline-none"
           />
         </label>
         <select
-          aria-label="Urutkan berdasarkan"
+          aria-label={bi('Urutkan berdasarkan', 'Sort by')}
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortBy)}
           className="h-9 cursor-pointer rounded-control border border-line bg-card px-3 text-xs font-semibold text-ink outline-none focus:border-brand lg:h-10"
         >
-          <option value="sold">Urutkan: Terlaris</option>
-          <option value="sales">Urutkan: Penjualan Tertinggi</option>
-          <option value="name">Urutkan: Nama A–Z</option>
+          <option value="sold">{bi('Urutkan: Terlaris', 'Sort: Best selling')}</option>
+          <option value="sales">{bi('Urutkan: Penjualan Tertinggi', 'Sort: Highest sales')}</option>
+          <option value="name">{bi('Urutkan: Nama A–Z', 'Sort: Name A–Z')}</option>
         </select>
       </div>
 
       <div className="grid flex-none grid-cols-2 gap-2 md:grid-cols-5 lg:gap-2.5">
-        <MiniKpi label="Produk Terjual" value={totals.sold.toLocaleString('id-ID')} />
-        <MiniKpi label="Total Penjualan Kotor" value={formatRupiah(totals.gross)} />
-        <MiniKpi label="Total Biaya Layanan" value={formatRupiah(totals.service)} />
-        <MiniKpi label="Total Pajak" value={formatRupiah(totals.tax)} />
-        <MiniKpi label="Total Penjualan" value={formatRupiah(totals.sales)} highlight />
+        <MiniKpi label={bi('Produk Terjual', 'Items Sold')} value={totals.sold.toLocaleString('id-ID')} />
+        <MiniKpi label={bi('Total Penjualan Kotor', 'Total Gross Sales')} value={formatRupiah(totals.gross)} />
+        <MiniKpi label={bi('Total Biaya Layanan', 'Total Service Charge')} value={formatRupiah(totals.service)} />
+        <MiniKpi label={bi('Total Pajak', 'Total Tax')} value={formatRupiah(totals.tax)} />
+        <MiniKpi label={bi('Total Penjualan', 'Total Sales')} value={formatRupiah(totals.sales)} highlight />
       </div>
 
       <div className="flex-none text-[11px] text-ink-muted">
-        *Jumlah total sudah termasuk perhitungan add-on item (jika aktif).
+        {bi('*Jumlah total sudah termasuk perhitungan add-on item (jika aktif).', '*Totals include item add-on amounts (when enabled).')}
       </div>
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[780px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-3 font-bold">Produk</th>
-              <th className="px-3 py-3 font-bold">Kategori</th>
-              <th className="px-3 py-3 text-right font-bold">Terjual</th>
-              <th className="px-3 py-3 font-bold">Satuan</th>
-              <th className="px-3 py-3 text-right font-bold">Penjualan Kotor</th>
-              <th className="px-3 py-3 text-right font-bold">Biaya Layanan</th>
-              <th className="px-3 py-3 text-right font-bold">Pajak</th>
-              <th className="px-4 py-3 text-right font-bold">Penjualan</th>
+              <th className="px-4 py-3 font-bold">{bi('Produk', 'Product')}</th>
+              <th className="px-3 py-3 font-bold">{bi('Kategori', 'Category')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Terjual', 'Sold')}</th>
+              <th className="px-3 py-3 font-bold">{bi('Satuan', 'Unit')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Penjualan Kotor', 'Gross Sales')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Biaya Layanan', 'Service Charge')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Pajak', 'Tax')}</th>
+              <th className="px-4 py-3 text-right font-bold">{bi('Penjualan', 'Sales')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">
@@ -191,7 +194,7 @@ export function ProductSalesReportPage() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={8} className="px-4 py-10 text-center text-sm text-ink-muted">
-                  Belum ada data penjualan produk pada rentang tanggal ini.
+                  {bi('Belum ada data penjualan produk pada rentang tanggal ini.', 'No product sales data in this date range.')}
                 </td>
               </tr>
             )}

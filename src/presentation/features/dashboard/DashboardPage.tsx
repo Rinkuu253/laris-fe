@@ -12,7 +12,7 @@ import { isoDate } from '@/core/lib/date'
 import { errorMessage } from '@/core/lib/result'
 import { ErrorBox } from '../auth/LoginPage'
 import { cn } from '@/core/lib/cn'
-import { useLocale, useT } from '../../i18n/useT'
+import { useBilingual, useLang, useLocale, useT } from '../../i18n/useT'
 import {
   addDaysLocal,
   dayCountBetween,
@@ -22,7 +22,9 @@ import {
 } from '../../stores/report-date-store'
 
 const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
+const DAY_NAMES_EN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const MONTHS_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+const MONTHS_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 /**
  * Halaman Ringkasan penjualan (PC & Tablet):
@@ -34,6 +36,8 @@ const MONTHS_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu',
  */
 export function DashboardPage() {
   const t = useT()
+  const lang = useLang()
+  const bi = useBilingual()
   const locale = useLocale()
   const c = container()
   const { from, to } = useReportDateStore()
@@ -126,16 +130,20 @@ export function DashboardPage() {
         bestHour = h
       }
     }
+    const dayNames = lang === 'en' ? DAY_NAMES_EN : DAY_NAMES_ID
     return {
       avgPerDay,
       avgPerTrx,
-      busiestDay: bestDow !== null ? DAY_NAMES_ID[bestDow] : '—',
+      busiestDay: bestDow !== null ? dayNames[bestDow] : '—',
       busiestHour: bestHour !== null ? `${String(bestHour).padStart(2, '0')}:00` : '—',
     }
-  }, [data, periodDays, rangeOrders])
+  }, [data, periodDays, rangeOrders, lang])
 
   // Grafik Tren adaptif sesuai rentang tanggal
-  const trendChart = useMemo(() => buildAdaptiveTrend(rangeOrders, data.daily, from, to, periodDays), [rangeOrders, data.daily, from, to, periodDays])
+  const trendChart = useMemo(
+    () => buildAdaptiveTrend(rangeOrders, data.daily, from, to, periodDays, lang),
+    [rangeOrders, data.daily, from, to, periodDays, lang],
+  )
 
   const paymentTotal = data.payments.reduce((s, p) => s + p.amount, 0)
   const topMax = Math.max(1, ...data.topItems.map((i) => i.qty))
@@ -144,7 +152,7 @@ export function DashboardPage() {
     <div className="mx-auto flex max-w-[1220px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-y-auto [@media(min-height:460px)]:md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3">
       <AdminPageHeader
         title={t('nav.summary')}
-        subtitle={`${formatRangeReadable(from, to)} · Performa penjualan outlet`}
+        subtitle={`${formatRangeReadable(from, to)} · ${bi('Performa penjualan outlet', 'Outlet sales performance')}`}
         actions={
           <>
             {data.unsyncedDevices.map((d) => (
@@ -162,19 +170,19 @@ export function DashboardPage() {
       {/* Row 1: 4 KPI Cards */}
       <div className="grid flex-none grid-cols-2 gap-2.5 md:grid-cols-4">
         <KpiCard
-          label="Omzet"
+          label={bi('Omzet', 'Revenue')}
           value={formatRupiah(data.omzet)}
           sub={
             data.deltaPct === null
-              ? 'belum ada pembanding'
-              : `${data.deltaPct >= 0 ? '+' : '−'}${Math.abs(Math.round(data.deltaPct * 100))}% dibanding sebelumnya`
+              ? t('dash.kpi.noCompare')
+              : `${data.deltaPct >= 0 ? '+' : '−'}${Math.abs(Math.round(data.deltaPct * 100))}% ${bi('dibanding sebelumnya', 'vs previous period')}`
           }
           tone={data.deltaPct === null ? undefined : data.deltaPct >= 0 ? 'up' : 'down'}
         />
-        <KpiCard label="Transaksi" value={data.trxCount.toLocaleString(locale)} sub="Pesanan lunas" />
-        <KpiCard label="Total produk terjual" value={totalProductsSold.toLocaleString(locale)} sub="Item terjual" />
+        <KpiCard label={bi('Transaksi', 'Transactions')} value={data.trxCount.toLocaleString(locale)} sub={bi('Pesanan lunas', 'Paid orders')} />
+        <KpiCard label={bi('Total produk terjual', 'Total items sold')} value={totalProductsSold.toLocaleString(locale)} sub={bi('Item terjual', 'Items sold')} />
         <KpiCard
-          label="Item custom"
+          label={bi('Item custom', 'Custom items')}
           value={`${(data.customShare * 100).toLocaleString(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}
           sub={formatRupiah(data.customAmount)}
         />
@@ -184,7 +192,7 @@ export function DashboardPage() {
       <div className="grid min-h-[160px] flex-1 grid-cols-1 gap-2.5 md:grid-cols-2 lg:min-h-[210px] lg:gap-3">
         <Card className="flex min-h-[160px] flex-col px-3.5 py-2.5 md:min-h-0 lg:p-4">
           <div className="flex flex-none items-baseline justify-between gap-2">
-            <CardTitle className="text-[13px] lg:text-base">Tren</CardTitle>
+            <CardTitle className="text-[13px] lg:text-base">{bi('Tren', 'Trend')}</CardTitle>
             <span className="text-[11px] text-ink-muted">{trendChart.unit}</span>
           </div>
           <div className="mt-2 flex min-h-0 flex-1 items-stretch justify-between gap-2">
@@ -218,11 +226,11 @@ export function DashboardPage() {
 
         <Card className="flex min-h-[160px] flex-col px-3.5 py-2.5 md:min-h-0 lg:p-4">
           <div className="mb-2 flex flex-none items-baseline justify-between gap-2">
-            <CardTitle className="text-[13px] lg:text-base">Menu terlaris</CardTitle>
-            <span className="text-[11px] text-ink-muted">porsi terjual</span>
+            <CardTitle className="text-[13px] lg:text-base">{t('dash.top')}</CardTitle>
+            <span className="text-[11px] text-ink-muted">{bi('porsi terjual', 'qty sold')}</span>
           </div>
           {data.topItems.length === 0 ? (
-            <div className="m-auto text-xs text-ink-muted">Belum ada penjualan di periode ini.</div>
+            <div className="m-auto text-xs text-ink-muted">{t('dash.top.empty')}</div>
           ) : (
             <div className="scroll-touch flex min-h-0 flex-1 flex-col justify-between gap-1.5 overflow-y-auto text-xs">
               {data.topItems.slice(0, 4).map((it) => (
@@ -247,9 +255,11 @@ export function DashboardPage() {
       {/* Row 3: Metode Bayar & Wawasan */}
       <div className="grid flex-none grid-cols-1 gap-2.5 md:grid-cols-2 lg:gap-3">
         <Card className="flex flex-col px-3.5 py-2.5 lg:p-4">
-          <CardTitle className="mb-1.5 text-[13px] lg:text-base">Metode bayar &amp; Kanal ojol</CardTitle>
+          <CardTitle className="mb-1.5 text-[13px] lg:text-base">
+            {bi('Metode bayar & Kanal ojol', 'Payment methods & Delivery')}
+          </CardTitle>
           {paymentTotal === 0 ? (
-            <p className="m-0 py-2 text-xs text-ink-muted">Belum ada pembayaran di periode ini.</p>
+            <p className="m-0 py-2 text-xs text-ink-muted">{t('dash.pay.empty')}</p>
           ) : (
             <div className="divide-y divide-line-soft text-xs">
               {[...data.payments]
@@ -264,7 +274,7 @@ export function DashboardPage() {
                 ))}
               {data.channels.length > 0 && (
                 <div className="flex items-center justify-between pt-1.5 text-[11px] text-ink-muted">
-                  <span>Kanal ojol</span>
+                  <span>{bi('Kanal ojol', 'Delivery apps')}</span>
                   <span className="font-semibold text-ink">
                     {data.channels.map((ch) => `${channelLabel[ch.channel]} (${ch.count})`).join(' · ')}
                   </span>
@@ -275,12 +285,12 @@ export function DashboardPage() {
         </Card>
 
         <Card className="flex flex-col px-3.5 py-2.5 lg:p-4">
-          <CardTitle className="mb-1 text-[13px] lg:mb-1.5 lg:text-base">Wawasan</CardTitle>
+          <CardTitle className="mb-1 text-[13px] lg:mb-1.5 lg:text-base">{bi('Wawasan', 'Insights')}</CardTitle>
           <div className="divide-y divide-line-soft text-xs">
-            <InsightRow label="Rata-rata penjualan per hari" value={formatRupiah(insights.avgPerDay)} />
-            <InsightRow label="Rata-rata nilai penjualan per transaksi" value={formatRupiah(insights.avgPerTrx)} />
-            <InsightRow label="Hari paling ramai" value={insights.busiestDay} />
-            <InsightRow label="Jam paling ramai" value={insights.busiestHour} last />
+            <InsightRow label={bi('Rata-rata penjualan per hari', 'Average daily sales')} value={formatRupiah(insights.avgPerDay)} />
+            <InsightRow label={bi('Rata-rata nilai penjualan per transaksi', 'Average order value')} value={formatRupiah(insights.avgPerTrx)} />
+            <InsightRow label={bi('Hari paling ramai', 'Busiest day')} value={insights.busiestDay} />
+            <InsightRow label={bi('Jam paling ramai', 'Busiest hour')} value={insights.busiestHour} last />
           </div>
         </Card>
       </div>
@@ -320,7 +330,13 @@ function buildAdaptiveTrend(
   from: string,
   to: string,
   days: number,
+  lang: 'id' | 'en',
 ): { unit: string; bars: Array<{ label: string; value: number; valueLabel: string }>; maxVal: number } {
+  const isEn = lang === 'en'
+  const dayNames = isEn ? DAY_NAMES_EN : DAY_NAMES_ID
+  const monthNames = isEn ? MONTHS_SHORT_EN : MONTHS_SHORT_ID
+  const loc = isEn ? 'en-GB' : 'id-ID'
+
   // 1 hari -> blok per 2 jam (08-10 s/d 20-22)
   if (days === 1) {
     const blocks: Array<[string, number, number]> = [
@@ -340,9 +356,9 @@ function buildAdaptiveTrend(
         })
         .reduce((s, o) => s + netRevenue(o), 0)
       const val = Math.round(sum / 1000)
-      return { label, value: val, valueLabel: `${val.toLocaleString('id-ID')}` }
+      return { label, value: val, valueLabel: `${val.toLocaleString(loc)}` }
     })
-    return { unit: 'per 2 jam · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
+    return { unit: isEn ? 'every 2h · thousand Rp' : 'per 2 jam · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
   }
 
   // <= 14 hari -> harian (maks 7 batang terakhir agar bersih di tablet)
@@ -358,12 +374,12 @@ function buildAdaptiveTrend(
       const sum = Math.max(fromOrders, fromDaily)
       const val = Math.round(sum / 1000)
       bars.push({
-        label: DAY_NAMES_ID[d.getDay()].slice(0, 3),
+        label: dayNames[d.getDay()].slice(0, 3),
         value: val,
-        valueLabel: `${val.toLocaleString('id-ID')}`,
+        valueLabel: `${val.toLocaleString(loc)}`,
       })
     }
-    return { unit: 'harian · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
+    return { unit: isEn ? 'daily · thousand Rp' : 'harian · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
   }
 
   // <= 65 hari -> mingguan (4–5 minggu)
@@ -381,9 +397,9 @@ function buildAdaptiveTrend(
         })
         .reduce((s, o) => s + netRevenue(o), 0)
       const val = Math.round(sum / 1000)
-      return { label: `Mgg ${idx + 1}`, value: val, valueLabel: `${val.toLocaleString('id-ID')}` }
+      return { label: `${isEn ? 'Wk' : 'Mgg'} ${idx + 1}`, value: val, valueLabel: `${val.toLocaleString(loc)}` }
     })
-    return { unit: 'mingguan · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
+    return { unit: isEn ? 'weekly · thousand Rp' : 'mingguan · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
   }
 
   // > 65 hari -> bulanan (6 bulan terakhir dalam rentang)
@@ -395,7 +411,7 @@ function buildAdaptiveTrend(
       .filter((o) => isoDate(new Date(o.paidAt)).startsWith(ym))
       .reduce((s, o) => s + netRevenue(o), 0)
     const val = Math.round(sum / 1000)
-    return { label: MONTHS_SHORT_ID[d.getMonth()], value: val, valueLabel: `${val.toLocaleString('id-ID')}` }
+    return { label: monthNames[d.getMonth()], value: val, valueLabel: `${val.toLocaleString(loc)}` }
   })
-  return { unit: 'bulanan · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
+  return { unit: isEn ? 'monthly · thousand Rp' : 'bulanan · ribuan Rp', bars, maxVal: Math.max(1, ...bars.map((b) => b.value)) }
 }

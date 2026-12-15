@@ -8,6 +8,7 @@ import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { useTaxStore } from '../../stores/tax-store'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
+import { useBilingual, useT } from '../../i18n/useT'
 import { downloadXlsx } from './xlsx'
 
 interface TaxReportRow {
@@ -23,6 +24,8 @@ interface TaxReportRow {
  * - Tersinkron langsung dengan daftar pajak di Produk -> Pajak
  */
 export function TaxReportPage() {
+  const t = useT()
+  const bi = useBilingual()
   const c = container()
   const { from, to } = useReportDateStore()
   const taxRules = useTaxStore((s) => s.rules)
@@ -86,8 +89,8 @@ export function TaxReportPage() {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
       <AdminPageHeader
-        title="Laporan Pajak"
-        subtitle={`${formatRangeReadable(from, to)} · Rekap total pajak & biaya layanan yang diterima selama periode.`}
+        title={t('nav.repTax')}
+        subtitle={`${formatRangeReadable(from, to)} · ${bi('Rekap total pajak & biaya layanan yang diterima selama periode.', 'Summary of total taxes & service charges collected during the period.')}`}
         actions={
           <>
             <DateRangePicker compact />
@@ -102,9 +105,9 @@ export function TaxReportPage() {
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-3 font-bold">Nama Pajak</th>
-              <th className="px-4 py-3 font-bold">Persentase Pajak</th>
-              <th className="px-4 py-3 text-right font-bold">Pajak Diterima</th>
+              <th className="px-4 py-3 font-bold">{bi('Nama Pajak', 'Tax Name')}</th>
+              <th className="px-4 py-3 font-bold">{bi('Persentase Pajak', 'Tax Rate')}</th>
+              <th className="px-4 py-3 text-right font-bold">{bi('Pajak Diterima', 'Tax Collected')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">
@@ -118,13 +121,13 @@ export function TaxReportPage() {
             {rows.length === 0 && (
               <tr>
                 <td colSpan={3} className="px-4 py-10 text-center text-sm text-ink-muted">
-                  Belum ada pajak aktif. Atur di menu <strong>Produk → Pajak</strong>.
+                  {bi('Belum ada pajak aktif. Atur di menu Produk → Pajak.', 'No active taxes yet. Configure them in Products → Taxes.')}
                 </td>
               </tr>
             )}
             <tr className="bg-page">
               <td colSpan={2} className="px-4 py-3.5 font-extrabold text-ink">
-                Total Pajak Diterima
+                {bi('Total Pajak Diterima', 'Total Tax Collected')}
               </td>
               <td className="px-4 py-3.5 text-right text-base font-extrabold text-brand">
                 {formatRupiah(totalReceived)}

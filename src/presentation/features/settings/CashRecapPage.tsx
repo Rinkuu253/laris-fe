@@ -9,12 +9,12 @@ import { useCashRecapStore } from '../../stores/cash-recap-store'
 import { usePrinterStore } from '../../stores/printer-store'
 import { container } from '@/di/container'
 import { closeShift } from '@/domain/usecases/shift'
-import { roleLabel } from '@/domain/entities/employee'
 import type { ReceiptLine } from '@/domain/services/printer'
 import { formatRupiah } from '@/core/lib/money'
 import { clock, longDate } from '@/core/lib/date'
 import { errorMessage, isAppError } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
+import { useBilingual, useT } from '../../i18n/useT'
 
 /**
  * Halaman Rekap Kas (full page, dapat diakses Pemilik, Supervisor, dan Kasir):
@@ -24,6 +24,8 @@ import { cn } from '@/core/lib/cn'
  * - Cetak rekap ke printer thermal & Simpan + Tutup Shift
  */
 export function CashRecapPage() {
+  const t = useT()
+  const bi = useBilingual()
   const navigate = useNavigate()
   const c = container()
   const device = useSessionStore((s) => s.device)
@@ -188,11 +190,11 @@ export function CashRecapPage() {
   return (
     <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)]">
       <AdminPageHeader
-        title="Rekap kas"
-        subtitle={`${cashier ? `Shift aktif: ${cashier.name} (${roleLabel[cashier.role]})` : 'Shift aktif'}${shiftOpenedAt ? ` · Mulai ${clock(new Date(shiftOpenedAt))}` : ''}`}
+        title={t('nav.rekap')}
+        subtitle={`${cashier ? `${bi('Shift aktif', 'Active shift')}: ${cashier.name} (${t(`role.${cashier.role}`)})` : bi('Shift aktif', 'Active shift')}${shiftOpenedAt ? ` · ${bi('Mulai', 'Started')} ${clock(new Date(shiftOpenedAt))}` : ''}`}
         actions={
           <Button variant="secondary" size="sm" className="hidden lg:inline-flex" onClick={() => navigate('/kasir')}>
-            <Icon name="back" size={16} /> Kembali ke Kasir
+            <Icon name="back" size={16} /> {bi('Kembali ke Kasir', 'Back to Cashier')}
           </Button>
         }
       />
@@ -214,30 +216,30 @@ export function CashRecapPage() {
         <div className="flex min-h-0 flex-col gap-3 md:col-span-7">
           <Card className="flex flex-none flex-col gap-2.5 p-3.5 lg:p-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-sm lg:text-base">Ringkasan penjualan shift</CardTitle>
+              <CardTitle className="text-sm lg:text-base">{bi('Ringkasan penjualan shift', 'Shift sales summary')}</CardTitle>
               <span className="text-xs font-extrabold text-brand">
-                {summary.trxCount} transaksi · {formatRupiah(summary.totalSales)}
+                {summary.trxCount} {bi('transaksi', 'orders')} · {formatRupiah(summary.totalSales)}
               </span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              <StatTile label={`Tunai (${summary.cashCount})`} value={formatRupiah(summary.cash)} />
-              <StatTile label={`QRIS (${summary.qrisCount})`} value={formatRupiah(summary.qris)} />
-              <StatTile label={`Kartu EDC (${summary.edcCount})`} value={formatRupiah(summary.edc)} />
-              <StatTile label={`Ojol (${summary.ojolCount})`} value={formatRupiah(summary.ojol)} />
+              <StatTile label={`${t('pay.cash')} (${summary.cashCount})`} value={formatRupiah(summary.cash)} />
+              <StatTile label={`${t('pay.qris')} (${summary.qrisCount})`} value={formatRupiah(summary.qris)} />
+              <StatTile label={`${t('pay.edc')} (${summary.edcCount})`} value={formatRupiah(summary.edc)} />
+              <StatTile label={`${bi('Ojol', 'Online')} (${summary.ojolCount})`} value={formatRupiah(summary.ojol)} />
             </div>
           </Card>
 
           <Card className="flex min-h-0 flex-1 flex-col gap-2.5 p-3.5 lg:p-4">
             <div className="flex flex-none flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-sm lg:text-base">Kas masuk / keluar operasional</CardTitle>
+              <CardTitle className="text-sm lg:text-base">{bi('Kas masuk / keluar operasional', 'Operational cash in / out')}</CardTitle>
               <Button size="sm" variant="secondary" disabled={!shiftId} onClick={() => setEntryOpen(true)}>
-                <Icon name="plus" size={15} /> Catat kas
+                <Icon name="plus" size={15} /> {bi('Catat kas', 'Record cash')}
               </Button>
             </div>
             <div className="scroll-touch min-h-0 flex-1 overflow-y-auto pr-0.5">
               {shiftEntries.length === 0 ? (
                 <p className="m-0 rounded-control bg-page px-4 py-5 text-center text-xs text-ink-muted">
-                  Belum ada catatan kas masuk atau kas keluar tambahan pada shift ini.
+                  {bi('Belum ada catatan kas masuk atau kas keluar tambahan pada shift ini.', 'No additional cash in or cash out recorded in this shift.')}
                 </p>
               ) : (
                 <div className="flex flex-col gap-2">
@@ -277,34 +279,34 @@ export function CashRecapPage() {
         {/* Right: Perhitungan Uang Laci & Tutup Shift */}
         <Card className="flex min-h-0 flex-col justify-between gap-3 p-3.5 md:col-span-5 lg:p-4">
           <div className="scroll-touch flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto pr-0.5">
-            <CardTitle className="text-sm lg:text-base">Perhitungan uang laci (Tunai)</CardTitle>
+            <CardTitle className="text-sm lg:text-base">{bi('Perhitungan uang laci (Tunai)', 'Cash drawer calculation')}</CardTitle>
             {/* Modal kas awal laci (dipindah dari layar login PIN ke Rekap Kas) */}
             <div className="rounded-card border border-line bg-page p-2.5 lg:p-3">
               <MoneyField
-                label="Modal kas awal laci"
+                label={bi('Modal kas awal laci', 'Opening cash in drawer')}
                 value={openingCash}
                 onValueChange={handleOpeningCashChange}
               />
             </div>
 
             <div className="space-y-1.5 text-xs lg:text-sm">
-              <RecapRow label="Penjualan tunai" value={`+${formatRupiah(summary.cash)}`} />
-              {cashIn > 0 && <RecapRow label="Kas masuk tambahan" value={`+${formatRupiah(cashIn)}`} tone="success" />}
-              {cashOut > 0 && <RecapRow label="Kas keluar operasional" value={`−${formatRupiah(cashOut)}`} tone="danger" />}
+              <RecapRow label={bi('Penjualan tunai', 'Cash sales')} value={`+${formatRupiah(summary.cash)}`} />
+              {cashIn > 0 && <RecapRow label={bi('Kas masuk tambahan', 'Additional cash in')} value={`+${formatRupiah(cashIn)}`} tone="success" />}
+              {cashOut > 0 && <RecapRow label={bi('Kas keluar operasional', 'Operational cash out')} value={`−${formatRupiah(cashOut)}`} tone="danger" />}
               <div className="flex justify-between border-t border-line pt-1.5 text-sm font-extrabold text-ink lg:text-base">
-                <span>Seharusnya di laci</span>
+                <span>{bi('Seharusnya di laci', 'Expected in drawer')}</span>
                 <span>{formatRupiah(expectedCash)}</span>
               </div>
             </div>
 
             <div className="flex flex-col gap-2 rounded-card border border-line bg-page p-2.5 lg:p-3">
               <MoneyField
-                label="Uang tunai fisik di laci (hasil hitung kasir)"
+                label={bi('Uang tunai fisik di laci (hasil hitung kasir)', 'Actual cash counted in drawer')}
                 value={actualCash}
                 onValueChange={(v) => setActualCashInput(v)}
               />
               <div className="flex items-center justify-between pt-0.5 text-xs">
-                <span className="font-semibold text-ink-muted">Selisih kas</span>
+                <span className="font-semibold text-ink-muted">{bi('Selisih kas', 'Cash variance')}</span>
                 <span
                   className={cn(
                     'rounded-badge px-2.5 py-0.5 font-extrabold',
@@ -315,7 +317,11 @@ export function CashRecapPage() {
                         : 'bg-danger-soft text-danger',
                   )}
                 >
-                  {diff === 0 ? 'Pas (Rp0)' : diff > 0 ? `Lebih +${formatRupiah(diff)}` : `Kurang −${formatRupiah(Math.abs(diff))}`}
+                  {diff === 0
+                    ? bi('Pas (Rp0)', 'Exact (Rp0)')
+                    : diff > 0
+                      ? `${bi('Lebih', 'Over')} +${formatRupiah(diff)}`
+                      : `${bi('Kurang', 'Short')} −${formatRupiah(Math.abs(diff))}`}
                 </span>
               </div>
             </div>
@@ -323,7 +329,7 @@ export function CashRecapPage() {
 
           <div className="flex flex-none gap-2 border-t border-line-soft pt-2.5">
             <Button variant="secondary" size="md" className="flex-1" loading={printing} onClick={() => void printRecap()}>
-              <Icon name="printer" size={15} /> Cetak
+              <Icon name="printer" size={15} /> {bi('Cetak', 'Print')}
             </Button>
             <Button
               size="md"
@@ -331,7 +337,7 @@ export function CashRecapPage() {
               disabled={!activeShift}
               onClick={() => setConfirmClose(true)}
             >
-              Simpan &amp; Tutup Shift
+              {bi('Simpan & Tutup Shift', 'Save & Close Shift')}
             </Button>
           </div>
         </Card>

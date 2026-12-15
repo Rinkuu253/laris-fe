@@ -10,6 +10,7 @@ import {
   type TaxRule,
 } from '@/domain/entities/tax'
 import { useTaxStore } from '../../stores/tax-store'
+import { useBilingual, useT } from '../../i18n/useT'
 import { ConfirmDialog, SearchBox } from './shared'
 import { cn } from '@/core/lib/cn'
 
@@ -38,6 +39,8 @@ const emptyDraft = (): TaxFormDraft => ({
  * - Pop-up "Pilih produk yang kena pajak" (Cari Produk, Pilih Semua, Tagihan tambahan + seluruh produk Menu)
  */
 export function TaxSettingsPage() {
+  const t = useT()
+  const bi = useBilingual()
   const c = container()
   const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
   const menu = useMemo(() => menuRaw ?? [], [menuRaw])
@@ -123,8 +126,8 @@ export function TaxSettingsPage() {
     return (
       <div className="mx-auto flex max-w-[1040px] flex-col gap-4">
         <AdminPageHeader
-          title={form.id ? 'Ubah Pajak' : 'Tambah Pajak'}
-          subtitle="Atur informasi pajak, sifat pajak, dan pilih produk yang dikenakan pajak ini."
+          title={form.id ? bi('Ubah Pajak', 'Edit Tax') : bi('Tambah Pajak', 'Add Tax')}
+          subtitle={bi('Atur informasi pajak, sifat pajak, dan pilih produk yang dikenakan pajak ini.', 'Configure tax details, tax type, and select which products this tax applies to.')}
           actions={
             <>
               <Button
@@ -135,15 +138,15 @@ export function TaxSettingsPage() {
                   setFormError(null)
                 }}
               >
-                <Icon name="back" size={15} /> Daftar
+                <Icon name="back" size={15} /> {bi('Daftar', 'List')}
               </Button>
               {!form.id && (
                 <Button variant="secondary" size="md" onClick={() => saveForm(true)}>
-                  Simpan &amp; Buat Lagi
+                  {bi('Simpan & Buat Lagi', 'Save & Add Another')}
                 </Button>
               )}
               <Button size="md" onClick={() => saveForm(false)}>
-                Simpan
+                {t('common.save')}
               </Button>
             </>
           }
@@ -357,29 +360,32 @@ export function TaxSettingsPage() {
   return (
     <div className="mx-auto flex max-w-[1160px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <AdminPageHeader
-        title="Pajak"
-        subtitle="Atur daftar pajak dan biaya layanan yang dikenakan pada produk. Dihitung paralel setelah diskon; pesanan Ojek online bebas pajak."
+        title={t('nav.tax')}
+        subtitle={bi(
+          'Atur daftar pajak dan biaya layanan yang dikenakan pada produk. Dihitung paralel setelah diskon; pesanan Ojek online bebas pajak.',
+          'Manage taxes and service charges applied to products. Calculated in parallel after discount; online delivery orders are tax-free.',
+        )}
         actions={
           <Button size="md" onClick={() => setForm(emptyDraft())}>
-            <Icon name="plus" size={16} /> Tambah Pajak
+            <Icon name="plus" size={16} /> {bi('Tambah Pajak', 'Add Tax')}
           </Button>
         }
       />
 
       <div className="flex-none">
-        <SearchBox value={search} onChange={setSearch} label="Cari Nama Pajak" />
+        <SearchBox value={search} onChange={setSearch} label={bi('Cari Nama Pajak', 'Search tax name')} />
       </div>
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[700px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-3 font-bold">Nama Pajak</th>
-              <th className="px-3 py-3 font-bold">Sifat Pajak</th>
-              <th className="px-3 py-3 font-bold">Persentase Pajak</th>
-              <th className="px-3 py-3 text-right font-bold">Produk Kena Pajak</th>
-              <th className="px-3 py-3 font-bold">Status</th>
-              <th className="px-4 py-3 text-right font-bold">Aksi</th>
+              <th className="px-4 py-3 font-bold">{bi('Nama Pajak', 'Tax Name')}</th>
+              <th className="px-3 py-3 font-bold">{bi('Sifat Pajak', 'Tax Type')}</th>
+              <th className="px-3 py-3 font-bold">{bi('Persentase Pajak', 'Tax Rate')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Produk Kena Pajak', 'Taxable Products')}</th>
+              <th className="px-3 py-3 font-bold">{t('common.status')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">

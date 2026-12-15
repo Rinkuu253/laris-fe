@@ -59,7 +59,7 @@ export function OwnerLayout() {
                     end
                     className={({ isActive }) =>
                       cn(
-                        'flex h-10 items-center justify-between gap-2 rounded-control px-3 text-[14px] font-semibold no-underline transition',
+                        'flex h-10 flex-none items-center justify-between gap-2 rounded-control px-3 text-[14px] font-semibold no-underline transition',
                         isActive
                           ? 'bg-core font-bold text-white'
                           : 'text-on-brand-surface hover:bg-white/7 hover:text-white active:bg-white/7',
@@ -85,13 +85,13 @@ export function OwnerLayout() {
               const isOpen = openGroup === node.id
 
               return (
-                <div key={node.id} className="flex flex-col gap-0.5">
+                <div key={node.id} className="flex flex-none flex-col gap-0.5">
                   <button
                     type="button"
                     aria-expanded={isOpen}
                     onClick={() => toggleGroup(node.id)}
                     className={cn(
-                      'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                      'flex h-10 w-full flex-none cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
                       hasActiveChild
                         ? 'bg-white/10 font-bold text-core-on-surface'
                         : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/7 hover:text-white',
@@ -108,7 +108,7 @@ export function OwnerLayout() {
                     />
                   </button>
                   {isOpen && (
-                    <div className="flex flex-col gap-0.5 py-0.5 pr-1 pl-8">
+                    <div className="flex flex-none flex-col gap-0.5 py-0.5 pr-1 pl-8">
                       {visibleChildren.map((ch) => (
                         <NavLink
                           key={ch.to}
@@ -116,7 +116,7 @@ export function OwnerLayout() {
                           end
                           className={({ isActive }) =>
                             cn(
-                              'flex h-9 items-center rounded-control px-3 text-[13px] no-underline transition',
+                              'flex h-9 flex-none items-center rounded-control px-3 text-[13px] no-underline transition',
                               isActive
                                 ? 'bg-core font-bold text-white'
                                 : 'font-medium text-on-brand-surface-muted hover:bg-white/10 hover:text-white',

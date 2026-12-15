@@ -80,7 +80,9 @@ export function MenuPage() {
     setCats(next)
     void run(async () => {
       const admin = container().admin
-      await Promise.all(next.map((c, idx) => admin.updateCategory(c.id, { sort: idx + 1 })))
+      for (let idx = 0; idx < next.length; idx++) {
+        await admin.updateCategory(next[idx].id, { sort: idx + 1 })
+      }
     })
   }
 
@@ -101,7 +103,7 @@ export function MenuPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-2">
             <CardTitle>{t('menu.categories')}</CardTitle>
-            <span className="text-xs text-ink-muted">Seret untuk mengatur urutan tampil di kasir</span>
+            <span className="text-xs text-ink-muted">{t('menu.dragCatHint')}</span>
           </div>
           <Button variant="secondary" size="sm" onClick={() => setCatDialog({ mode: 'new' })}>
             <Icon name="plus" size={16} /> {t('menu.addCategory')}
@@ -114,34 +116,40 @@ export function MenuPage() {
             {cats.map((c, i) => (
               <div
                 key={c.id}
-                draggable
-                onDragStart={(e) => {
+                data-cat-idx={i}
+                onPointerDown={(e) => {
+                  if ((e.target as HTMLElement).closest('button')) return
+                  e.currentTarget.setPointerCapture(e.pointerId)
                   setDragCatIdx(i)
-                  e.dataTransfer.effectAllowed = 'move'
+                  setOverCatIdx(i)
                 }}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = 'move'
-                  if (overCatIdx !== i) setOverCatIdx(i)
+                onPointerMove={(e) => {
+                  if (dragCatIdx === null) return
+                  const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-cat-idx]')
+                  if (!hit) return
+                  const idx = Number(hit.dataset.catIdx)
+                  if (!Number.isNaN(idx) && idx !== overCatIdx) setOverCatIdx(idx)
                 }}
-                onDragLeave={() => {
-                  if (overCatIdx === i) setOverCatIdx(null)
-                }}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  if (dragCatIdx !== null) reorderCategory(dragCatIdx, i)
+                onPointerUp={(e) => {
+                  if (dragCatIdx === null) return
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId)
+                  }
+                  if (overCatIdx !== null && dragCatIdx !== overCatIdx) {
+                    reorderCategory(dragCatIdx, overCatIdx)
+                  }
                   setDragCatIdx(null)
                   setOverCatIdx(null)
                 }}
-                onDragEnd={() => {
+                onPointerCancel={() => {
                   setDragCatIdx(null)
                   setOverCatIdx(null)
                 }}
-                title="Seret untuk mengubah urutan kategori"
+                title={t('menu.dragCatHint')}
                 className={cn(
-                  'flex cursor-grab items-center gap-1 rounded-control border border-line bg-page py-1 pr-1 pl-2.5 transition select-none active:cursor-grabbing',
-                  dragCatIdx === i && 'opacity-50',
-                  overCatIdx === i && dragCatIdx !== i && 'ring-2 ring-brand',
+                  'flex touch-none cursor-grab items-center gap-1 rounded-control border border-line bg-page py-1 pr-1 pl-2.5 transition select-none active:cursor-grabbing',
+                  dragCatIdx === i && 'scale-[0.97] border-brand bg-brand-soft/40 opacity-75',
+                  overCatIdx === i && dragCatIdx !== null && dragCatIdx !== i && 'ring-2 ring-brand',
                 )}
               >
                 <Icon name="grip" size={14} className="flex-none text-ink-muted" />

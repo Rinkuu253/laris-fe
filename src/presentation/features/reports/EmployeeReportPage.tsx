@@ -16,6 +16,7 @@ import { formatRupiah } from '@/core/lib/money'
 import { clock, isoDate, longDate } from '@/core/lib/date'
 import { cn } from '@/core/lib/cn'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
+import { useBilingual, useT } from '../../i18n/useT'
 import { downloadXlsx } from './xlsx'
 
 /**
@@ -25,6 +26,8 @@ import { downloadXlsx } from './xlsx'
  * - Pop-up Detail Transaksi + Cetak Struk ulang
  */
 export function EmployeeReportPage() {
+  const t = useT()
+  const bi = useBilingual()
   const c = container()
   const { from, to } = useReportDateStore()
   const tenantName = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
@@ -107,13 +110,13 @@ export function EmployeeReportPage() {
     return (
       <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
         <AdminPageHeader
-          title={`Laporan Pegawai · ${employee.name}`}
-          subtitle={`Detail transaksi dan rekap kas periode ${formatRangeReadable(from, to)}`}
+          title={`${t('nav.repEmployee')} · ${employee.name}`}
+          subtitle={`${bi('Detail transaksi dan rekap kas periode', 'Transactions & cash recap details for')} ${formatRangeReadable(from, to)}`}
           actions={
             <>
               <DateRangePicker compact />
               <Button variant="secondary" size="sm" onClick={() => setSelectedEmpId(null)}>
-                <Icon name="back" size={15} /> Daftar Pegawai
+                <Icon name="back" size={15} /> {bi('Daftar Pegawai', 'Staff List')}
               </Button>
             </>
           }
@@ -127,16 +130,16 @@ export function EmployeeReportPage() {
             </span>
             <div>
               <div className="text-sm font-extrabold text-ink">{employee.name}</div>
-              <div className="text-xs text-ink-muted">{roleLabel[employee.role]}</div>
+              <div className="text-xs text-ink-muted">{t(`role.${employee.role}`)}</div>
             </div>
           </div>
           <div className="flex items-center gap-6 text-xs">
             <div>
-              <div className="text-ink-muted">Jabatan</div>
-              <div className="mt-0.5 font-extrabold text-ink">{roleLabel[employee.role]}</div>
+              <div className="text-ink-muted">{bi('Jabatan', 'Role')}</div>
+              <div className="mt-0.5 font-extrabold text-ink">{t(`role.${employee.role}`)}</div>
             </div>
             <div>
-              <div className="text-ink-muted">Total Penjualan</div>
+              <div className="text-ink-muted">{bi('Total Penjualan', 'Total Sales')}</div>
               <div className="mt-0.5 font-extrabold text-brand">{formatRupiah(totalSales)}</div>
             </div>
           </div>
@@ -152,7 +155,7 @@ export function EmployeeReportPage() {
               detailTab === 'trx' ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink',
             )}
           >
-            Transaksi ({trxCount})
+            {bi('Transaksi', 'Transactions')} ({trxCount})
           </button>
           <button
             type="button"
@@ -162,7 +165,7 @@ export function EmployeeReportPage() {
               detailTab === 'rekap' ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink',
             )}
           >
-            Rekap Kas ({recapCount})
+            {t('nav.rekap')} ({recapCount})
           </button>
         </div>
 
@@ -172,11 +175,11 @@ export function EmployeeReportPage() {
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-page">
                 <tr className="border-b border-line text-left text-xs text-ink-muted">
-                  <th className="px-4 py-3 font-bold">Tanggal &amp; Waktu</th>
+                  <th className="px-4 py-3 font-bold">{bi('Tanggal & Waktu', 'Date & Time')}</th>
                   <th className="px-3 py-3 font-bold">Outlet</th>
-                  <th className="px-3 py-3 text-right font-bold">Nilai Transaksi</th>
-                  <th className="px-3 py-3 font-bold">Status</th>
-                  <th className="px-4 py-3 text-right font-bold">Aksi</th>
+                  <th className="px-3 py-3 text-right font-bold">{bi('Nilai Transaksi', 'Order Total')}</th>
+                  <th className="px-3 py-3 font-bold">{t('common.status')}</th>
+                  <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
@@ -214,11 +217,11 @@ export function EmployeeReportPage() {
             <table className="w-full min-w-[640px] border-collapse text-sm">
               <thead className="sticky top-0 z-10 bg-page">
                 <tr className="border-b border-line text-left text-xs text-ink-muted">
-                  <th className="px-4 py-3 font-bold">Tanggal Shift</th>
-                  <th className="px-3 py-3 text-right font-bold">Modal Awal</th>
-                  <th className="px-3 py-3 text-right font-bold">Seharusnya</th>
-                  <th className="px-3 py-3 text-right font-bold">Fisik Laci</th>
-                  <th className="px-4 py-3 text-right font-bold">Selisih</th>
+                  <th className="px-4 py-3 font-bold">{bi('Tanggal Shift', 'Shift Date')}</th>
+                  <th className="px-3 py-3 text-right font-bold">{bi('Modal Awal', 'Opening Cash')}</th>
+                  <th className="px-3 py-3 text-right font-bold">{bi('Seharusnya', 'Expected')}</th>
+                  <th className="px-3 py-3 text-right font-bold">{bi('Fisik Laci', 'Counted')}</th>
+                  <th className="px-4 py-3 text-right font-bold">{bi('Selisih', 'Variance')}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line-soft">
@@ -351,8 +354,8 @@ export function EmployeeReportPage() {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
       <AdminPageHeader
-        title="Laporan Pegawai"
-        subtitle={`${formatRangeReadable(from, to)} · Ringkasan transaksi, total penjualan, dan rekap kas per pegawai.`}
+        title={t('nav.repEmployee')}
+        subtitle={`${formatRangeReadable(from, to)} · ${bi('Ringkasan transaksi, total penjualan, dan rekap kas per pegawai.', 'Summary of transactions, total sales, and cash recaps per staff member.')}`}
         actions={
           <>
             <DateRangePicker compact />
@@ -367,12 +370,12 @@ export function EmployeeReportPage() {
         <table className="w-full min-w-[660px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-3 font-bold">Pegawai</th>
-              <th className="px-3 py-3 font-bold">Jabatan</th>
-              <th className="px-3 py-3 text-right font-bold">Transaksi</th>
-              <th className="px-3 py-3 text-right font-bold">Total Penjualan</th>
-              <th className="px-3 py-3 text-right font-bold">Rekap Kas</th>
-              <th className="px-4 py-3 text-right font-bold">Aksi</th>
+              <th className="px-4 py-3 font-bold">{bi('Pegawai', 'Staff')}</th>
+              <th className="px-3 py-3 font-bold">{bi('Jabatan', 'Role')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Transaksi', 'Orders')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Total Penjualan', 'Total Sales')}</th>
+              <th className="px-3 py-3 text-right font-bold">{t('nav.rekap')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">
@@ -380,9 +383,9 @@ export function EmployeeReportPage() {
               <tr key={s.employee.id}>
                 <td className="px-4 py-3">
                   <div className="font-bold text-ink">{s.employee.name}</div>
-                  <div className="text-xs text-ink-muted">{roleLabel[s.employee.role]}</div>
+                  <div className="text-xs text-ink-muted">{t(`role.${s.employee.role}`)}</div>
                 </td>
-                <td className="px-3 py-3 text-ink-soft">{roleLabel[s.employee.role]}</td>
+                <td className="px-3 py-3 text-ink-soft">{t(`role.${s.employee.role}`)}</td>
                 <td className="px-3 py-3 text-right font-semibold text-ink">{s.trxCount}</td>
                 <td className="px-3 py-3 text-right font-bold text-ink">{formatRupiah(s.totalSales)}</td>
                 <td className="px-3 py-3 text-right text-ink-soft">{s.recapCount}</td>

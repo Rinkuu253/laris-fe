@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from './Icon'
 import { cn } from '@/core/lib/cn'
 import { isoDate } from '@/core/lib/date'
+import { useBilingual } from '../../i18n/useT'
 import {
   DATE_PRESETS,
   addDaysLocal,
@@ -48,7 +49,28 @@ function makeDraft(from: string, to: string, preset: DatePreset): DraftState {
  * Tersinkron otomatis lewat useReportDateStore.
  */
 export function DateRangePicker({ compact = false }: { compact?: boolean }) {
+  const bi = useBilingual()
   const { from, to, preset, setRange } = useReportDateStore()
+  const presetLabel = (p: DatePreset) => {
+    switch (p) {
+      case 'Hari Ini':
+        return bi('Hari Ini', 'Today')
+      case 'Kemarin':
+        return bi('Kemarin', 'Yesterday')
+      case '1 Minggu':
+        return bi('1 Minggu', '1 Week')
+      case '1 Bulan':
+        return bi('1 Bulan', '1 Month')
+      case '2 Bulan':
+        return bi('2 Bulan', '2 Months')
+      case '3 Bulan':
+        return bi('3 Bulan', '3 Months')
+      case '1 Tahun':
+        return bi('1 Tahun', '1 Year')
+      default:
+        return bi('Rentang Kustom', 'Custom Range')
+    }
+  }
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState<DraftState>(() => makeDraft(from, to, preset))
 
@@ -144,7 +166,7 @@ export function DateRangePicker({ compact = false }: { compact?: boolean }) {
                           : 'bg-page text-brand hover:bg-brand-soft',
                       )}
                     >
-                      {p}
+                      {presetLabel(p)}
                     </button>
                   )
                 })}
@@ -155,14 +177,14 @@ export function DateRangePicker({ compact = false }: { compact?: boolean }) {
                   onClick={apply}
                   className="h-9 flex-1 cursor-pointer rounded-[8px] border-0 bg-brand text-xs font-extrabold text-white hover:bg-brand-hover"
                 >
-                  Apply
+                  {bi('Terapkan', 'Apply')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
                   className="h-9 flex-1 cursor-pointer rounded-[8px] border border-line bg-card text-xs font-bold text-ink hover:bg-page"
                 >
-                  Cancel
+                  {bi('Batal', 'Cancel')}
                 </button>
               </div>
             </div>

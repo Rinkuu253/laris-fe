@@ -55,7 +55,9 @@ export function TablesPage() {
     setList(next)
     void run(async () => {
       const admin = container().admin
-      await Promise.all(next.map((x, idx) => admin.updateTable(x.id, { sort: idx + 1 })))
+      for (let idx = 0; idx < next.length; idx++) {
+        await admin.updateTable(next[idx].id, { sort: idx + 1 })
+      }
     })
   }
 
@@ -64,7 +66,7 @@ export function TablesPage() {
       <div className="flex-none">
         <PageHeader
           title={t('tbl.title')}
-          sub={`${t('tbl.sub')} Seret baris untuk mengatur urutan meja.`}
+          sub={`${t('tbl.sub')} ${t('tbl.dragHint')}`}
           action={
             <Button size="md" onClick={() => setDialog({ mode: 'new' })}>
               <Icon name="plus" /> {t('tbl.add')}
@@ -96,43 +98,53 @@ export function TablesPage() {
               return (
                 <tr
                   key={x.id}
-                  draggable={canDrag}
-                  onDragStart={(e) => {
-                    if (!canDrag) return
-                    setDragIdx(i)
-                    e.dataTransfer.effectAllowed = 'move'
-                  }}
-                  onDragOver={(e) => {
-                    if (!canDrag) return
-                    e.preventDefault()
-                    e.dataTransfer.dropEffect = 'move'
-                    if (overIdx !== i) setOverIdx(i)
-                  }}
-                  onDragLeave={() => {
-                    if (overIdx === i) setOverIdx(null)
-                  }}
-                  onDrop={(e) => {
-                    if (!canDrag) return
-                    e.preventDefault()
-                    if (dragIdx !== null) reorderTable(dragIdx, i)
-                    setDragIdx(null)
-                    setOverIdx(null)
-                  }}
-                  onDragEnd={() => {
-                    setDragIdx(null)
-                    setOverIdx(null)
-                  }}
-                  title={canDrag ? 'Seret untuk mengubah urutan meja' : undefined}
+                  data-table-idx={i}
                   className={cn(
                     'border-t border-line-soft transition',
-                    canDrag && 'cursor-grab select-none hover:bg-page active:cursor-grabbing',
-                    dragIdx === i && 'opacity-50',
-                    overIdx === i && dragIdx !== i && 'bg-brand-soft',
+                    dragIdx === i && 'bg-brand-soft/40 opacity-75',
+                    overIdx === i && dragIdx !== null && dragIdx !== i && 'bg-brand-soft',
                   )}
                 >
                   <td className="px-[18px] py-3 font-bold">
                     <span className="inline-flex items-center gap-2.5">
-                      {canDrag && <Icon name="grip" size={15} className="flex-none text-ink-muted" />}
+                      {canDrag && (
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          aria-label={t('tbl.dragRow', { name: x.name })}
+                          title={t('tbl.dragHint')}
+                          onPointerDown={(e) => {
+                            e.currentTarget.setPointerCapture(e.pointerId)
+                            setDragIdx(i)
+                            setOverIdx(i)
+                          }}
+                          onPointerMove={(e) => {
+                            if (dragIdx === null) return
+                            const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-table-idx]')
+                            if (!hit) return
+                            const idx = Number(hit.dataset.tableIdx)
+                            if (!Number.isNaN(idx) && idx !== overIdx) setOverIdx(idx)
+                          }}
+                          onPointerUp={(e) => {
+                            if (dragIdx === null) return
+                            if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                              e.currentTarget.releasePointerCapture(e.pointerId)
+                            }
+                            if (overIdx !== null && dragIdx !== overIdx) {
+                              reorderTable(dragIdx, overIdx)
+                            }
+                            setDragIdx(null)
+                            setOverIdx(null)
+                          }}
+                          onPointerCancel={() => {
+                            setDragIdx(null)
+                            setOverIdx(null)
+                          }}
+                          className="inline-flex size-8 touch-none cursor-grab items-center justify-center rounded-control text-ink-muted hover:bg-sunken hover:text-ink active:cursor-grabbing"
+                        >
+                          <Icon name="grip" size={16} />
+                        </span>
+                      )}
                       <span>{x.name}</span>
                     </span>
                   </td>

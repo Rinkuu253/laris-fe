@@ -11,11 +11,12 @@ import { activeChannels, defaultPaymentSettings, normalizePaymentSettings, payme
 import { defaultReceiptSettings, type ReceiptSettings } from '@/domain/entities/receipt-settings'
 import { taxNatureLabel } from '@/domain/entities/tax'
 import { errorMessage } from '@/core/lib/result'
-import { useT, useTErr } from '../../i18n/useT'
+import { useBilingual, useT, useTErr } from '../../i18n/useT'
 
 /** Metode bayar, pembulatan Rp100, ringkasan pajak aktif, bank EDC, dan kanal ojol. Tunai selalu aktif. */
 export function PaymentSettingsPage() {
   const t = useT()
+  const bi = useBilingual()
   const te = useTErr()
   const navigate = useNavigate()
   const [s, setS] = useState<PaymentSettings>(defaultPaymentSettings)
@@ -149,14 +150,14 @@ export function PaymentSettingsPage() {
 
           <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="text-sm lg:text-base">Pembulatan &amp; Pajak</CardTitle>
+              <CardTitle className="text-sm lg:text-base">{bi('Pembulatan & Pajak', 'Rounding & Taxes')}</CardTitle>
               <Button variant="secondary" size="sm" onClick={() => navigate('/admin/pajak')}>
-                Atur di Produk → Pajak
+                {bi('Atur di Produk → Pajak', 'Manage in Products → Taxes')}
               </Button>
             </div>
             <Switch
-              label="Bulatkan total ke kelipatan Rp100"
-              hint="Pembulatan diterapkan di akhir setelah perhitungan pajak."
+              label={bi('Bulatkan total ke kelipatan Rp100', 'Round total to nearest Rp100')}
+              hint={bi('Pembulatan diterapkan di akhir setelah perhitungan pajak.', 'Rounding is applied at the end after tax calculation.')}
               checked={rcp.roundTo100}
               onChange={(on) => {
                 setRcp((x) => ({ ...x, roundTo100: on }))
@@ -165,7 +166,7 @@ export function PaymentSettingsPage() {
             />
             <div className="flex flex-col gap-2 border-t border-line-soft pt-3">
               <span className="text-[11px] font-bold tracking-wider text-ink-muted uppercase">
-                Pajak &amp; Biaya Aktif (dari Produk → Pajak)
+                {bi('Pajak & Biaya Aktif (dari Produk → Pajak)', 'Active Taxes & Charges (from Products → Taxes)')}
               </span>
               {taxRules.filter((x) => x.active).length > 0 ? (
                 <div className="flex flex-col gap-1.5">
@@ -178,21 +179,26 @@ export function PaymentSettingsPage() {
                       >
                         <div className="min-w-0">
                           <span className="font-bold text-ink">{rule.name}</span>
-                          <span className="ml-1.5 text-[11px] text-ink-muted">· {taxNatureLabel[rule.nature]}</span>
+                          <span className="ml-1.5 text-[11px] text-ink-muted">
+                            · {rule.nature === 'exclusive' ? bi(taxNatureLabel.exclusive, 'Excluded from price') : bi(taxNatureLabel.inclusive, 'Included in price')}
+                          </span>
                         </div>
                         <Badge tone="brand">
-                          {rule.pct}% · {rule.productIds.length} produk
+                          {rule.pct}% · {rule.productIds.length} {bi('produk', 'items')}
                         </Badge>
                       </div>
                     ))}
                 </div>
               ) : (
                 <p className="m-0 text-xs text-ink-muted lg:text-sm">
-                  Belum ada pajak aktif. Aktifkan di menu <strong>Produk → Pajak</strong>.
+                  {bi('Belum ada pajak aktif. Aktifkan di menu Produk → Pajak.', 'No active taxes yet. Enable them in Products → Taxes.')}
                 </p>
               )}
               <span className="text-xs text-ink-muted">
-                Aturan: Pajak &amp; biaya layanan dihitung paralel dari harga produk setelah diskon. Pesanan <strong>Ojek online</strong> otomatis bebas pajak.
+                {bi(
+                  'Aturan: Pajak & biaya layanan dihitung paralel dari harga produk setelah diskon. Pesanan Ojek online otomatis bebas pajak.',
+                  'Rule: Taxes & service charges are calculated in parallel from post-discount item price. Online delivery orders are automatically tax-free.',
+                )}
               </span>
             </div>
           </Card>

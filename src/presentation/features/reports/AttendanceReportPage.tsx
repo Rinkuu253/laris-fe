@@ -13,6 +13,7 @@ import {
 } from '../../stores/attendance-store'
 import { useSessionStore } from '../../stores/session-store'
 import { formatRangeReadable, parseIsoLocal, useReportDateStore } from '../../stores/report-date-store'
+import { useBilingual, useT } from '../../i18n/useT'
 import { downloadXlsx } from './xlsx'
 
 const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
@@ -63,6 +64,8 @@ function buildLogRows(recs: AttendanceRecord[]): AttendanceLogRow[] {
  *   hanya tabel absen (Absen, Waktu, Durasi Waktu) yang di-scroll!
  */
 export function AttendanceReportPage() {
+  const t = useT()
+  const bi = useBilingual()
   const c = container()
   const { from, to } = useReportDateStore()
   const tenantName = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
@@ -123,12 +126,12 @@ export function AttendanceReportPage() {
     return (
       <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
         <AdminPageHeader
-          title={`Absensi · ${employee.name}`}
-          subtitle={`${roleLabel[employee.role]} · Periode ${formatRangeReadable(from, to)}`}
+          title={`${bi('Absensi', 'Attendance')} · ${employee.name}`}
+          subtitle={`${t(`role.${employee.role}`)} · ${bi('Periode', 'Period')} ${formatRangeReadable(from, to)}`}
           actions={
             <>
               <Button variant="secondary" size="sm" onClick={() => setSelectedEmpId(null)}>
-                <Icon name="back" size={15} /> Daftar
+                <Icon name="back" size={15} /> {bi('Daftar', 'List')}
               </Button>
               <Button variant="secondary" size="sm" onClick={handleExportDetail} disabled={logs.length === 0}>
                 <Icon name="download" size={15} /> Export
@@ -146,13 +149,15 @@ export function AttendanceReportPage() {
             <div>
               <div className="text-sm font-extrabold text-ink">{employee.name}</div>
               <div className="text-xs text-ink-muted">
-                {roleLabel[employee.role]} · {tenantName}
+                {t(`role.${employee.role}`)} · {tenantName}
               </div>
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <div className="text-right">
-              <div className="text-[11px] font-semibold text-ink-muted">Total Waktu ({totalDays} hari)</div>
+              <div className="text-[11px] font-semibold text-ink-muted">
+                {bi(`Total Waktu (${totalDays} hari)`, `Total Duration (${totalDays} days)`)}
+              </div>
               <div className="text-base font-extrabold text-brand">{totalLabel}</div>
             </div>
             <DateRangePicker compact />
@@ -164,16 +169,18 @@ export function AttendanceReportPage() {
           <table className="w-full min-w-[520px] border-collapse text-sm">
             <thead className="sticky top-0 z-10 bg-page">
               <tr className="border-b border-line text-left text-xs text-ink-muted">
-                <th className="px-4 py-3 font-bold">Absen</th>
-                <th className="px-4 py-3 font-bold">Waktu</th>
-                <th className="px-4 py-3 text-right font-bold">Durasi Waktu</th>
+                <th className="px-4 py-3 font-bold">{bi('Absen', 'Type')}</th>
+                <th className="px-4 py-3 font-bold">{bi('Waktu', 'Timestamp')}</th>
+                <th className="px-4 py-3 text-right font-bold">{bi('Durasi Waktu', 'Duration')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line-soft">
               {logs.map((l) => (
                 <tr key={l.id}>
                   <td className="px-4 py-3">
-                    <Badge tone={l.type === 'Masuk' ? 'success' : 'danger'}>{l.type}</Badge>
+                    <Badge tone={l.type === 'Masuk' ? 'success' : 'danger'}>
+                      {l.type === 'Masuk' ? bi('Masuk', 'Clock In') : bi('Pulang', 'Clock Out')}
+                    </Badge>
                   </td>
                   <td className="px-4 py-3 font-semibold text-ink">{l.timeText}</td>
                   <td className={l.highlight ? 'px-4 py-3 text-right font-bold text-ink' : 'px-4 py-3 text-right text-ink-muted'}>
@@ -184,7 +191,10 @@ export function AttendanceReportPage() {
               {logs.length === 0 && (
                 <tr>
                   <td colSpan={3} className="px-4 py-10 text-center text-sm text-ink-muted">
-                    Belum ada catatan absensi pada rentang tanggal ini. Catat absensi melalui menu Profil di layar Kasir.
+                    {bi(
+                      'Belum ada catatan absensi pada rentang tanggal ini. Catat absensi melalui menu Profil di layar Kasir.',
+                      'No attendance records in this date range. Record clock-in/out from the Profile menu on the Cashier screen.',
+                    )}
                   </td>
                 </tr>
               )}
@@ -199,8 +209,8 @@ export function AttendanceReportPage() {
   return (
     <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
       <AdminPageHeader
-        title="Laporan Absensi"
-        subtitle={`${formatRangeReadable(from, to)} · Rekap total kehadiran & durasi kerja pegawai.`}
+        title={t('nav.repAttendance')}
+        subtitle={`${formatRangeReadable(from, to)} · ${bi('Rekap total kehadiran & durasi kerja pegawai.', 'Summary of staff attendance count & work duration.')}`}
         actions={
           <>
             <DateRangePicker compact />
@@ -215,11 +225,11 @@ export function AttendanceReportPage() {
         <table className="w-full min-w-[600px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
-              <th className="px-4 py-3 font-bold">Nama Pegawai</th>
-              <th className="px-3 py-3 font-bold">Hak Akses</th>
-              <th className="px-3 py-3 text-right font-bold">Total Kehadiran</th>
-              <th className="px-3 py-3 text-right font-bold">Total Waktu</th>
-              <th className="px-4 py-3 text-right font-bold">Aksi</th>
+              <th className="px-4 py-3 font-bold">{bi('Nama Pegawai', 'Staff Name')}</th>
+              <th className="px-3 py-3 font-bold">{bi('Hak Akses', 'Role')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Total Kehadiran', 'Days Present')}</th>
+              <th className="px-3 py-3 text-right font-bold">{bi('Total Waktu', 'Total Duration')}</th>
+              <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line-soft">

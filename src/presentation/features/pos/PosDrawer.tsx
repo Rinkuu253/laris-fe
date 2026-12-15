@@ -166,24 +166,24 @@ export function PosDrawer({ open, onClose }: Props) {
           </div>
         </div>
 
-        <nav className="scroll-touch flex flex-1 flex-col gap-1 p-3">
+        <nav className="scroll-touch flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
           <button
             type="button"
             onClick={() => go('/kasir')}
             className={cn(
-              'flex h-10 w-full cursor-pointer items-center gap-3 rounded-control border-0 px-3 text-left text-[14px] transition',
+              'flex h-10 w-full flex-none cursor-pointer items-center gap-3 rounded-control border-0 px-3 text-left text-[14px] transition',
               currentPath === '/kasir'
                 ? 'bg-core font-bold text-white'
                 : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
             )}
           >
             <Icon name="cashier" size={18} />
-            <span>Kasir</span>
+            <span>{t('role.kasir')}</span>
           </button>
 
           {hasAnyManageAccess && (
             <>
-              <span className="px-3 pt-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase">
+              <span className="flex-none px-3 pt-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase">
                 {t('nav.section.manage')}
               </span>
               {ownerNavTree.map((node) => {
@@ -197,7 +197,7 @@ export function PosDrawer({ open, onClose }: Props) {
                       type="button"
                       onClick={() => go(node.to)}
                       className={cn(
-                        'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                        'flex h-10 w-full flex-none cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
                         isActive
                           ? 'bg-core font-bold text-white'
                           : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
@@ -222,13 +222,13 @@ export function PosDrawer({ open, onClose }: Props) {
                 const isOpen = openGroup === node.id
 
                 return (
-                  <div key={node.id} className="flex flex-col gap-0.5">
+                  <div key={node.id} className="flex flex-none flex-col gap-0.5">
                     <button
                       type="button"
                       aria-expanded={isOpen}
                       onClick={() => toggleGroup(node.id)}
                       className={cn(
-                        'flex h-10 w-full cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
+                        'flex h-10 w-full flex-none cursor-pointer items-center justify-between gap-2 rounded-control border-0 px-3 text-left text-[14px] transition',
                         hasActiveChild
                           ? 'bg-white/10 font-bold text-core-on-surface'
                           : 'bg-transparent font-semibold text-on-brand-surface hover:bg-white/10 hover:text-white',
@@ -245,7 +245,7 @@ export function PosDrawer({ open, onClose }: Props) {
                       />
                     </button>
                     {isOpen && (
-                      <div className="flex flex-col gap-0.5 py-0.5 pr-1 pl-8">
+                      <div className="flex flex-none flex-col gap-0.5 py-0.5 pr-1 pl-8">
                         {visibleChildren.map((ch) => {
                           const active = currentPath === ch.to
                           return (
@@ -254,7 +254,7 @@ export function PosDrawer({ open, onClose }: Props) {
                               type="button"
                               onClick={() => go(ch.to)}
                               className={cn(
-                                'flex h-9 w-full cursor-pointer items-center rounded-control border-0 px-3 text-left text-[13px] transition',
+                                'flex h-9 w-full flex-none cursor-pointer items-center rounded-control border-0 px-3 text-left text-[13px] transition',
                                 active
                                   ? 'bg-core font-bold text-white'
                                   : 'bg-transparent font-medium text-on-brand-surface-muted hover:bg-white/10 hover:text-white',

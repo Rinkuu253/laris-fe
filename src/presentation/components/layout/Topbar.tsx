@@ -58,7 +58,7 @@ export function Topbar({
             to="/kasir"
             className="inline-flex h-9 flex-none items-center gap-1.5 rounded-control border border-line bg-card px-3 text-xs font-bold text-ink no-underline hover:bg-page active:bg-sunken"
           >
-            <Icon name="back" size={15} /> Kasir
+            <Icon name="back" size={15} /> {t('role.kasir')}
           </Link>
         </div>
       </header>

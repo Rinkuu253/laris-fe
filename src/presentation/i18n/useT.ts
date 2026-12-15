@@ -13,6 +13,17 @@ export function useT(): TFunction {
   }
 }
 
+/** Bahasa aktif saat ini ('id' | 'en'). */
+export function useLang() {
+  return usePrefsStore((s) => s.lang)
+}
+
+/** Helper ringkas bilingual (Indonesia / Inggris) untuk teks UI. */
+export function useBilingual() {
+  const lang = usePrefsStore((s) => s.lang)
+  return (idText: string, enText: string) => (lang === 'en' ? enText : idText)
+}
+
 /** Locale Intl untuk tanggal dan angka sesuai bahasa. */
 export function useLocale() {
   return usePrefsStore((s) => (s.lang === 'en' ? 'en-GB' : 'id-ID'))
