@@ -31,6 +31,12 @@ const BLE_GAP_MS = 12
 const SPP_CHUNK = 256
 const SPP_GAP_MS = 15
 const SPP_FLUSH_MS = 350
+/** Jeda minimum setelah menutup soket RFCOMM sebelum membuka ulang agar Bluetooth Android sempat melepas kanal lama. */
+const SPP_REOPEN_COOLDOWN_MS = 450
+const SPP_OPEN_TIMEOUT_MS = 8000
+const SPP_CLOSE_TIMEOUT_MS = 2500
+const SPP_RETRY_DELAY_MS = 800
+const SPP_MAX_OPEN_ATTEMPTS = 3
 
 const STORE_KEY = 'laris.printer.bt'
 
@@ -70,6 +76,7 @@ export class BluetoothPrinter implements ThermalBluetoothPrinter {
   private transport: BluetoothTransport = 'spp'
   private port: SerialPort | null = null
   private portLabel: string | null = null
+  private lastSppCloseAt = 0
   private device: BluetoothDevice | null = null
   private ch: BluetoothRemoteGATTCharacteristic | null = null
   /** Antrean: dua struk tidak boleh tercampur di tengah pengiriman. */
@@ -309,45 +316,109 @@ export class BluetoothPrinter implements ThermalBluetoothPrinter {
     }
   }
 
-  private async sendSpp(data: Uint8Array) {
+  private async safeCloseSpp(port: SerialPort) {
+    try {
+      if (port.readable && !port.readable.locked) {
+        await withTimeout(port.readable.cancel(), 1000, 'close-read-timeout').catch(() => {})
+      }
+    } catch {
+      // Abaikan bila stream readable tidak tersedia atau sudah tertutup.
+    }
+    await withTimeout(port.close(), SPP_CLOSE_TIMEOUT_MS, 'close-timeout').catch(() => {})
+    this.lastSppCloseAt = Date.now()
+  }
+
+  private async openSppWithRetry(): Promise<SerialPort> {
     if (!this.port) {
       const restored = await this.restoreSpp()
       if (!restored || !this.port) {
         throw new AppError('PRINTER_NOT_CONNECTED', 'Printer Bluetooth belum dipilih. Buka pengaturan Struk dan printer, lalu Pilih printer.')
       }
     }
-    const port = this.port
-    if (!port.writable) {
+
+    let lastErr: unknown = null
+    for (let attempt = 0; attempt < SPP_MAX_OPEN_ATTEMPTS; attempt++) {
+      // Tunggu jeda cooldown bila soket RFCOMM baru saja ditutup agar tidak ditolak stack Bluetooth Android.
+      const sinceClose = Date.now() - this.lastSppCloseAt
+      if (this.lastSppCloseAt > 0 && sinceClose < SPP_REOPEN_COOLDOWN_MS) {
+        await sleep(SPP_REOPEN_COOLDOWN_MS - sinceClose)
+      }
+
+      const port: SerialPort | null = this.port
+      if (!port) break
+
+      // Bila port masih terbuka dari sesi sebelumnya tapi writable-nya macet/tidak siap, tutup dulu supaya bersih.
+      if (port.writable && attempt > 0) {
+        await this.safeCloseSpp(port)
+      }
+
+      if (port.writable) return port
+
       try {
         await withTimeout(
           port.open({ baudRate: 9600 }),
-          15000,
+          SPP_OPEN_TIMEOUT_MS,
           'Printer Bluetooth tidak menjawab. Pastikan printer menyala dan dekat dengan perangkat.',
         )
+        if (port.writable) return port
       } catch (e) {
-        if (isAppError(e)) throw e
-        throw new AppError(
-          'PRINTER_OFFLINE',
-          'Printer Bluetooth tidak merespons. Pastikan printer menyala, kertas terpasang, sudah di-pair di Pengaturan Bluetooth perangkat ini, dan tidak sedang tersambung ke perangkat lain.',
-        )
+        lastErr = e
+        // Bersihkan soket setengah-terbuka (mis. InvalidStateError / NetworkError saat printer bangun dari sleep).
+        await this.safeCloseSpp(port)
+
+        if (attempt < SPP_MAX_OPEN_ATTEMPTS - 1) {
+          // Segarkan referensi port dari browser bila Android sempat meng-enumerasi ulang perangkat Bluetooth.
+          this.port = null
+          await sleep(SPP_RETRY_DELAY_MS)
+          await this.restoreSpp()
+          if (!this.port) this.port = port
+        }
       }
     }
+
+    if (isAppError(lastErr)) throw lastErr
+    throw new AppError(
+      'PRINTER_OFFLINE',
+      'Printer Bluetooth tidak merespons. Pastikan printer menyala, kertas terpasang, sudah di-pair di Pengaturan Bluetooth perangkat ini, dan tidak sedang tersambung ke perangkat lain.',
+    )
+  }
+
+  private async writeSppOnce(port: SerialPort, data: Uint8Array) {
+    if (!port.writable) {
+      throw new AppError('PRINTER_OFFLINE', 'Port printer belum siap menulis data. Coba nyalakan ulang printer.')
+    }
+    const writer = port.writable.getWriter()
     try {
-      if (!port.writable) {
-        throw new AppError('PRINTER_OFFLINE', 'Port printer belum siap menulis data. Coba nyalakan ulang printer.')
+      for (let i = 0; i < data.length; i += SPP_CHUNK) {
+        await writer.write(data.slice(i, i + SPP_CHUNK))
+        if (i + SPP_CHUNK < data.length) await sleep(SPP_GAP_MS)
       }
-      const writer = port.writable.getWriter()
-      try {
-        for (let i = 0; i < data.length; i += SPP_CHUNK) {
-          await writer.write(data.slice(i, i + SPP_CHUNK))
-          if (i + SPP_CHUNK < data.length) await sleep(SPP_GAP_MS)
-        }
-        await sleep(SPP_FLUSH_MS)
-      } finally {
-        writer.releaseLock()
-      }
+      await sleep(SPP_FLUSH_MS)
     } finally {
-      await port.close().catch(() => {})
+      writer.releaseLock()
+    }
+  }
+
+  private async sendSpp(data: Uint8Array) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const port = await this.openSppWithRetry()
+      try {
+        await this.writeSppOnce(port, data)
+        return
+      } catch (e) {
+        // Bila koneksi RFCOMM putus di tengah pengiriman, tutup bersih lalu ulangi sekali.
+        await this.safeCloseSpp(port)
+        if (attempt >= 1) {
+          if (isAppError(e)) throw e
+          throw new AppError(
+            'PRINTER_OFFLINE',
+            'Koneksi ke printer Bluetooth terputus saat mencetak. Pastikan printer menyala dan dekat dengan perangkat.',
+          )
+        }
+        await sleep(SPP_RETRY_DELAY_MS)
+      } finally {
+        await this.safeCloseSpp(port)
+      }
     }
   }
 

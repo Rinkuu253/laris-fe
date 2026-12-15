@@ -60,9 +60,11 @@ function fakeDevice(opts: { failFirstWrite?: boolean } = {}) {
   return { device, writes }
 }
 
-function fakeSerialPort() {
+function fakeSerialPort(opts: { failOpens?: number; failFirstWrite?: boolean } = {}) {
   const writes: Uint8Array[] = []
   let opened = false
+  let openAttempts = 0
+  let failedWrite = false
   const target = new EventTarget()
   const port = Object.defineProperties(target, {
     readable: { get: () => null },
@@ -72,6 +74,11 @@ function fakeSerialPort() {
           ? {
               getWriter: () => ({
                 async write(chunk: Uint8Array) {
+                  if (opts.failFirstWrite && !failedWrite) {
+                    failedWrite = true
+                    opened = false
+                    throw new Error('NetworkError: Bluetooth link dropped')
+                  }
                   writes.push(chunk)
                 },
                 releaseLock() {},
@@ -82,6 +89,12 @@ function fakeSerialPort() {
     getInfo: { value: () => ({ bluetoothServiceClassId: '00001101-0000-1000-8000-00805f9b34fb' }) },
     open: {
       value: async () => {
+        openAttempts++
+        if (opts.failOpens && openAttempts <= opts.failOpens) {
+          const err = new Error('Failed to open serial port')
+          err.name = 'NetworkError'
+          throw err
+        }
         opened = true
       },
     },
@@ -91,7 +104,7 @@ function fakeSerialPort() {
       },
     },
   })
-  return { port: port as unknown as SerialPort, writes, isOpened: () => opened }
+  return { port: port as unknown as SerialPort, writes, isOpened: () => opened, getOpenAttempts: () => openAttempts }
 }
 
 afterEach(() => vi.unstubAllGlobals())
@@ -198,5 +211,40 @@ describe('BluetoothPrinter', () => {
       caught = e
     }
     expect(isAppError(caught) && caught.code === 'PICKER_CANCELLED').toBe(true)
+  })
+
+  it('menyambung ulang SPP otomatis bila percobaan buka port pertama gagal (mis. printer baru bangun dari sleep)', async () => {
+    const { port, writes, isOpened, getOpenAttempts } = fakeSerialPort({ failOpens: 1 })
+    vi.stubGlobal('navigator', {
+      serial: {
+        requestPort: async () => port,
+        getPorts: async () => [port],
+      },
+    })
+    vi.stubGlobal('localStorage', { setItem() {}, getItem: () => null })
+    const p = new BluetoothPrinter()
+    p.configure({ transport: 'spp' })
+    await p.connect()
+    await p.print(lines)
+    expect(getOpenAttempts()).toBe(2)
+    expect(new Uint8Array(writes.flatMap((w) => Array.from(w)))).toEqual(encodeEscPos(lines))
+    expect(isOpened()).toBe(false)
+  })
+
+  it('mengulang cetak SPP otomatis sekali bila pengiriman putus di tengah jalan', async () => {
+    const { port, writes, isOpened } = fakeSerialPort({ failFirstWrite: true })
+    vi.stubGlobal('navigator', {
+      serial: {
+        requestPort: async () => port,
+        getPorts: async () => [port],
+      },
+    })
+    vi.stubGlobal('localStorage', { setItem() {}, getItem: () => null })
+    const p = new BluetoothPrinter()
+    p.configure({ transport: 'spp' })
+    await p.connect()
+    await p.print(lines)
+    expect(new Uint8Array(writes.flatMap((w) => Array.from(w)))).toEqual(encodeEscPos(lines))
+    expect(isOpened()).toBe(false)
   })
 })
