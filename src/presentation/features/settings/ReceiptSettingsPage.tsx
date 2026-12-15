@@ -40,6 +40,7 @@ function sampleOrder(s: ReceiptSettings, taxRules: TaxRule[]): PaidOrder {
 /** Pengaturan struk custom (header, footer, service, pajak) dan printer thermal perangkat ini. Identitas dari Profil outlet. */
 export function ReceiptSettingsPage() {
   const [s, setS] = useState<ReceiptSettings>(defaultReceiptSettings)
+  const [savedSnap, setSavedSnap] = useState<ReceiptSettings | null>(null)
   const [outlet, setOutlet] = useState<OutletProfile>(defaultOutletProfile())
   const [loaded, setLoaded] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -56,8 +57,15 @@ export function ReceiptSettingsPage() {
   useEffect(() => {
     container()
       .admin.receiptSettings()
-      .then((r) => setS(r))
-      .catch(async () => setS(await container().catalog.receiptSettings()))
+      .then((r) => {
+        setS(r)
+        setSavedSnap(r)
+      })
+      .catch(async () => {
+        const local = await container().catalog.receiptSettings()
+        setS(local)
+        setSavedSnap(local)
+      })
       .finally(() => setLoaded(true))
     container()
       .admin.outletProfile()
@@ -65,7 +73,11 @@ export function ReceiptSettingsPage() {
       .catch(async () => setOutlet(await container().catalog.outletProfile()))
   }, [])
 
-  const set = <K extends keyof ReceiptSettings>(k: K, v: ReceiptSettings[K]) => setS((x) => ({ ...x, [k]: v }))
+  const set = <K extends keyof ReceiptSettings>(k: K, v: ReceiptSettings[K]) => {
+    setS((x) => ({ ...x, [k]: v }))
+    setMsg(null)
+  }
+  const isDirty = loaded && savedSnap !== null && JSON.stringify(s) !== JSON.stringify(savedSnap)
   const preview = useMemo(() => buildReceipt(sampleOrder(s, taxRules), s, outlet), [s, outlet, taxRules])
 
   const save = async () => {
@@ -79,6 +91,8 @@ export function ReceiptSettingsPage() {
     try {
       const saved = await container().admin.saveReceiptSettings(r.data)
       await container().catalog.saveReceiptSettings(saved)
+      setS(saved)
+      setSavedSnap(saved)
       setMsg({ ok: true, text: t('rcp.saved') })
     } catch (e) {
       setMsg({ ok: false, text: errorMessage(e) })
@@ -159,7 +173,7 @@ export function ReceiptSettingsPage() {
             : `Akses ${cashier ? roleLabel[cashier.role] : 'petugas'}: hanya dapat mengganti perangkat printer.`
         }
         actions={
-          fullAccess ? (
+          fullAccess && isDirty ? (
             <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
               {t('rcp.save')}
             </Button>
@@ -306,17 +320,6 @@ export function ReceiptSettingsPage() {
             </div>
             <p className="m-0 text-[13px] text-ink-muted">{printer.kind === 'windows' ? t('rcp.winNote') : t('rcp.btNote')}</p>
           </Card>
-
-          {fullAccess && (
-            <div className="flex flex-col gap-3">
-              {msg && (msg.ok ? <StatusBox text={msg.text} /> : <ErrorBox text={te(msg.text)!} />)}
-              <div className="flex justify-end">
-                <Button size="lg" onClick={save} loading={saving} disabled={!loaded}>
-                  {t('rcp.save')}
-                </Button>
-              </div>
-            </div>
-          )}
         </div>
         {fullAccess && (
           <Card className="flex flex-col items-center gap-2 p-4 md:sticky md:top-[68px] md:col-span-5 lg:top-6 lg:p-5">
