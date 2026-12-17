@@ -42,8 +42,8 @@ describe('isolasi data per akun dan onboarding lokal', () => {
     expect(st.progress.menu).toBe(false)
     await expect(auth.completeOnboarding()).rejects.toThrow('Buat PIN pemilik')
 
-    await auth.setOwnerPin({ name: 'Ani', pin: '2580' })
-    await auth.setOwnerPin({ name: 'Ani S', pin: '2581' })
+    await auth.setOwnerPin({ name: 'Ani', pin: '258036' })
+    await auth.setOwnerPin({ name: 'Ani S', pin: '258147' })
     await pull()
     const emps = await catalog.employees()
     expect(emps.map((e) => [e.name, e.role])).toEqual([['Ani S', 'pemilik']])
@@ -51,5 +51,16 @@ describe('isolasi data per akun dan onboarding lokal', () => {
     const done = await auth.completeOnboarding()
     const again = await auth.login({ email: 'ani@contoh.id', password: 'rahasia123' })
     expect(again.tenant.onboardedAt).toBe(done.onboardedAt)
+  })
+})
+
+describe('PIN 6 digit', async () => {
+  const { pinSchema } = await import('@/domain/entities/employee')
+  it('menolak 4 digit dan PIN mudah ditebak', () => {
+    expect(pinSchema.safeParse('2468').success).toBe(false)
+    expect(pinSchema.safeParse('123456').success).toBe(false)
+    expect(pinSchema.safeParse('654321').success).toBe(false)
+    expect(pinSchema.safeParse('777777').success).toBe(false)
+    expect(pinSchema.safeParse('258036').success).toBe(true)
   })
 })

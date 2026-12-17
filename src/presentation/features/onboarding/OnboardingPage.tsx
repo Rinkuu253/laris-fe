@@ -177,7 +177,7 @@ function Actions({ onBack, children }: { onBack?: () => void; children: ReactNod
   )
 }
 
-const pinProps = { type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 4, className: 'tracking-[0.4em]' } as const
+const pinProps = { type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 6, className: 'tracking-[0.4em]' } as const
 
 /** Langkah 1: nama dan PIN pemilik. PIN dipakai pemilik untuk masuk kasir dan dashboard. */
 function OwnerStep({ status, onDone }: { status: OnboardingStatus; onDone: (e: Employee) => void }) {
@@ -200,7 +200,7 @@ function OwnerStep({ status, onDone }: { status: OnboardingStatus; onDone: (e: E
       setBusy(false)
     }
   })
-  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 4)
+  const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
 
   return (
     <form onSubmit={submit} className="flex flex-col gap-3 lg:gap-4" noValidate>
@@ -548,7 +548,7 @@ function StaffSection() {
             label={t('ob.staff.pin')}
             {...pinProps}
             value={form.values.pin}
-            onChange={(e) => form.set('pin', e.target.value.replace(/\D/g, '').slice(0, 4))}
+            onChange={(e) => form.set('pin', e.target.value.replace(/\D/g, '').slice(0, 6))}
             error={te(form.errors.pin)}
           />
         </div>

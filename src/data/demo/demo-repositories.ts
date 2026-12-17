@@ -175,7 +175,7 @@ export class DemoDeviceRepository implements DeviceRepository {
 }
 
 // Data "server" disimpan per akun supaya akun demo dan akun lokal tidak tercampur.
-const empKey = async () => ((await activeAccount()) ? 'localEmployees' : 'demoEmployees')
+const empKey = async () => ((await activeAccount()) ? 'localEmployees' : 'demoEmployees6')
 const settingsKey = async () => ((await activeAccount()) ? 'localServerReceipt' : 'demoServerReceipt')
 
 async function serverEmployees(): Promise<Employee[]> {

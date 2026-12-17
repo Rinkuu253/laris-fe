@@ -55,7 +55,7 @@ export const demoMenu: MenuItem[] = [
 ]
 
 /** PIN contoh per id karyawan. Ditampilkan di layar PIN selama PIN belum diganti. */
-export const demoPinById: Record<string, string> = { e1: '2468', e2: '1357', e3: '8642', e4: '9753' }
+export const demoPinById: Record<string, string> = { e1: '246813', e2: '135792', e3: '864209', e4: '975318' }
 const demoSalt = (i: number) => `0a1b2c3d4e5f60718293a4b5c6d7e8f${i}`
 
 /** PIN contoh untuk karyawan ini, atau undefined bila PIN sudah diganti pemilik. */

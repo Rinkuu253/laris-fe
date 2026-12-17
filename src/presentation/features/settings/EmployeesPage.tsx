@@ -9,7 +9,7 @@ import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
 import { useT, useTErr } from '../../i18n/useT'
 
-/** Karyawan dan PIN 4 digit. Perubahan sampai ke perangkat saat sinkron berikutnya. */
+/** Karyawan dan PIN 6 digit. Perubahan sampai ke perangkat saat sinkron berikutnya. */
 export function EmployeesPage() {
   const t = useT()
   const te = useTErr()
@@ -208,7 +208,7 @@ function AddDialog({ open, onClose, onDone }: { open: boolean; onClose: () => vo
           label={t('emp.pin4')}
           type="password"
           inputMode="numeric"
-          maxLength={4}
+          maxLength={6}
           value={f.values.pin}
           onChange={(e) => f.set('pin', e.target.value.replace(/\D/g, ''))}
           error={te(f.errors.pin)}
@@ -249,7 +249,7 @@ function ResetDialog({ employee, onClose, onDone }: { employee: Employee | null;
   return (
     <Dialog open={!!employee} onClose={onClose} title={t('emp.resetTitle', { name: employee?.name ?? '' })}>
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
-        <TextField label={t('emp.newPin')} type="password" inputMode="numeric" maxLength={4} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} error={te(err)} />
+        <TextField label={t('emp.newPin')} type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} error={te(err)} />
         <div className="flex gap-2">
           <Button variant="secondary" size="lg" className="flex-1" onClick={onClose}>
             {t('common.cancel')}

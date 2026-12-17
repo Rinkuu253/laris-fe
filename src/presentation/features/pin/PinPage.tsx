@@ -8,7 +8,7 @@ import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useClock } from '../../hooks/useClock'
 import { container } from '@/di/container'
-import { canAccessAdminRoute, roleLabel, type Employee } from '@/domain/entities/employee'
+import { canAccessAdminRoute, PIN_LENGTH, roleLabel, type Employee } from '@/domain/entities/employee'
 import { verifyPin } from '@/domain/usecases/verify-pin'
 import { openShift } from '@/domain/usecases/shift'
 import { clock, longDate } from '@/core/lib/date'
@@ -18,7 +18,7 @@ import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 import { refreshOnboardingStatus } from '../../stores/workspace'
 import { Button } from '../../components/ui'
 
-/** Login karyawan dengan PIN 4 digit, dicek di perangkat (offline). */
+/** Login karyawan dengan PIN 6 digit, dicek di perangkat (offline). */
 export function PinPage() {
   useKasirTouchMode()
   const navigate = useNavigate()
@@ -81,10 +81,10 @@ export function PinPage() {
   const press = (d: string) => {
     setWrong(false)
     setDenied(false)
-    if (locked || checking || pin.length >= 4) return
+    if (locked || checking || pin.length >= PIN_LENGTH) return
     const next = pin + d
     setPin(next)
-    if (next.length === 4) void submit(next)
+    if (next.length === PIN_LENGTH) void submit(next)
   }
 
   const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'C', '0', 'del']
@@ -131,7 +131,7 @@ export function PinPage() {
           <div className="flex flex-col gap-1">
             <h1 className="m-0 text-xl font-extrabold tracking-tight lg:text-[28px]">Siapa yang bertugas?</h1>
             <p className="m-0 text-xs text-ink-muted lg:text-[15px]">
-              {adminTarget ? 'Dashboard dan pengaturan hanya untuk pemilik atau supervisor. Pilih nama, lalu masukkan PIN.' : 'Pilih nama, lalu masukkan PIN 4 digit.'}
+              {adminTarget ? 'Dashboard dan pengaturan hanya untuk pemilik atau supervisor. Pilih nama, lalu masukkan PIN.' : 'Pilih nama, lalu masukkan PIN 6 digit.'}
             </p>
             {denied && <p className="m-0 text-xs font-semibold text-danger lg:text-sm" role="alert">PIN ini milik kasir. Dashboard dan pengaturan hanya untuk pemilik atau supervisor.</p>}
             {adminTarget && (
@@ -169,8 +169,8 @@ export function PinPage() {
             <span className="text-xs text-ink-muted lg:text-sm">PIN untuk</span>
             <span className="text-lg font-extrabold lg:text-[22px]">{sel?.name ?? '-'}</span>
           </div>
-          <div className="flex justify-center gap-3.5 lg:gap-4" aria-label={`${pin.length} dari 4 digit terisi`} role="status">
-            {[0, 1, 2, 3].map((i) => (
+          <div className="flex justify-center gap-3.5 lg:gap-4" aria-label={`${pin.length} dari ${PIN_LENGTH} digit terisi`} role="status">
+            {Array.from({ length: PIN_LENGTH }, (_, i) => i).map((i) => (
               <span key={i} className={cn('size-4 rounded-full border-2 lg:size-[18px]', wrong ? 'border-danger' : 'border-brand', i < pin.length && 'bg-brand')} />
             ))}
           </div>

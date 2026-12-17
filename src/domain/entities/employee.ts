@@ -16,13 +16,22 @@ export const employeeSchema = z.object({
 })
 export type Employee = z.infer<typeof employeeSchema>
 
-const weakPins = new Set(['0000', '1234', '1111', '4321'])
+/** Panjang PIN karyawan (keputusan Mat 2026-12-17: 6 digit, 4 terlalu mudah). */
+export const PIN_LENGTH = 6
+
+/** PIN lemah: semua angka sama, atau berurutan naik/turun (123456, 987654). */
+export function isWeakPin(pin: string): boolean {
+  if (/^(\d)\1+$/.test(pin)) return true
+  const d = [...pin].map(Number)
+  const step = d[1]! - d[0]!
+  return Math.abs(step) === 1 && d.every((x, i) => i === 0 || x - d[i - 1]! === step)
+}
 export const pinSchema = z
   .string()
-  .regex(/^\d{4}$/, 'PIN harus 4 digit angka')
-  .refine((p) => !weakPins.has(p), 'PIN terlalu mudah ditebak')
+  .regex(/^\d{6}$/, 'PIN harus 6 digit angka')
+  .refine((p) => !isWeakPin(p), 'PIN terlalu mudah ditebak')
 
-/** Form PIN pemilik saat onboarding: nama, PIN 4 digit, dan ulangi PIN. */
+/** Form PIN pemilik saat onboarding: nama, PIN 6 digit, dan ulangi PIN. */
 export const ownerSetupSchema = z
   .object({
     name: z.string().trim().min(2, 'Nama minimal 2 huruf').max(30),
