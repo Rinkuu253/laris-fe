@@ -3,6 +3,7 @@ import type {
   AuthRepository,
   CatalogRepository,
   DeviceRepository,
+  EmployeeSessionGateway,
   MemberRepository,
   OrderRepository,
   OutboxRepository,
@@ -12,6 +13,7 @@ import type {
 import type { ReceiptPrinter, SystemPrinterBridge, ThermalBluetoothPrinter } from '@/domain/services/printer'
 import { AuthApiRepository } from '@/data/repositories/auth-api'
 import { DeviceApiRepository } from '@/data/repositories/device-api'
+import { EmployeeSessionApiGateway } from '@/data/repositories/employee-session-api'
 import { SyncApiGateway } from '@/data/repositories/sync-api'
 import { AdminApiRepository } from '@/data/repositories/admin-api'
 import { CatalogLocalRepository } from '@/data/repositories/catalog-local'
@@ -32,6 +34,8 @@ export interface Container {
   devices: DeviceRepository
   sync: SyncGateway
   admin: AdminRepository
+  /** Null di mode lokal/demo: tanpa server tidak ada sesi karyawan yang perlu dijaga. */
+  employeeSessions: EmployeeSessionGateway | null
   catalog: CatalogLocalRepository & CatalogRepository
   orders: OrderRepository
   members: MemberRepository
@@ -50,9 +54,21 @@ const local = {
   printers: { bluetooth: new BluetoothPrinter(), browser: new BrowserPrinter(), windows: new WindowsPrinter() },
 }
 
-const remote: Record<AppMode, Pick<Container, 'auth' | 'devices' | 'sync' | 'admin'>> = {
-  api: { auth: new AuthApiRepository(), devices: new DeviceApiRepository(), sync: new SyncApiGateway(), admin: new AdminApiRepository() },
-  demo: { auth: new DemoAuthRepository(), devices: new DemoDeviceRepository(), sync: new DemoSyncGateway(), admin: new DemoAdminRepository() },
+const remote: Record<AppMode, Pick<Container, 'auth' | 'devices' | 'sync' | 'admin' | 'employeeSessions'>> = {
+  api: {
+    auth: new AuthApiRepository(),
+    devices: new DeviceApiRepository(),
+    sync: new SyncApiGateway(),
+    admin: new AdminApiRepository(),
+    employeeSessions: new EmployeeSessionApiGateway(),
+  },
+  demo: {
+    auth: new DemoAuthRepository(),
+    devices: new DemoDeviceRepository(),
+    sync: new DemoSyncGateway(),
+    admin: new DemoAdminRepository(),
+    employeeSessions: null,
+  },
 }
 
 /** Tanpa VITE_API_BASE_URL, aplikasi selalu memakai penyimpanan lokal (IndexedDB). */
@@ -68,3 +84,9 @@ export const setAppMode = (m: AppMode) => {
 export const getAppMode = () => mode
 
 export const container = (): Container => ({ ...local, ...remote[mode] })
+
+/**
+ * Konfigurasi publik sebelum login (pendaftaran dibuka/ditutup lewat env ALLOW_REGISTER di backend).
+ * Build dengan server selalu bertanya ke server; build lokal tanpa server memakai bawaan lokal.
+ */
+export const loadPublicConfig = () => (env.apiEnabled ? remote.api.auth : remote.demo.auth).publicConfig()

@@ -1,12 +1,15 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { Logo } from '../../components/brand/Logo'
 import { Button, Icon, TextField } from '../../components/ui'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useSessionStore } from '../../stores/session-store'
-import { container } from '@/di/container'
+import { container, loadPublicConfig } from '@/di/container'
 import { loginInputSchema, registerInputSchema } from '@/domain/entities/auth'
-import { registerDeviceInputSchema } from '@/domain/entities/device'
+import { deviceSchema, registerDeviceInputSchema, type Device } from '@/domain/entities/device'
+import { MAX_ACTIVE_DEVICES } from '@/domain/entities/employee-session'
+import { isAppError } from '@/core/lib/result'
+import { z } from 'zod'
 import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
 import { enterWorkspace } from '../../stores/workspace'
@@ -32,6 +35,23 @@ export function LoginPage() {
   const [step, setStep] = useState<Step>(session.auth && !session.device ? 'device' : 'login')
   const [busy, setBusy] = useState(false)
   const [serverError, setServerError] = useState<string | null>(null)
+  /**
+   * Pendaftaran akun kafe baru dibuka atau tidak (env ALLOW_REGISTER di backend). Selama belum
+   * terbaca, atau server tidak terjangkau, tombol daftar disembunyikan. Backend tetap menolak.
+   */
+  const [allowRegister, setAllowRegister] = useState(!env.apiEnabled)
+  /** Diisi saat akun sudah dipakai di 5 perangkat: pilih satu untuk dicabut. */
+  const [fullDevices, setFullDevices] = useState<Device[] | null>(null)
+
+  useEffect(() => {
+    let alive = true
+    loadPublicConfig()
+      .then((c) => alive && setAllowRegister(c.allowRegister))
+      .catch(() => alive && setAllowRegister(!env.apiEnabled))
+    return () => {
+      alive = false
+    }
+  }, [])
 
   const login = useZodForm(loginInputSchema, { email: '', password: '' })
   const reg = useZodForm(registerInputSchema, { cafeName: '', ownerName: '', email: '', password: '' })
@@ -79,7 +99,17 @@ export function LoginPage() {
     })
   const onDevice = dev.handleSubmit((data) =>
     run(async () => {
-      const r = await container().devices.register(data)
+      let r
+      try {
+        r = await container().devices.register(data)
+      } catch (e) {
+        if (isAppError(e) && e.code === 'DEVICE_LIMIT_REACHED') {
+          const list = z.array(deviceSchema).safeParse((e.details as { devices?: unknown } | undefined)?.devices)
+          setFullDevices(list.success ? list.data : await container().devices.list())
+        }
+        throw e
+      }
+      setFullDevices(null)
       session.setDevice(r.device, r.deviceToken)
       await useSyncStore.getState().syncNow({ pull: true })
       navigate('/pin', { replace: true })
@@ -132,17 +162,28 @@ export function LoginPage() {
                 </Button>
               )}
               {!env.apiEnabled && <LocalNote />}
-              <p className="m-0 text-center text-xs text-ink-muted lg:text-sm">
-                Belum punya akun?{' '}
-                <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline" onClick={() => setStep('register')}>
-                  Daftarkan kafe
-                </button>
-              </p>
+              {allowRegister && (
+                <p className="m-0 text-center text-xs text-ink-muted lg:text-sm">
+                  Belum punya akun?{' '}
+                  <button type="button" className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline" onClick={() => setStep('register')}>
+                    Daftarkan kafe
+                  </button>
+                </p>
+              )}
               <Consent />
             </>
           )}
 
-          {step === 'register' && (
+          {step === 'register' && !allowRegister && (
+            <>
+              <Header step="Daftar" title="Pendaftaran ditutup" sub="Pendaftaran akun kafe baru sedang ditutup. Masuk dengan akun yang sudah ada." />
+              <Button size="lg" block onClick={() => setStep('login')}>
+                Kembali ke masuk
+              </Button>
+            </>
+          )}
+
+          {step === 'register' && allowRegister && (
             <>
               <Header step="Langkah 1 dari 2" title="Daftarkan kafe" sub="Buat akun pemilik untuk kafe Anda." />
               <form onSubmit={onRegister} className="flex flex-col gap-2.5 lg:gap-4" noValidate>
@@ -192,6 +233,15 @@ export function LoginPage() {
                   <span>Setelah ini, karyawan cukup masuk dengan PIN masing masing.</span>
                 </div>
                 {serverError && <ErrorBox text={serverError} />}
+                {fullDevices && (
+                  <FullDevices
+                    devices={fullDevices}
+                    onRevoked={(id) => {
+                      setFullDevices((l) => (l ?? []).filter((d) => d.id !== id))
+                      setServerError(null)
+                    }}
+                  />
+                )}
                 <Button type="submit" size="lg" block loading={busy}>
                   Daftarkan dan lanjut
                 </Button>
@@ -210,6 +260,44 @@ export function LoginPage() {
           )}
         </div>
       </section>
+    </div>
+  )
+}
+
+/** Akun sudah dipakai di 5 perangkat: cabut salah satu supaya perangkat ini bisa didaftarkan. */
+function FullDevices({ devices, onRevoked }: { devices: Device[]; onRevoked: (id: string) => void }) {
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const revoke = async (d: Device) => {
+    setBusyId(d.id)
+    setError(null)
+    try {
+      await container().devices.revoke(d.id)
+      onRevoked(d.id)
+    } catch (e) {
+      setError(errorMessage(e))
+    } finally {
+      setBusyId(null)
+    }
+  }
+  return (
+    <div className="flex flex-col gap-2 rounded-control border border-line p-3">
+      <span className="text-xs font-semibold text-ink-soft lg:text-sm">
+        Perangkat aktif ({devices.length}/{MAX_ACTIVE_DEVICES}). Cabut perangkat yang tidak dipakai lagi:
+      </span>
+      {devices.map((d) => (
+        <div key={d.id} className="flex items-center justify-between gap-2">
+          <span className="min-w-0 truncate text-sm">
+            <b>{d.name}</b> · {d.code}
+            {d.lastSyncAt ? <span className="text-ink-muted"> · sinkron {new Date(d.lastSyncAt).toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'short' })}</span> : null}
+          </span>
+          <Button size="sm" variant="soft" loading={busyId === d.id} disabled={!!busyId} onClick={() => void revoke(d)}>
+            Cabut
+          </Button>
+        </div>
+      ))}
+      {devices.length < MAX_ACTIVE_DEVICES && <span className="text-xs text-success">Slot tersedia. Tekan "Daftarkan dan lanjut".</span>}
+      {error && <span className="text-xs font-semibold text-danger">{error}</span>}
     </div>
   )
 }

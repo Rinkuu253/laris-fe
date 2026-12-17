@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { http } from '../api/http'
 import { parseResponse } from '../api/parse'
 import { authSessionSchema, onboardingStatusSchema, type AuthSession, type LoginInput, type RegisterInput } from '@/domain/entities/auth'
+import { publicConfigSchema } from '@/domain/entities/employee-session'
 import { employeeSchema, type OwnerSetupInput } from '@/domain/entities/employee'
 import type { AuthRepository } from '@/domain/repositories'
 
@@ -31,6 +32,10 @@ export class AuthApiRepository implements AuthRepository {
   async completeOnboarding() {
     const { data } = await http.post('/onboarding/complete')
     return parseResponse(z.object({ onboardedAt: z.string() }), data, 'onboarding')
+  }
+  async publicConfig() {
+    const { data } = await http.get('/config', { authMode: 'none' })
+    return parseResponse(publicConfigSchema, data, 'konfigurasi')
   }
 }
 

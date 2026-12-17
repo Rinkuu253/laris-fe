@@ -4,6 +4,7 @@
  */
 import type { AuthSession, LoginInput, OnboardingStatus, RegisterInput } from '../entities/auth'
 import type { Device, DeviceRegistration, RegisterDeviceInput } from '../entities/device'
+import type { EmployeeSession, PublicConfig } from '../entities/employee-session'
 import type { Employee, EmployeeInput, OwnerSetupInput } from '../entities/employee'
 import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '../entities/menu'
 import type { Discount, DiscountInput } from '../entities/discount'
@@ -26,6 +27,23 @@ export interface AuthRepository {
   /** Buat atau ganti karyawan berperan pemilik beserta PIN-nya. */
   setOwnerPin(input: OwnerSetupInput): Promise<Employee>
   completeOnboarding(): Promise<{ onboardedAt: string }>
+  /** GET /config tanpa login: pendaftaran dibuka atau tidak, dan batas per akun. */
+  publicConfig(): Promise<PublicConfig>
+}
+
+/**
+ * Sesi karyawan di server (hanya mode server). PIN tetap dicek di perangkat; ini mencatat
+ * "karyawan X sedang bertugas di perangkat ini" supaya satu karyawan tidak aktif di dua perangkat.
+ */
+export interface EmployeeSessionGateway {
+  /** 409 EMPLOYEE_SESSION_ACTIVE bila karyawan masih aktif di perangkat lain (kecuali force). */
+  start(input: { employeeId: string; startedAt?: string; force?: boolean }): Promise<EmployeeSession>
+  heartbeat(id: string): Promise<EmployeeSession>
+  end(id: string): Promise<void>
+  /** Token pemilik: sesi aktif semua karyawan. */
+  listActive(): Promise<EmployeeSession[]>
+  /** Token pemilik: keluarkan karyawan dari perangkatnya. */
+  endByOwner(id: string): Promise<void>
 }
 
 export interface DeviceRepository {

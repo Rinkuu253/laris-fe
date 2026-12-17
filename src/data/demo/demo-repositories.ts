@@ -1,3 +1,4 @@
+import { MAX_ACTIVE_DEVICES, MAX_ACTIVE_EMPLOYEES } from '@/domain/entities/employee-session'
 import { db } from '../db/database'
 import { demoCategories, demoDiscounts, demoMembers, demoEmployees, demoMenu, demoOutletProfile, demoOwner, demoPaymentSettings, demoReceiptSettings, demoSharedAddons, demoTables, demoTenant } from './seed'
 import { summarize } from '@/domain/usecases/dashboard'
@@ -147,6 +148,9 @@ export class DemoAuthRepository implements AuthRepository {
     const onboardedAt = acc?.onboardedAt ?? new Date().toISOString()
     if (acc) await db.kv.put({ key: ACCOUNT_KEY, value: { ...acc, onboardedAt } })
     return { onboardedAt }
+  }
+  async publicConfig() {
+    return { allowRegister: true, limits: { devices: MAX_ACTIVE_DEVICES, employees: MAX_ACTIVE_EMPLOYEES, employeeSessionStaleMinutes: 720 } }
   }
 }
 
@@ -355,6 +359,9 @@ export class DemoAdminRepository implements AdminRepository {
   }
   async createEmployee(input: EmployeeInput) {
     const list = await serverEmployees()
+    if (list.filter((e) => e.active).length >= MAX_ACTIVE_EMPLOYEES) {
+      throw new Error(`Satu akun maksimal ${MAX_ACTIVE_EMPLOYEES} karyawan aktif. Nonaktifkan salah satu dulu.`)
+    }
     const salt = randomSaltHex()
     const e: Employee = { id: uuidv7(), name: input.name, role: input.role, pinSalt: salt, pinHash: await hashPin(input.pin, salt), active: true }
     await db.kv.put({ key: await empKey(), value: [...list, e] })
@@ -362,6 +369,10 @@ export class DemoAdminRepository implements AdminRepository {
   }
   async updateEmployee(id: string, patch: Partial<EmployeeInput> & { active?: boolean }) {
     const list = await serverEmployees()
+    const target = list.find((e) => e.id === id)
+    if (patch.active && target && !target.active && list.filter((e) => e.active).length >= MAX_ACTIVE_EMPLOYEES) {
+      throw new Error(`Satu akun maksimal ${MAX_ACTIVE_EMPLOYEES} karyawan aktif. Nonaktifkan salah satu dulu.`)
+    }
     let updated: Employee | undefined
     const next = await Promise.all(
       list.map(async (e) => {

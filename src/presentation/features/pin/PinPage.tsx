@@ -16,7 +16,10 @@ import { cn } from '@/core/lib/cn'
 import { demoPinHint } from '@/data/demo/seed'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 import { refreshOnboardingStatus } from '../../stores/workspace'
-import { Button } from '../../components/ui'
+import { Button, Dialog } from '../../components/ui'
+import { claimEmployeeSession } from '@/domain/usecases/employee-session'
+import type { EmployeeSession } from '@/domain/entities/employee-session'
+import type { CashierSession } from '../../stores/cashier-store'
 
 /** Login karyawan dengan PIN 6 digit, dicek di perangkat (offline). */
 export function PinPage() {
@@ -40,6 +43,9 @@ export function PinPage() {
   const [pin, setPin] = useState('')
   const [checking, setChecking] = useState(false)
   const [wrong, setWrong] = useState(false)
+  /** Karyawan masih aktif di perangkat lain: konfirmasi ambil alih. */
+  const [conflict, setConflict] = useState<{ employee: Employee; other: EmployeeSession; startedAt: string } | null>(null)
+  const [claimError, setClaimError] = useState<string | null>(null)
 
   const sel = employees.find((e) => e.id === selId) ?? employees[0]
   const locked = cashier.lockedUntil > now.getTime()
@@ -61,7 +67,38 @@ export function PinPage() {
       setPin('')
       return
     }
-    cashier.signIn({ id: sel.id, name: sel.name, role: sel.role })
+    await startSession(sel, new Date().toISOString(), false)
+  }
+
+  /**
+   * Sesi karyawan di server (dua lapis sesi): satu karyawan hanya boleh aktif di satu perangkat.
+   * Offline: tetap masuk, klaim dikirim saat online (login terakhir menang).
+   */
+  const startSession = async (emp: Employee, startedAt: string, force: boolean) => {
+    const gw = container().employeeSessions
+    let session: CashierSession | null = null
+    if (gw) {
+      setChecking(true)
+      const r = await claimEmployeeSession(gw, { employeeId: emp.id, startedAt, force })
+      setChecking(false)
+      if (r.kind === 'conflict') {
+        setPin('')
+        setConflict({ employee: emp, other: r.other, startedAt })
+        return
+      }
+      if (r.kind === 'denied') {
+        setPin('')
+        setClaimError(r.message)
+        return
+      }
+      session = { id: r.kind === 'ok' ? r.session.id : null, startedAt }
+    }
+    setConflict(null)
+    await enter(emp, session)
+  }
+
+  const enter = async (sel: Employee, session: CashierSession | null) => {
+    cashier.signIn({ id: sel.id, name: sel.name, role: sel.role }, session)
     if (adminTarget) {
       navigate(adminTarget, { replace: true })
       return
@@ -81,6 +118,7 @@ export function PinPage() {
   const press = (d: string) => {
     setWrong(false)
     setDenied(false)
+    setClaimError(null)
     if (locked || checking || pin.length >= PIN_LENGTH) return
     const next = pin + d
     setPin(next)
@@ -133,6 +171,12 @@ export function PinPage() {
             <p className="m-0 text-xs text-ink-muted lg:text-[15px]">
               {adminTarget ? 'Dashboard dan pengaturan hanya untuk pemilik atau supervisor. Pilih nama, lalu masukkan PIN.' : 'Pilih nama, lalu masukkan PIN 6 digit.'}
             </p>
+            {cashier.notice && (
+              <p className="m-0 rounded-control bg-warning-soft px-3 py-2 text-xs font-semibold text-ink lg:text-sm" role="alert">
+                {cashier.notice}
+              </p>
+            )}
+            {claimError && <p className="m-0 text-xs font-semibold text-danger lg:text-sm" role="alert">{claimError}</p>}
             {denied && <p className="m-0 text-xs font-semibold text-danger lg:text-sm" role="alert">PIN ini milik kasir. Dashboard dan pengaturan hanya untuk pemilik atau supervisor.</p>}
             {adminTarget && (
               <Link to="/pin" replace className="inline-flex min-h-8 items-center self-start text-xs font-semibold lg:min-h-11 lg:text-sm" onClick={() => setDenied(false)}>
@@ -197,6 +241,26 @@ export function PinPage() {
           </p>
         </Card>
       </main>
+
+      <Dialog
+        open={!!conflict}
+        onClose={() => setConflict(null)}
+        title={`${conflict?.employee.name ?? ''} sedang masuk di perangkat lain`}
+        description={
+          conflict
+            ? `${conflict.other.device.name} (${conflict.other.device.code}) sejak ${clock(new Date(conflict.other.startedAt))}. Satu karyawan hanya boleh masuk di satu perangkat. Bila lanjut, ${conflict.employee.name} keluar dari perangkat itu; shift dan transaksinya di sana tetap aman.`
+            : undefined
+        }
+      >
+        <div className="flex flex-col gap-2 sm:flex-row-reverse">
+          <Button size="lg" loading={checking} onClick={() => conflict && void startSession(conflict.employee, conflict.startedAt, true)}>
+            Keluarkan dari sana, masuk di sini
+          </Button>
+          <Button size="lg" variant="soft" onClick={() => setConflict(null)} disabled={checking}>
+            Batal
+          </Button>
+        </div>
+      </Dialog>
     </div>
   )
 }

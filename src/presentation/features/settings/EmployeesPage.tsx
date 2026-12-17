@@ -7,13 +7,17 @@ import { container } from '@/di/container'
 import { employeeInputSchema, employeeProfileSchema, pinSchema, type Employee } from '@/domain/entities/employee'
 import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
-import { useT, useTErr } from '../../i18n/useT'
+import { useLocale, useT, useTErr } from '../../i18n/useT'
+import { MAX_ACTIVE_EMPLOYEES, type EmployeeSession } from '@/domain/entities/employee-session'
 
 /** Karyawan dan PIN 6 digit. Perubahan sampai ke perangkat saat sinkron berikutnya. */
 export function EmployeesPage() {
   const t = useT()
   const te = useTErr()
+  const locale = useLocale()
   const [list, setList] = useState<Employee[]>([])
+  /** Sesi karyawan aktif per karyawan (mode server saja). */
+  const [sessions, setSessions] = useState<Record<string, EmployeeSession>>({})
   const [error, setError] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [resetFor, setResetFor] = useState<Employee | null>(null)
@@ -27,7 +31,22 @@ export function EmployeesPage() {
 
   const load = useCallback(() => {
     container().admin.employees().then(setList).catch((e) => setError(errorMessage(e)))
+    container()
+      .employeeSessions?.listActive()
+      .then((l) => setSessions(Object.fromEntries(l.map((s) => [s.employeeId, s]))))
+      .catch(() => setSessions({}))
   }, [])
+  const activeCount = list.filter((e) => e.active).length
+  const full = activeCount >= MAX_ACTIVE_EMPLOYEES
+  const kick = async (s: EmployeeSession) => {
+    try {
+      await container().employeeSessions?.endByOwner(s.id)
+      load()
+    } catch (err) {
+      setError(errorMessage(err))
+    }
+  }
+  const fmtTime = (iso: string) => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' }).format(new Date(iso))
   useEffect(load, [load])
 
   const after = () => {
@@ -50,12 +69,16 @@ export function EmployeesPage() {
         title={t('emp.title')}
         sub={t('emp.sub')}
         action={
-          <Button size="lg" onClick={() => setAdding(true)}>
-            {t('emp.add')}
-          </Button>
+          <div className="flex flex-col items-end gap-1">
+            <Button size="lg" disabled={full} title={full ? t('emp.full', { max: MAX_ACTIVE_EMPLOYEES }) : undefined} onClick={() => setAdding(true)}>
+              {t('emp.add')}
+            </Button>
+            <span className={full ? 'text-xs font-semibold text-warning' : 'text-xs text-ink-muted'}>{t('emp.count', { n: activeCount, max: MAX_ACTIVE_EMPLOYEES })}</span>
+          </div>
         }
       />
       {error && <ErrorBox text={te(error)!} />}
+      {full && <InsetCard className="flex-none text-xs leading-normal text-ink-soft lg:text-sm">{t('emp.full', { max: MAX_ACTIVE_EMPLOYEES })}</InsetCard>}
       <div className="flex flex-none flex-wrap items-center gap-2">
         <SearchBox value={q} onChange={setQ} label={t('emp.search')} />
         <Segmented
@@ -71,13 +94,14 @@ export function EmployeesPage() {
         />
       </div>
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
-        <table className="w-full min-w-[600px] border-collapse text-xs md:text-[13px] lg:text-sm">
+        <table className="w-full min-w-[760px] border-collapse text-xs md:text-[13px] lg:text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
               <th className="px-4 py-3 font-bold">{t('common.name')}</th>
               <th className="px-3.5 py-3 font-bold">{t('emp.col.role')}</th>
               <th className="px-3.5 py-3 font-bold">{t('emp.col.pin')}</th>
               <th className="px-3.5 py-3 font-bold">{t('common.status')}</th>
+              <th className="px-3.5 py-3 font-bold">{t('emp.col.session')}</th>
               <th className="px-4 py-3 text-right font-bold">{t('common.actions')}</th>
             </tr>
           </thead>
@@ -90,6 +114,18 @@ export function EmployeesPage() {
                 </td>
                 <td className="px-3.5 py-2.5 tracking-[0.2em] text-ink-soft">••••</td>
                 <td className={e.active ? 'px-3.5 py-2.5 font-bold text-success' : 'px-3.5 py-2.5 font-bold text-ink-muted'}>{e.active ? t('emp.active') : t('emp.inactive')}</td>
+                <td className="px-3.5 py-2.5 text-ink-soft">
+                  {sessions[e.id] ? (
+                    <span className="inline-flex items-center gap-2">
+                      {t('emp.sessionAt', { device: `${sessions[e.id]!.device.name} (${sessions[e.id]!.device.code})`, time: fmtTime(sessions[e.id]!.startedAt) })}
+                      <Button variant="ghost" size="sm" onClick={() => void kick(sessions[e.id]!)}>
+                        {t('emp.kick')}
+                      </Button>
+                    </span>
+                  ) : (
+                    <span className="text-ink-muted">-</span>
+                  )}
+                </td>
                 <td className="px-4 py-2 text-right whitespace-nowrap">
                   <Button variant="secondary" size="sm" onClick={() => setEditFor(e)}>
                     {t('common.edit')}
@@ -98,7 +134,7 @@ export function EmployeesPage() {
                     {t('emp.resetPin')}
                   </Button>{' '}
                   {e.role !== 'pemilik' && (
-                    <Button variant={e.active ? 'danger' : 'ghost'} size="sm" onClick={() => toggle(e)}>
+                    <Button variant={e.active ? 'danger' : 'ghost'} size="sm" disabled={!e.active && full} title={!e.active && full ? t('emp.full', { max: MAX_ACTIVE_EMPLOYEES }) : undefined} onClick={() => toggle(e)}>
                       {e.active ? t('emp.deactivate') : t('emp.activate')}
                     </Button>
                   )}
@@ -107,7 +143,7 @@ export function EmployeesPage() {
             ))}
             {visible.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-sm text-ink-muted">
+                <td colSpan={6} className="px-4 py-8 text-center text-sm text-ink-muted">
                   {t('emp.noMatch')}
                 </td>
               </tr>
@@ -129,6 +165,7 @@ export function EmployeesPage() {
           <span className="text-ink-soft">{t('emp.role.pemilikDesc')}</span>
         </Card>
       </div>
+      <p className="m-0 flex-none text-xs text-ink-muted">{t('emp.sessionNote')}</p>
       <AddDialog open={adding} onClose={() => setAdding(false)} onDone={after} />
       <ResetDialog employee={resetFor} onClose={() => setResetFor(null)} onDone={after} />
       <Dialog open={!!editFor} onClose={() => setEditFor(null)} title={t('emp.editTitle', { name: editFor?.name ?? '' })}>

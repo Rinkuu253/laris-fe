@@ -5,13 +5,14 @@ import { ConfirmDialog, PageHeader } from './shared'
 import { useSessionStore } from '../../stores/session-store'
 import { container } from '@/di/container'
 import type { Device } from '@/domain/entities/device'
+import { MAX_ACTIVE_DEVICES } from '@/domain/entities/employee-session'
 import { errorMessage } from '@/core/lib/result'
 import { useLocale, useT, useTErr } from '../../i18n/useT'
 
 /** Lewat 15 menit tanpa sinkron = perlu dicek (sama dengan dashboard). */
 const STALE_MS = 15 * 60_000
 
-/** Perangkat kasir terdaftar. Satu outlet satu perangkat; cabut untuk mengganti tablet. */
+/** Perangkat terdaftar = sesi akun kafe. Maksimal 5 aktif per akun; cabut untuk memberi slot ke perangkat baru. */
 export function DevicesPage() {
   const t = useT()
   const te = useTErr()
@@ -36,7 +37,11 @@ export function DevicesPage() {
 
   return (
     <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
-      <PageHeader title={t('dev.title')} sub={t('dev.sub')} />
+      <PageHeader
+        title={t('dev.title')}
+        sub={t('dev.sub')}
+        action={list ? <Badge tone={list.length >= MAX_ACTIVE_DEVICES ? 'core' : 'neutral'}>{t('dev.count', { n: list.length, max: MAX_ACTIVE_DEVICES })}</Badge> : undefined}
+      />
       {error && <ErrorBox text={te(error)!} />}
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[580px] border-collapse text-xs md:text-[13px] lg:text-sm">
