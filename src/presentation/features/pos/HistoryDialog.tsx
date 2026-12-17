@@ -1,16 +1,15 @@
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Dialog, Icon } from '../../components/ui'
-import { usePrinterStore } from '../../stores/printer-store'
+import { usePrintReceipt } from '../../hooks/usePrintReceipt'
 import { container } from '@/di/container'
-import { buildReceipt } from '@/domain/usecases/build-receipt'
+import { buildReceipt } from '@/domain/receipt'
 import { lineTotal } from '@/domain/usecases/calculate-totals'
 import { orderTypeLabel, paymentMethodLabel, type PaidOrder } from '@/domain/entities/order'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { OutletProfile } from '@/domain/entities/outlet-profile'
 import { formatRupiah } from '@/core/lib/money'
 import { clock, longDate } from '@/core/lib/date'
-import { errorMessage, isAppError } from '@/core/lib/result'
 
 interface Props {
   open: boolean
@@ -27,8 +26,7 @@ interface Props {
  */
 export function HistoryDialog({ open, settings, outlet, onClose, onToast }: Props) {
   const [selected, setSelected] = useState<PaidOrder | null>(null)
-  const [printing, setPrinting] = useState(false)
-  const printer = usePrinterStore()
+  const { print, printing } = usePrintReceipt()
   const orders = useLiveQuery(() => (open ? container().orders.recent(50) : Promise.resolve([])), [open]) ?? []
 
   const handleClose = () => {
@@ -37,17 +35,9 @@ export function HistoryDialog({ open, settings, outlet, onClose, onToast }: Prop
   }
 
   const reprint = async (order: PaidOrder) => {
-    setPrinting(true)
-    try {
-      await printer.print(buildReceipt(order, settings, outlet))
-      onToast(`Struk ${order.number} dikirim ke printer`)
-    } catch (e) {
-      if (!(isAppError(e) && e.code === 'PICKER_CANCELLED')) {
-        onToast(`Gagal cetak: ${errorMessage(e)}`)
-      }
-    } finally {
-      setPrinting(false)
-    }
+    const res = await print(buildReceipt(order, settings, outlet))
+    if (res.status === 'ok') onToast(`Struk ${order.number} dikirim ke printer`)
+    else if (res.status === 'failed') onToast(`Gagal cetak: ${res.message}`)
   }
 
   return (

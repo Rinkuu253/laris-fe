@@ -9,7 +9,7 @@ import { memberOnlyIds, pickableDiscounts, type Discount } from '../entities/dis
 import { defaultReceiptSettings } from '../entities/receipt-settings'
 import { registerMember } from './register-member'
 import { payOrder, toPaidPayload } from './pay-order'
-import { buildReceipt } from './build-receipt'
+import { buildReceipt } from '../receipt'
 import { addCustomItem } from './cart'
 
 const base = {

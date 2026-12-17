@@ -1,5 +1,5 @@
 import type { ReceiptLine } from '@/domain/services/printer'
-import { COLS_58, pairLine } from '@/domain/usecases/build-receipt'
+import { COLS_58, pairLine } from '@/domain/receipt'
 import { cn } from '@/core/lib/cn'
 
 /** Pratinjau struk 58mm: meniru 32 karakter per baris. Juga area cetak lewat browser. */

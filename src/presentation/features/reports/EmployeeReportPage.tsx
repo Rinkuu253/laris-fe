@@ -8,9 +8,9 @@ import { roleLabel } from '@/domain/entities/employee'
 import { paymentMethodLabel, type PaidOrder } from '@/domain/entities/order'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
-import { buildReceipt } from '@/domain/usecases/build-receipt'
+import { buildReceipt } from '@/domain/receipt'
 import { lineTotal } from '@/domain/usecases/calculate-totals'
-import { usePrinterStore } from '../../stores/printer-store'
+import { usePrintReceipt } from '../../hooks/usePrintReceipt'
 import { useSessionStore } from '../../stores/session-store'
 import { formatRupiah } from '@/core/lib/money'
 import { clock, isoDate, longDate } from '@/core/lib/date'
@@ -31,7 +31,7 @@ export function EmployeeReportPage() {
   const c = container()
   const { from, to } = useReportDateStore()
   const tenantName = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
-  const printer = usePrinterStore()
+  const { print, printing } = usePrintReceipt()
 
   const employeesRaw = useLiveQuery(() => c.catalog.employees(), [])
   const ordersRaw = useLiveQuery(() => c.orders.all(), [])
@@ -42,7 +42,6 @@ export function EmployeeReportPage() {
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null)
   const [detailTab, setDetailTab] = useState<'trx' | 'rekap'>('trx')
   const [pickedOrder, setPickedOrder] = useState<PaidOrder | null>(null)
-  const [printing, setPrinting] = useState(false)
 
   const rangeOrders = useMemo(
     () =>
@@ -94,14 +93,7 @@ export function EmployeeReportPage() {
   }
 
   const reprint = async (order: PaidOrder) => {
-    setPrinting(true)
-    try {
-      await printer.print(buildReceipt(order, receiptSettings, outlet))
-    } catch {
-      /* abaikan pembatalan picker */
-    } finally {
-      setPrinting(false)
-    }
+    await print(buildReceipt(order, receiptSettings, outlet))
   }
 
   // Halaman Detail Pegawai

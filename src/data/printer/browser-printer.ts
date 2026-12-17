@@ -1,5 +1,5 @@
 import type { ReceiptLine, ReceiptPrinter } from '@/domain/services/printer'
-import { COLS_58, pairLine } from '@/domain/usecases/build-receipt'
+import { COLS_58, pairLine } from '@/domain/receipt'
 
 const SHEET_ID = 'laris-print-sheet'
 

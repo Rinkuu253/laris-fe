@@ -7,7 +7,7 @@ import { PageHeader } from './shared'
 import { useSessionStore } from '../../stores/session-store'
 import { container } from '@/di/container'
 import { defaultOutletProfile, outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
-import { receiptHeader } from '@/domain/usecases/build-receipt'
+import { receiptHeader } from '@/domain/receipt'
 import { errorMessage } from '@/core/lib/result'
 import { useT, useTErr } from '../../i18n/useT'
 

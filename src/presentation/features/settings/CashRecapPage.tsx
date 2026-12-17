@@ -6,13 +6,13 @@ import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useCashRecapStore } from '../../stores/cash-recap-store'
-import { usePrinterStore } from '../../stores/printer-store'
+import { usePrintReceipt } from '../../hooks/usePrintReceipt'
 import { container } from '@/di/container'
 import { closeShift } from '@/domain/usecases/shift'
-import type { ReceiptLine } from '@/domain/services/printer'
+import { buildCashRecap } from '@/domain/receipt'
 import { formatRupiah } from '@/core/lib/money'
-import { clock, longDate } from '@/core/lib/date'
-import { errorMessage, isAppError } from '@/core/lib/result'
+import { clock } from '@/core/lib/date'
+import { errorMessage } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 import { useBilingual, useT } from '../../i18n/useT'
 
@@ -31,7 +31,7 @@ export function CashRecapPage() {
   const device = useSessionStore((s) => s.device)
   const tenant = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
   const { cashier, shiftId, shiftOpenedAt, signOut } = useCashierStore()
-  const printer = usePrinterStore()
+  const { print: printReceipt, printing } = usePrintReceipt()
   const { entries, addEntry, removeEntry } = useCashRecapStore()
 
   const activeShift = useLiveQuery(() => (device ? c.shifts.current(device.id) : Promise.resolve(null)), [device?.id])
@@ -111,7 +111,6 @@ export function CashRecapPage() {
   // Close shift confirmation & status
   const [confirmClose, setConfirmClose] = useState(false)
   const [closing, setClosing] = useState(false)
-  const [printing, setPrinting] = useState(false)
   const [statusMsg, setStatusMsg] = useState<{ ok: boolean; text: string } | null>(null)
 
   const submitEntry = (e: React.FormEvent) => {
@@ -123,51 +122,24 @@ export function CashRecapPage() {
     setEntryOpen(false)
   }
 
-  const buildRecapReceipt = (): ReceiptLine[] => {
-    const now = new Date()
-    const sep = '--------------------------------'
-    const row = (l: string, r: string): ReceiptLine => {
-      const gap = Math.max(1, 32 - l.length - r.length)
-      return { kind: 'text', text: l + ' '.repeat(gap) + r }
-    }
-    return [
-      { kind: 'text', text: tenant, align: 'center', bold: true },
-      { kind: 'text', text: 'REKAP KAS SHIFT', align: 'center', bold: true },
-      { kind: 'text', text: `${longDate(now)} ${clock(now)}`, align: 'center' },
-      { kind: 'text', text: sep },
-      { kind: 'text', text: `Petugas: ${cashier?.name ?? '-'}` },
-      { kind: 'text', text: `Mulai  : ${shiftOpenedAt ? clock(new Date(shiftOpenedAt)) : '-'}` },
-      { kind: 'text', text: sep },
-      row('Tunai', formatRupiah(summary.cash)),
-      row('QRIS', formatRupiah(summary.qris)),
-      row('Kartu EDC', formatRupiah(summary.edc)),
-      ...(summary.ojol > 0 ? [row('Ojek Online', formatRupiah(summary.ojol))] : []),
-      row('Total Penjualan', formatRupiah(summary.totalSales)),
-      { kind: 'text', text: sep },
-      row('Modal Awal', formatRupiah(openingCash)),
-      row('+ Tunai', formatRupiah(summary.cash)),
-      ...(cashIn > 0 ? [row('+ Kas Masuk', formatRupiah(cashIn))] : []),
-      ...(cashOut > 0 ? [row('- Kas Keluar', formatRupiah(cashOut))] : []),
-      row('Seharusnya', formatRupiah(expectedCash)),
-      row('Fisik di Laci', formatRupiah(actualCash)),
-      row('Selisih', diff === 0 ? 'Rp0 (Pas)' : `${diff > 0 ? '+' : '-'}${formatRupiah(Math.abs(diff))}`),
-      { kind: 'text', text: sep },
-    ]
-  }
-
   const printRecap = async () => {
-    setPrinting(true)
     setStatusMsg(null)
-    try {
-      await printer.print(buildRecapReceipt())
-      setStatusMsg({ ok: true, text: 'Rekap kas berhasil dikirim ke printer.' })
-    } catch (e) {
-      if (!(isAppError(e) && e.code === 'PICKER_CANCELLED')) {
-        setStatusMsg({ ok: false, text: errorMessage(e) })
-      }
-    } finally {
-      setPrinting(false)
-    }
+    const res = await printReceipt(
+      buildCashRecap({
+        outletName: tenant,
+        printedAt: new Date(),
+        cashierName: cashier?.name ?? null,
+        shiftOpenedAt,
+        sales: { cash: summary.cash, qris: summary.qris, edc: summary.edc, ojol: summary.ojol, total: summary.totalSales },
+        openingCash,
+        cashIn,
+        cashOut,
+        expectedCash,
+        actualCash,
+      }),
+    )
+    if (res.status === 'ok') setStatusMsg({ ok: true, text: 'Rekap kas berhasil dikirim ke printer.' })
+    else if (res.status === 'failed') setStatusMsg({ ok: false, text: res.message })
   }
 
   const handleCloseShift = async () => {

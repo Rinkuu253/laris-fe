@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildReceipt, pairLine, receiptHeader, wrapText } from './build-receipt'
+import { buildCashRecap, buildReceipt, pairLine, ReceiptBuilder, receiptHeader, wrapText, type ReceiptLine } from '.'
 import { encodeEscPos } from '@/data/printer/escpos'
 import { defaultReceiptSettings } from '../entities/receipt-settings'
 import { defaultOutletProfile } from '../entities/outlet-profile'
@@ -41,4 +41,34 @@ describe('struk 58mm', () => {
     const decoded = new TextDecoder().decode(bytes)
     expect(decoded).toContain('TENTANG KOPI CARWASH')
   })
+
+  it('builder: judul pendek big, judul panjang tall, TOTAL tebal dan tinggi', () => {
+    const short = new ReceiptBuilder().title('Kopi Mat').build()
+    expect(short[0]).toMatchObject({ kind: 'text', text: 'KOPI MAT', big: true, bold: true, align: 'center' })
+    const long = new ReceiptBuilder().title('Tentang Kopi Carwash').build()
+    expect(long[0]).toMatchObject({ text: 'TENTANG KOPI CARWASH', tall: true, bold: true })
+    const total = new ReceiptBuilder().total('TOTAL', '50.000').build()
+    expect(total.map((l) => l.kind)).toEqual(['divider', 'pair', 'divider'])
+    expect(total[1]).toMatchObject({ bold: true, tall: true })
+  })
+
+  it('rekap kas muat 32 kolom dan selisih dihitung dari fisik - seharusnya', () => {
+    const lines = buildCashRecap({
+      outletName: 'Kopi Mat', printedAt: new Date('2026-12-17T20:00:00+07:00'), cashierName: 'Rina Kasir Dengan Nama Sangat Panjang',
+      shiftOpenedAt: '2026-12-17T08:00:00+07:00', sales: { cash: 1250000, qris: 300000, edc: 0, ojol: 85000, total: 1635000 },
+      openingCash: 200000, cashIn: 50000, cashOut: 20000, expectedCash: 1480000, actualCash: 1475000,
+    })
+    expect(fits(lines)).toBe(true)
+    const text = flat(lines)
+    expect(text).toContain('Ojek Online')
+    expect(text).toContain('Selisih')
+    expect(text).toContain('-Rp5.000')
+    expect(lines.at(-1)).toEqual({ kind: 'feed', lines: 4 })
+  })
 })
+
+const flat = (lines: ReceiptLine[]) =>
+  lines.map((l) => (l.kind === 'text' ? l.text : l.kind === 'pair' ? pairLine(l.left, l.right, 32) : '')).join('\n')
+const fits = (lines: ReceiptLine[]) =>
+  lines.every((l) => l.kind !== 'text' || l.text.length <= (l.big ? 16 : 32)) &&
+  lines.every((l) => l.kind !== 'pair' || pairLine(l.left, l.right, 32).length <= 32)

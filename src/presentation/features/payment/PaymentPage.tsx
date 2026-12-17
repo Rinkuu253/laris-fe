@@ -15,7 +15,7 @@ import { calculateTotalsWithTaxes, lineDiscount, lineTotal } from '@/domain/usec
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
 import { defaultMemberSettings } from '@/domain/entities/member'
-import { buildReceipt } from '@/domain/usecases/build-receipt'
+import { buildReceipt } from '@/domain/receipt'
 import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'

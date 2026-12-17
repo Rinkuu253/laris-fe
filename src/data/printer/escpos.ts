@@ -1,5 +1,5 @@
 import type { ReceiptLine } from '@/domain/services/printer'
-import { pairLine, wrapText } from '@/domain/usecases/build-receipt'
+import { PAPER_58, pairLine, wrapText } from '@/domain/receipt'
 
 /** Encoder ESC/POS minimal untuk printer thermal 58mm (32 kolom, font A). */
 const ESC = 0x1b
@@ -13,7 +13,7 @@ const ascii = (s: string): number[] =>
     return c < 0x80 ? c : 0x3f
   })
 
-export function encodeEscPos(lines: ReceiptLine[], cols = 32): Uint8Array {
+export function encodeEscPos(lines: ReceiptLine[], cols = PAPER_58.cols): Uint8Array {
   const out: number[] = [ESC, 0x40] // init
   const align = (a: 'left' | 'center' | 'right') => out.push(ESC, 0x61, a === 'left' ? 0 : a === 'center' ? 1 : 2)
   const bold = (on: boolean) => out.push(ESC, 0x45, on ? 1 : 0)

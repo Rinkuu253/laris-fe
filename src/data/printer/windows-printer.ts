@@ -1,6 +1,7 @@
 import type { ReceiptLine, SystemPrintMode, SystemPrinter, SystemPrinterBridge } from '@/domain/services/printer'
 import { AppError } from '@/core/lib/result'
 import { encodeEscPos } from './escpos'
+import { PAPER_58 } from '@/domain/receipt'
 
 const DEFAULT_BRIDGE_URL = 'http://127.0.0.1:9123'
 
@@ -74,7 +75,7 @@ export class WindowsPrinter implements SystemPrinterBridge {
         lines,
         // Mode ESC/POS: byte yang sama persis dengan jalur Bluetooth.
         data: this.mode === 'escpos' ? toBase64(encodeEscPos(lines)) : undefined,
-        paperWidth: '58mm',
+        paperWidth: PAPER_58.paperWidth,
         title: 'Struk Laris',
       }),
     }, 25000)

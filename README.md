@@ -36,6 +36,8 @@ Tiga cara cetak, dipilih per perangkat di **Pengaturan > Struk dan printer**:
 - **Bluetooth (ESC/POS 58mm)**: Chrome di Android atau laptop (mendukung Bluetooth Klasik SPP / USB OTG maupun Bluetooth LE).
 - **Dialog cetak browser**: cadangan untuk perangkat lain.
 
+Semua kertas cetak (struk, rekap kas, dan yang baru) disusun lewat modul `src/domain/receipt` dan dicetak lewat hook `usePrintReceipt`. Aturan 58mm, ESC/POS, dan cara menambah kertas cetak baru: [`docs/cetak-struk-58mm.md`](docs/cetak-struk-58mm.md).
+
 ## Arsitektur (clean architecture)
 
 ```
@@ -44,8 +46,9 @@ src/
   domain/          aturan bisnis, tidak tahu React/Axios/Dexie
     entities/      tipe + skema Zod (order, menu, karyawan, struk, sync, dashboard)
     repositories/  port (antarmuka) yang dipakai use case
+    receipt/       modul cetak 58mm: aturan 32 kolom, ReceiptBuilder, struk penjualan, rekap kas
     services/      port printer
-    usecases/      hitung total, keranjang, bayar, struk 32 kolom, verifikasi PIN, sinkron outbox, ringkasan dashboard
+    usecases/      hitung total, keranjang, bayar, verifikasi PIN, sinkron outbox, ringkasan dashboard
   data/            implementasi port
     api/           Axios + parse respons dengan Zod
     db/            skema Dexie, storage Zustand di IndexedDB
