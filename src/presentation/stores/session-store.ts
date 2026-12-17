@@ -14,6 +14,8 @@ interface SessionState {
   setAuth: (a: AuthSession | null) => void
   setTokens: (accessToken: string, refreshToken: string) => void
   setDevice: (d: Device, token: string) => void
+  /** Onboarding pemilik selesai. */
+  setOnboarded: (at: string) => void
   signOutOwner: () => void
   forgetDevice: () => void
 }
@@ -34,6 +36,7 @@ export const useSessionStore = create<SessionState>()(
       setAuth: (auth) => set({ auth }),
       setTokens: (accessToken, refreshToken) => set((s) => (s.auth ? { auth: { ...s.auth, accessToken, refreshToken } } : s)),
       setDevice: (device, deviceToken) => set({ device, deviceToken }),
+      setOnboarded: (onboardedAt) => set((s) => (s.auth ? { auth: { ...s.auth, tenant: { ...s.auth.tenant, onboardedAt } } } : s)),
       signOutOwner: () => set({ auth: null }),
       forgetDevice: () => set({ device: null, deviceToken: null }),
     }),

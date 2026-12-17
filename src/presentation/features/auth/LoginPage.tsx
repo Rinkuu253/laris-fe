@@ -9,27 +9,17 @@ import { loginInputSchema, registerInputSchema } from '@/domain/entities/auth'
 import { registerDeviceInputSchema } from '@/domain/entities/device'
 import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
-import { useCashierStore } from '../../stores/cashier-store'
+import { enterWorkspace } from '../../stores/workspace'
 import { env } from '@/core/config/env'
-import type { AuthSession } from '@/domain/entities/auth'
+import { needsOnboarding, type AuthSession } from '@/domain/entities/auth'
 
-const LAST_TENANT_KEY = 'laris.lastTenant'
-
-/** Simpan sesi pemilik. Bila akun kafenya berbeda dari sebelumnya, lupakan perangkat dan shift lama. */
-function applyAuth(a: AuthSession) {
-  let last: string | null = null
-  try {
-    last = localStorage.getItem(LAST_TENANT_KEY)
-    localStorage.setItem(LAST_TENANT_KEY, a.tenant.id)
-  } catch {
-    /* penyimpanan diblokir: lanjut tanpa pengecekan */
-  }
-  const session = useSessionStore.getState()
-  if (last && last !== a.tenant.id) {
-    session.forgetDevice()
-    useCashierStore.getState().signOut()
-  }
-  session.setAuth(a)
+/**
+ * Simpan sesi pemilik. Bila akun kafenya berbeda dari data yang ada di perangkat
+ * (tenant lain, atau pindah mode server/lokal), data kerja lama dikosongkan dulu.
+ */
+async function applyAuth(a: AuthSession) {
+  await enterWorkspace(useSessionStore.getState().mode, a.tenant.id)
+  useSessionStore.getState().setAuth(a)
 }
 
 type Step = 'login' | 'register' | 'device'
@@ -49,6 +39,8 @@ export function LoginPage() {
 
   const afterAuth = () => {
     const next = params.get('ke')
+    // Akun baru: siapkan PIN pemilik, profil outlet, dan perangkat lewat onboarding.
+    if (needsOnboarding(useSessionStore.getState().auth)) return navigate('/mulai', { replace: true })
     if (useSessionStore.getState().device) navigate(next ?? '/admin', { replace: true })
     else setStep('device')
   }
@@ -68,21 +60,21 @@ export function LoginPage() {
   const onLogin = login.handleSubmit((data) =>
     run(async () => {
       session.setMode('api')
-      applyAuth(await container().auth.login(data))
+      await applyAuth(await container().auth.login(data))
       afterAuth()
     }),
   )
   const onRegister = reg.handleSubmit((data) =>
     run(async () => {
       session.setMode('api')
-      applyAuth(await container().auth.register(data))
+      await applyAuth(await container().auth.register(data))
       afterAuth()
     }),
   )
   const onDemo = () =>
     run(async () => {
       session.setMode('demo')
-      applyAuth(await container().auth.login({ email: 'demo@laris.id', password: 'demo-demo' }))
+      await applyAuth(await container().auth.login({ email: 'demo@laris.id', password: 'demo-demo' }))
       afterAuth()
     })
   const onDevice = dev.handleSubmit((data) =>

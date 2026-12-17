@@ -1,6 +1,7 @@
 import { createBrowserRouter } from 'react-router-dom'
-import { HomeRedirect, RequireCashier, RequireDevice, RequireOwner } from './guards'
+import { HomeRedirect, RequireCashier, RequireDevice, RequireOnboarding, RequireOwner } from './guards'
 import { LoginPage } from '../features/auth/LoginPage'
+import { OnboardingPage } from '../features/onboarding/OnboardingPage'
 import { PinPage } from '../features/pin/PinPage'
 import { PosPage } from '../features/pos/PosPage'
 import { PaymentPage } from '../features/payment/PaymentPage'
@@ -11,6 +12,7 @@ import { NotFound } from './NotFound'
 export const router = createBrowserRouter([
   { path: '/', element: <HomeRedirect /> },
   { path: '/masuk', element: <LoginPage /> },
+  { path: '/mulai', element: <RequireOnboarding><OnboardingPage /></RequireOnboarding> },
   { path: '/legal/syarat', element: <LegalPage tab="syarat" /> },
   { path: '/legal/privasi', element: <LegalPage tab="privasi" /> },
   { path: '/pin', element: <RequireDevice><PinPage /></RequireDevice> },

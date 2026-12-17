@@ -22,6 +22,16 @@ export const pinSchema = z
   .regex(/^\d{4}$/, 'PIN harus 4 digit angka')
   .refine((p) => !weakPins.has(p), 'PIN terlalu mudah ditebak')
 
+/** Form PIN pemilik saat onboarding: nama, PIN 4 digit, dan ulangi PIN. */
+export const ownerSetupSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Nama minimal 2 huruf').max(30),
+    pin: pinSchema,
+    pinConfirm: z.string(),
+  })
+  .refine((v) => v.pin === v.pinConfirm, { path: ['pinConfirm'], message: 'PIN tidak sama' })
+export type OwnerSetupInput = { name: string; pin: string }
+
 export const employeeInputSchema = z.object({
   name: z.string().trim().min(2, 'Nama minimal 2 huruf').max(30),
   role: roleSchema.exclude(['pemilik']),

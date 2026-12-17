@@ -2,9 +2,9 @@
  * Port (antarmuka) yang dipakai use case. Implementasinya di src/data,
  * dirangkai di src/di/container.ts. Lapisan domain tidak tahu Axios atau Dexie.
  */
-import type { AuthSession, LoginInput, RegisterInput } from '../entities/auth'
+import type { AuthSession, LoginInput, OnboardingStatus, RegisterInput } from '../entities/auth'
 import type { Device, DeviceRegistration, RegisterDeviceInput } from '../entities/device'
-import type { Employee, EmployeeInput } from '../entities/employee'
+import type { Employee, EmployeeInput, OwnerSetupInput } from '../entities/employee'
 import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '../entities/menu'
 import type { Discount, DiscountInput } from '../entities/discount'
 import type { OutletProfile } from '../entities/outlet-profile'
@@ -21,6 +21,11 @@ export interface AuthRepository {
   login(input: LoginInput): Promise<AuthSession>
   register(input: RegisterInput): Promise<AuthSession>
   logout(refreshToken: string): Promise<void>
+  /** Onboarding pemilik setelah daftar (token pemilik). */
+  onboardingStatus(): Promise<OnboardingStatus>
+  /** Buat atau ganti karyawan berperan pemilik beserta PIN-nya. */
+  setOwnerPin(input: OwnerSetupInput): Promise<Employee>
+  completeOnboarding(): Promise<{ onboardedAt: string }>
 }
 
 export interface DeviceRepository {

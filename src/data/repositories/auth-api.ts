@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { http } from '../api/http'
 import { parseResponse } from '../api/parse'
-import { authSessionSchema, type AuthSession, type LoginInput, type RegisterInput } from '@/domain/entities/auth'
+import { authSessionSchema, onboardingStatusSchema, type AuthSession, type LoginInput, type RegisterInput } from '@/domain/entities/auth'
+import { employeeSchema, type OwnerSetupInput } from '@/domain/entities/employee'
 import type { AuthRepository } from '@/domain/repositories'
 
 const tokenPairSchema = z.object({ accessToken: z.string(), refreshToken: z.string() })
@@ -17,6 +18,19 @@ export class AuthApiRepository implements AuthRepository {
   }
   async logout(refreshToken: string): Promise<void> {
     await http.post('/auth/logout', { refreshToken }).catch(() => undefined)
+  }
+  async onboardingStatus() {
+    const { data } = await http.get('/onboarding')
+    return parseResponse(onboardingStatusSchema, data, 'onboarding')
+  }
+  async setOwnerPin(input: OwnerSetupInput) {
+    const { data } = await http.put('/onboarding/owner', input)
+    // Respons tanpa hash PIN; hash sampai ke perangkat lewat /sync/pull.
+    return parseResponse(employeeSchema.extend({ pinHash: z.string().default(''), pinSalt: z.string().default('') }), data, 'pemilik')
+  }
+  async completeOnboarding() {
+    const { data } = await http.post('/onboarding/complete')
+    return parseResponse(z.object({ onboardedAt: z.string() }), data, 'onboarding')
   }
 }
 

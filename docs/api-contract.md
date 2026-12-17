@@ -21,7 +21,9 @@ Status: FINAL, disepakati thread frontend dan backend 2026-11-29. Sumber kebenar
 | POST | `/auth/logout` | `{ refreshToken }` | `{ ok: true }` |
 | GET | `/auth/me` | | `{ tenant, owner }` |
 
-`AuthSession = { accessToken, refreshToken, tenant: { id, name }, owner: { id, name, email } }`
+`AuthSession = { accessToken, refreshToken, tenant: { id, name, onboardedAt }, owner: { id, name, email } }`
+
+`tenant.onboardedAt`: ISO string atau `null`. Null = akun baru yang belum menyelesaikan onboarding (lihat bagian Onboarding pemilik). Juga dikirim di `/auth/me`.
 
 ## Perangkat
 
@@ -426,3 +428,19 @@ Perangkat menambahkan sendiri order yang belum terkirim ke statistik member dari
 - `GET /orders` baris punya `memberName`. `GET /orders/:id` membawa `memberId`, `memberName`, `pointsEarned`.
 - Struk: bila ada member, dicetak `Member <nama>`, `Poin didapat +N`, dan `Total poin` (perkiraan perangkat).
 - Kode error baru: `INVALID_PHONE` (422), `MEMBER_PHONE_TAKEN` (409), `INVALID_MEMBER_SETTINGS` (422).
+
+## Onboarding pemilik (2026-12-17)
+
+Setelah `POST /auth/register`, tenant belum punya karyawan sehingga belum ada yang bisa masuk kasir dengan PIN. Frontend menampilkan onboarding selama `tenant.onboardedAt` null. Migrasi `0006_onboarding` menambah kolom `tenants.onboarded_at`; tenant lama yang sudah punya karyawan otomatis dianggap selesai.
+
+| Method | Path (token pemilik) | Body | Respons `data` |
+|---|---|---|---|
+| GET | `/onboarding` | | `{ onboardedAt, ownerEmployee: Employee \| null, progress }` |
+| PUT | `/onboarding/owner` | `{ name, pin }` | `Employee` (peran `pemilik`) |
+| POST | `/onboarding/complete` | | `{ onboardedAt }` |
+
+- `progress = { ownerPin, outletProfile, device, menu, employees }` (boolean): PIN pemilik ada, profil outlet punya alamat atau telepon, ada perangkat aktif, ada menu, ada karyawan aktif selain pemilik. Dipakai untuk melanjutkan onboarding.
+- `PUT /onboarding/owner` idempoten: membuat karyawan `pemilik` bila belum ada, selain itu mengganti nama dan PIN-nya. PIN 4 sampai 6 digit (frontend memakai 4 digit). Ikut ke perangkat lewat `/sync/pull`.
+- `POST /onboarding/complete` ditolak `422 OWNER_PIN_REQUIRED` bila belum ada PIN pemilik. Memanggil ulang mengembalikan waktu yang sama.
+- Langkah lain memakai endpoint biasa: profil outlet `PUT /settings/outlet`, perangkat `POST /devices`, menu `/categories` + `/menu-items`, karyawan `POST /employees`, metode bayar `PUT /settings/payment`.
+- Frontend: ganti akun kafe (tenant lain atau mode lain) mengosongkan data kerja lokal di perangkat (menu, karyawan, transaksi, antrean, keranjang, pajak lokal, absensi, rekap kas). Pengaturan printer, bahasa, dan tema tetap.

@@ -5,8 +5,8 @@ import { isoDate } from '@/core/lib/date'
 import { randomSaltHex, hashPin, safeEqual } from '@/core/lib/crypto'
 import { uuidv7 } from '@/core/lib/id'
 import type { AdminRepository, AuthRepository, DeviceRepository, SyncGateway } from '@/domain/repositories'
-import type { AuthSession, LoginInput, RegisterInput, Owner, Tenant } from '@/domain/entities/auth'
-import type { Employee, EmployeeInput } from '@/domain/entities/employee'
+import type { AuthSession, LoginInput, RegisterInput, Owner, Tenant, OnboardingStatus } from '@/domain/entities/auth'
+import type { Employee, EmployeeInput, OwnerSetupInput } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '@/domain/entities/menu'
 import type { Discount, DiscountInput } from '@/domain/entities/discount'
@@ -33,10 +33,17 @@ interface LocalAccount {
   owner: Owner
   pwSalt: string
   pwHash: string
+  /** Null = onboarding belum selesai. Akun lokal lama (tanpa kolom ini) dianggap selesai. */
+  onboardedAt?: string | null
 }
 
 const wait = (ms = 250) => new Promise((r) => setTimeout(r, ms))
-const toSession = (tenant: Tenant, owner: Owner): AuthSession => ({ accessToken: 'demo', refreshToken: 'demo', tenant, owner })
+const toSession = (tenant: Tenant, owner: Owner, onboardedAt?: string | null): AuthSession => ({
+  accessToken: 'demo',
+  refreshToken: 'demo',
+  tenant: onboardedAt === undefined ? tenant : { ...tenant, onboardedAt },
+  owner,
+})
 
 async function localAccount(): Promise<LocalAccount | undefined> {
   return (await db.kv.get(ACCOUNT_KEY))?.value as LocalAccount | undefined
@@ -69,7 +76,7 @@ export class DemoAuthRepository implements AuthRepository {
     const acc = await localAccount()
     if (acc && acc.owner.email === email && safeEqual(await hashPin(input.password, acc.pwSalt), acc.pwHash)) {
       await setActive('local')
-      return toSession(acc.tenant, acc.owner)
+      return toSession(acc.tenant, acc.owner, acc.onboardedAt)
     }
     throw new Error('Email atau kata sandi salah')
   }
@@ -87,12 +94,58 @@ export class DemoAuthRepository implements AuthRepository {
       owner: { id: existing?.owner.id ?? uuidv7(), name: input.ownerName.trim(), email },
       pwSalt,
       pwHash: await hashPin(input.password, pwSalt),
+      onboardedAt: existing ? existing.onboardedAt : null,
+    }
+    if (!existing) {
+      // Akun baru mulai kosong (tanpa karyawan dan menu contoh); pemilik menyiapkannya lewat onboarding.
+      await db.kv.bulkPut([
+        { key: 'localEmployees', value: [] },
+        { key: 'localCategories', value: [] },
+        { key: 'localMenu', value: [] },
+      ])
     }
     await db.kv.put({ key: ACCOUNT_KEY, value: acc })
     await setActive('local')
-    return toSession(acc.tenant, acc.owner)
+    return toSession(acc.tenant, acc.owner, acc.onboardedAt)
   }
   async logout() {}
+  async onboardingStatus(): Promise<OnboardingStatus> {
+    const acc = await activeAccount()
+    const emps = await serverEmployees()
+    const owner = emps.find((e) => e.role === 'pemilik' && e.active) ?? null
+    const profile = await serverOutlet()
+    return {
+      onboardedAt: acc ? (acc.onboardedAt === undefined ? new Date(0).toISOString() : acc.onboardedAt) : new Date(0).toISOString(),
+      ownerEmployee: owner ? { id: owner.id, name: owner.name } : null,
+      progress: {
+        ownerPin: !!owner,
+        outletProfile: !!(profile.address.trim() || profile.phone.trim()),
+        device: (await serverDevices()).length > 0,
+        menu: (await serverMenu()).some((m) => !m.deleted),
+        employees: emps.some((e) => e.role !== 'pemilik' && e.active),
+      },
+    }
+  }
+  async setOwnerPin(input: OwnerSetupInput): Promise<Employee> {
+    const list = await serverEmployees()
+    const salt = randomSaltHex()
+    const pinHash = await hashPin(input.pin, salt)
+    const current = list.find((e) => e.role === 'pemilik')
+    const owner: Employee = current
+      ? { ...current, name: input.name.trim(), pinSalt: salt, pinHash, active: true }
+      : { id: uuidv7(), name: input.name.trim(), role: 'pemilik', pinSalt: salt, pinHash, active: true }
+    await db.kv.put({ key: await empKey(), value: current ? list.map((e) => (e.id === owner.id ? owner : e)) : [...list, owner] })
+    return owner
+  }
+  async completeOnboarding() {
+    const acc = await activeAccount()
+    if (!(await serverEmployees()).some((e) => e.role === 'pemilik' && e.active)) {
+      throw new Error('Buat PIN pemilik dulu sebelum menyelesaikan persiapan')
+    }
+    const onboardedAt = acc?.onboardedAt ?? new Date().toISOString()
+    if (acc) await db.kv.put({ key: ACCOUNT_KEY, value: { ...acc, onboardedAt } })
+    return { onboardedAt }
+  }
 }
 
 const devKey = async () => ((await activeAccount()) ? 'localDevices' : 'demoDevices')
