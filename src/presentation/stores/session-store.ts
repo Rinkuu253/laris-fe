@@ -2,8 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { AuthSession } from '@/domain/entities/auth'
 import type { Device } from '@/domain/entities/device'
-import { defaultAppMode, setAppMode, type AppMode } from '@/di/container'
-import { env } from '@/core/config/env'
+import { allowedMode, defaultAppMode, setAppMode, type AppMode } from '@/di/container'
 
 interface SessionState {
   mode: AppMode
@@ -29,7 +28,7 @@ export const useSessionStore = create<SessionState>()(
       device: null,
       deviceToken: null,
       setMode: (mode) => {
-        const m = env.apiEnabled ? mode : 'demo'
+        const m = allowedMode(mode)
         setAppMode(m)
         set({ mode: m })
       },
@@ -44,7 +43,13 @@ export const useSessionStore = create<SessionState>()(
       name: 'laris.session',
       storage: createJSONStorage(() => localStorage),
       onRehydrateStorage: () => (s) => {
-        if (s) s.setMode(s.mode)
+        if (!s) return
+        // Sesi demo lama di build yang mematikan mode demo: keluar, masuk lagi dengan akun server.
+        if (s.mode === 'demo' && allowedMode('demo') !== 'demo') {
+          s.signOutOwner()
+          s.forgetDevice()
+        }
+        s.setMode(s.mode)
       },
     },
   ),

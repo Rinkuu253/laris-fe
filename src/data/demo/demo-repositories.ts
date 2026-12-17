@@ -18,6 +18,7 @@ import { defaultPaymentSettings, normalizePaymentSettings, type PaymentSettings 
 import { defaultMemberSettings, memberSettingsSchema, searchMembers, type Member, type MemberInput, type MemberOrder, type MemberSettings } from '@/domain/entities/member'
 import type { PaidOrder } from '@/domain/entities/order'
 import { MEMBER_SETTINGS_KEY } from '../repositories/member-local'
+import { env } from '@/core/config/env'
 
 /**
  * Implementasi port untuk mode lokal: semua jalan di perangkat (IndexedDB), tanpa backend.
@@ -70,6 +71,7 @@ export class DemoAuthRepository implements AuthRepository {
     await wait()
     const email = input.email.trim().toLowerCase()
     if (email === DEMO_EMAIL) {
+      if (!env.demoEnabled) throw new Error('Mode demo tidak tersedia')
       await setActive('demo')
       return toSession(demoTenant, demoOwner)
     }

@@ -59,8 +59,11 @@ const remote: Record<AppMode, Pick<Container, 'auth' | 'devices' | 'sync' | 'adm
 export const defaultAppMode: AppMode = env.apiEnabled ? 'api' : 'demo'
 
 let mode: AppMode = defaultAppMode
+/** Mode yang boleh dipakai build ini: tanpa API selalu lokal; dengan API, demo hanya bila diizinkan. */
+export const allowedMode = (m: AppMode): AppMode => (!env.apiEnabled ? 'demo' : m === 'demo' && !env.demoEnabled ? 'api' : m)
+
 export const setAppMode = (m: AppMode) => {
-  mode = env.apiEnabled ? m : 'demo'
+  mode = allowedMode(m)
 }
 export const getAppMode = () => mode
 

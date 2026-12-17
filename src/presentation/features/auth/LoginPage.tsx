@@ -126,9 +126,11 @@ export function LoginPage() {
                   Masuk
                 </Button>
               </form>
-              <Button variant="soft" block onClick={onDemo} disabled={busy}>
-                {env.apiEnabled ? 'Coba mode demo tanpa server' : 'Coba dengan data contoh'}
-              </Button>
+              {env.demoEnabled && (
+                <Button variant="soft" block onClick={onDemo} disabled={busy}>
+                  {env.apiEnabled ? 'Coba mode demo tanpa server' : 'Coba dengan data contoh'}
+                </Button>
+              )}
               {!env.apiEnabled && <LocalNote />}
               <p className="m-0 text-center text-xs text-ink-muted lg:text-sm">
                 Belum punya akun?{' '}

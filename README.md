@@ -26,7 +26,7 @@ npm run build             # build produksi + service worker
 npm run preview           # coba PWA hasil build
 ```
 
-Belum ada backend? Di layar masuk pilih **Coba mode demo tanpa server**. Semua data contoh tersimpan di perangkat. PIN demo tampil di layar PIN.
+Mode demo (data contoh di perangkat, PIN demo tampil di layar PIN) mati secara bawaan. Nyalakan dengan `VITE_ENABLE_DEMO=true`, lalu pilih **Coba mode demo tanpa server** di layar masuk.
 
 ## Cetak struk
 

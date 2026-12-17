@@ -55,6 +55,8 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
+    // Tes memakai akun demo; build produksi mematikannya (VITE_ENABLE_DEMO kosong).
+    env: { VITE_ENABLE_DEMO: 'true' },
     include: ['src/**/*.test.ts'],
     setupFiles: ['src/test/setup.ts'],
   },
