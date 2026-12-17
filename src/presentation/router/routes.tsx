@@ -29,6 +29,7 @@ export const router = createBrowserRouter([
       { path: 'laporan/produk', lazy: () => import('../features/reports/ProductSalesReportPage').then((m) => ({ Component: m.ProductSalesReportPage })) },
       { path: 'laporan/pajak', lazy: () => import('../features/reports/TaxReportPage').then((m) => ({ Component: m.TaxReportPage })) },
       { path: 'laporan/pegawai', lazy: () => import('../features/reports/EmployeeReportPage').then((m) => ({ Component: m.EmployeeReportPage })) },
+      { path: 'transaksi', lazy: () => import('../features/reports/TransactionsPage').then((m) => ({ Component: m.TransactionsPage })) },
       { path: 'laporan/absensi', lazy: () => import('../features/reports/AttendanceReportPage').then((m) => ({ Component: m.AttendanceReportPage })) },
       { path: 'menu', lazy: () => import('../features/settings/MenuPage').then((m) => ({ Component: m.MenuPage })) },
       { path: 'addon', lazy: () => import('../features/settings/AddonsPage').then((m) => ({ Component: m.AddonsPage })) },

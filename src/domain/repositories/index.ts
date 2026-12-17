@@ -16,6 +16,7 @@ import type { OutboxEntry, PullResult, PushResult } from '../entities/sync'
 import type { DashboardSummary } from '../entities/dashboard'
 import type { DiningTable, TableInput } from '../entities/table'
 import type { PaymentSettings } from '../entities/payment-settings'
+import type { TransactionDetail, TransactionPage } from '../entities/transaction'
 import type { Member, MemberDetail, MemberInput, MemberSettings } from '../entities/member'
 
 export interface AuthRepository {
@@ -85,6 +86,8 @@ export interface OrderRepository {
   byShift(shiftId: string): Promise<PaidOrder[]>
   nextSequence(deviceCode: string, date: string): Promise<number>
   markSynced(orderIds: string[]): Promise<void>
+  /** Tandai order lokal batal (void dari area kelola atau perangkat lain). */
+  markVoided(voids: { orderId: string; voidedAt: string; reason: string }[]): Promise<void>
 }
 
 export interface ShiftRepository {
@@ -109,6 +112,11 @@ export interface SyncGateway {
 
 export interface AdminRepository {
   dashboard(from: string, to: string): Promise<DashboardSummary>
+  /** Transaksi di server per hari bisnis (YYYY-MM-DD), terbaru dulu. */
+  transactions(from: string, to: string, page: number): Promise<TransactionPage>
+  transactionDetail(id: string): Promise<TransactionDetail>
+  /** Void: alasan wajib, approvedBy = karyawan pemilik/supervisor yang masuk area kelola dengan PIN. */
+  voidTransaction(id: string, input: { reason: string; approvedBy: string }): Promise<TransactionDetail>
   employees(): Promise<Employee[]>
   createEmployee(input: EmployeeInput): Promise<Employee>
   updateEmployee(id: string, patch: Partial<EmployeeInput> & { active?: boolean }): Promise<Employee>

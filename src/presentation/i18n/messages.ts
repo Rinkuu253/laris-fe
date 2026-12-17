@@ -13,6 +13,7 @@ const id = {
   'nav.repTax': 'Laporan Pajak',
   'nav.repEmployee': 'Laporan Pegawai',
   'nav.repAttendance': 'Laporan Absensi',
+  'nav.transactions': 'Transaksi dan void',
   'nav.tax': 'Pajak',
   'nav.menu': 'Menu',
   'nav.employees': 'Karyawan dan PIN',
@@ -512,6 +513,7 @@ const en: Record<MessageKey, string> = {
   'nav.repTax': 'Tax Report',
   'nav.repEmployee': 'Staff Report',
   'nav.repAttendance': 'Attendance Report',
+  'nav.transactions': 'Transactions and voids',
   'nav.tax': 'Taxes',
   'nav.menu': 'Menu',
   'nav.employees': 'Staff and PINs',
@@ -1001,6 +1003,9 @@ export const messages = { id, en }
  * Pesan yang tidak ada di sini tampil apa adanya.
  */
 export const enErrors: Record<string, string> = {
+  'Batal dan refund hanya boleh disetujui pemilik atau supervisor aktif': 'Voids and refunds can only be approved by an active owner or supervisor',
+  'Order sudah dibatalkan': 'This transaction is already voided',
+  'Alasan minimal 3 huruf': 'Reason must be at least 3 characters',
   'Satu akun maksimal 5 karyawan aktif. Nonaktifkan salah satu dulu.': 'One account can have at most 5 active staff. Deactivate someone first.',
   'Akun ini sudah dipakai di 5 perangkat. Cabut salah satu perangkat lama dulu.': 'This account is already used on 5 devices. Revoke an old device first.',
   'PIN tidak sama': 'PINs do not match',

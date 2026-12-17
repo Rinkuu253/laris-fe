@@ -1,5 +1,5 @@
 import { db } from '../db/database'
-import type { PaidOrder } from '@/domain/entities/order'
+import { isCountable, type PaidOrder } from '@/domain/entities/order'
 import type { OutboxEntry } from '@/domain/entities/sync'
 import type { OrderRepository } from '@/domain/repositories'
 
@@ -23,11 +23,20 @@ export class OrderLocalRepository implements OrderRepository {
   async recent(limit: number) {
     return db.orders.orderBy('paidAt').reverse().limit(limit).toArray()
   }
+  /** Untuk laporan dan dashboard lokal: order batal (void) tidak ikut. */
   async all() {
-    return db.orders.orderBy('paidAt').reverse().toArray()
+    return (await db.orders.orderBy('paidAt').reverse().toArray()).filter(isCountable)
   }
+  /** Untuk rekap kas: order batal tidak ikut. */
   async byShift(shiftId: string) {
-    return db.orders.where('shiftId').equals(shiftId).toArray()
+    return (await db.orders.where('shiftId').equals(shiftId).toArray()).filter(isCountable)
+  }
+  /** Tandai order lokal batal (hasil /sync/pull voidedOrders, atau void dari area kelola). */
+  async markVoided(voids: { orderId: string; voidedAt: string; reason: string }[]) {
+    if (voids.length === 0) return
+    await db.transaction('rw', db.orders, async () => {
+      for (const v of voids) await db.orders.update(v.orderId, { voidedAt: v.voidedAt, voidReason: v.reason })
+    })
   }
   async nextSequence(deviceCode: string, date: string) {
     const key = `${deviceCode}:${date}`

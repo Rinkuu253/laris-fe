@@ -100,7 +100,18 @@ export interface PaidOrder extends Totals {
   createdAt: string
   paidAt: string
   syncStatus: SyncStatus
+  /** Pesanan tersimpan asal order ini (opsional). Server menandai bila terbayar dua kali. */
+  savedOrderId?: string | null
+  /** Diisi saat order dibatalkan (void) dari area kelola; order batal tidak dihitung di laporan lokal. */
+  voidedAt?: string | null
+  voidReason?: string | null
+  /** Mode lokal saja: siapa yang membatalkan (di server tercatat di order_events). */
+  voidedBy?: string | null
+  voidedByName?: string | null
 }
+
+/** Order yang masih dihitung di omzet dan laporan (belum dibatalkan). */
+export const isCountable = (o: Pick<PaidOrder, 'voidedAt'>) => !o.voidedAt
 
 /** Validasi isian item custom / add-on custom / ubah harga di kasir. */
 export const customItemInputSchema = z.object({

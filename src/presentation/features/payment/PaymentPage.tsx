@@ -121,6 +121,7 @@ export function PaymentPage() {
         shiftId,
         employee: cashier,
         startedAt: cart.startedAt ?? new Date().toISOString(),
+        savedOrderId: cart.savedOrderId,
       })
       setPaid(order)
       cart.clear()

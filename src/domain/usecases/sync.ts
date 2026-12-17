@@ -46,5 +46,7 @@ export async function pushOutbox(deps: SyncDeps, now = Date.now()): Promise<{ se
 export async function pullCatalog(deps: SyncDeps, since: string | null): Promise<string> {
   const result = await deps.gateway.pull(since)
   await deps.catalog.applyPull(result)
+  // Order batal (void) tidak dihitung lagi di laporan, dashboard, dan rekap kas lokal.
+  await deps.orders.markVoided(result.voidedOrders ?? [])
   return result.cursor
 }

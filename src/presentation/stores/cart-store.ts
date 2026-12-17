@@ -18,6 +18,8 @@ interface CartState {
   orderDiscount: AppliedDiscount | null
   /** Member pelanggan (opsional). */
   member: OrderMember | null
+  /** Pesanan tersimpan asal keranjang ini (bila dimuat dari Simpan pesanan); ikut ke order.paid. */
+  savedOrderId: string | null
   /** Pasang/lepas member. Saat dilepas, diskon khusus member (id di `memberOnly`) ikut dilepas. */
   setMember: (m: OrderMember | null, memberOnly?: Set<string>) => void
   addMenuItem: (item: MenuItem) => void
@@ -40,6 +42,7 @@ interface CartState {
     table: string | null
     orderDiscount: AppliedDiscount | null
     member: OrderMember | null
+    savedOrderId?: string | null
   }) => void
   changeQty: (lineId: string, delta: number) => void
   setUnitPrice: (lineId: string, price: number) => void
@@ -65,6 +68,7 @@ export const useCartStore = create<CartState>()(
       startedAt: null,
       orderDiscount: null,
       member: null,
+      savedOrderId: null,
       setMember: (member, memberOnly) =>
         set((s) => {
           if (member || !memberOnly?.size) return { member }
@@ -93,6 +97,7 @@ export const useCartStore = create<CartState>()(
           table: draft.table,
           orderDiscount: draft.orderDiscount,
           member: draft.member,
+          savedOrderId: draft.savedOrderId ?? null,
           startedAt: toLocalIso(),
         }),
       changeQty: (id, d) => set((s) => ({ lines: cart.changeQty(s.lines, id, d) })),
@@ -104,7 +109,7 @@ export const useCartStore = create<CartState>()(
       setOrderType: (orderType, menu) =>
         set((s) => ({ orderType, channel: orderType === 'online' ? s.channel : null, table: orderType === 'dine_in' ? s.table : null, lines: cart.repriceForOrderType(s.lines, menu, orderType) })),
       setTable: (table) => set({ table }),
-      clear: () => set({ lines: [], table: null, startedAt: null, orderType: 'dine_in', channel: null, orderDiscount: null, member: null }),
+      clear: () => set({ lines: [], table: null, startedAt: null, orderType: 'dine_in', channel: null, orderDiscount: null, member: null, savedOrderId: null }),
     }),
     { name: 'laris.cart', storage: createJSONStorage(() => indexedDbStorage) },
   ),

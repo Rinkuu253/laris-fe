@@ -65,6 +65,7 @@ const supervisorAllowed = new Set([
   '/admin/laporan/pajak',
   '/admin/laporan/pegawai',
   '/admin/laporan/absensi',
+  '/admin/transaksi',
   '/admin/menu',
   '/admin/addon',
   '/admin/diskon',

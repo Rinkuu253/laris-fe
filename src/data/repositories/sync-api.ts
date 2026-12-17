@@ -31,6 +31,7 @@ const pullSchema = z.object({
   // Member (backend migrasi 0004).
   members: z.array(memberSchema).default([]),
   memberSettings: memberSettingsSchema.default(defaultMemberSettings),
+  voidedOrders: z.array(z.object({ orderId: z.string(), voidedAt: z.string(), reason: z.string() })).default([]),
 })
 
 const pushSchema = z.object({

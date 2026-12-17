@@ -38,6 +38,7 @@ export const ownerNavTree: OwnerNavNode[] = [
       { to: '/admin/laporan/pajak', label: 'nav.repTax' },
       { to: '/admin/laporan/pegawai', label: 'nav.repEmployee' },
       { to: '/admin/laporan/absensi', label: 'nav.repAttendance' },
+      { to: '/admin/transaksi', label: 'nav.transactions' },
     ],
   },
   {

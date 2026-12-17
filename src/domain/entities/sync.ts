@@ -45,4 +45,6 @@ export interface PullResult {
   discounts: Discount[]
   members: Member[]
   memberSettings: MemberSettings
+  /** Order yang dibatalkan sejak cursor (dari area kelola atau perangkat lain). */
+  voidedOrders?: { orderId: string; voidedAt: string; reason: string }[]
 }

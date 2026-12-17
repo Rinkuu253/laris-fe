@@ -223,6 +223,7 @@ export function PosPage() {
       table: order.table,
       orderDiscount: order.orderDiscount,
       member: order.member,
+      savedOrderId: order.id,
     })
     savedStore.remove(order.id)
     setSavedListOpen(false)

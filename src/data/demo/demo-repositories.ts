@@ -18,6 +18,8 @@ import type { DiningTable, TableInput } from '@/domain/entities/table'
 import { defaultPaymentSettings, normalizePaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
 import { defaultMemberSettings, memberSettingsSchema, searchMembers, type Member, type MemberInput, type MemberOrder, type MemberSettings } from '@/domain/entities/member'
 import type { PaidOrder } from '@/domain/entities/order'
+import type { OrderEvent, TransactionDetail, TransactionRow } from '@/domain/entities/transaction'
+import { lineTotal } from '@/domain/usecases/calculate-totals'
 import { MEMBER_SETTINGS_KEY } from '../repositories/member-local'
 import { env } from '@/core/config/env'
 
@@ -289,7 +291,8 @@ async function seedDemoMembers() {
   await db.kv.put({ key: DEMO_MEMBERS_SEEDED, value: true })
 }
 function memberStats(m: Member, orders: PaidOrder[]): Member {
-  const mine = orders.filter((o) => o.member?.id === m.id)
+  // Order batal (void) tidak menambah poin maupun kunjungan.
+  const mine = orders.filter((o) => o.member?.id === m.id && !o.voidedAt)
   return {
     ...m,
     points: mine.reduce((s, o) => s + (o.pointsEarned ?? 0), 0),
@@ -340,9 +343,65 @@ export class DemoSyncGateway implements SyncGateway {
   }
 }
 
+/** Transaksi lokal dalam bentuk respons GET /orders/:id (mode lokal/demo). */
+function toTransactionDetail(o: PaidOrder): TransactionDetail {
+  const events: OrderEvent[] = o.voidedAt
+    ? [{ id: `void-${o.id}`, type: 'void', amount: o.total, reason: o.voidReason ?? '', approvedBy: o.voidedBy ?? null, approvedByName: o.voidedByName ?? null, source: 'dashboard', createdAt: o.voidedAt }]
+    : []
+  return {
+    order: {
+      id: o.id,
+      number: o.number,
+      status: o.voidedAt ? 'voided' : 'paid',
+      total: o.total,
+      subtotal: o.subtotal,
+      discount: o.discount,
+      serviceCharge: o.serviceCharge,
+      tax: o.tax,
+      rounding: o.rounding,
+      orderType: o.orderType,
+      table: o.table,
+      memberName: o.member?.name ?? null,
+      deviceCode: o.number.split('-')[0] ?? '',
+      employeeName: o.employeeName,
+      flags: [],
+      paidAt: o.paidAt,
+    },
+    items: o.lines.map((l) => ({ id: l.id, name: l.name, qty: l.qty, lineTotal: lineTotal(l), note: l.note })),
+    payments: o.payments.map((p) => ({ id: p.id, method: p.method, amount: p.amount, reference: p.reference })),
+    events,
+  }
+}
+
 export class DemoAdminRepository implements AdminRepository {
+  async transactions(from: string, to: string, page: number) {
+    const all = (await db.orders.orderBy('paidAt').reverse().toArray()).filter((o) => {
+      const d = isoDate(new Date(o.paidAt))
+      return d >= from && d <= to
+    })
+    const limit = 100
+    const items: TransactionRow[] = all.slice((page - 1) * limit, page * limit).map((o) => {
+      const d = toTransactionDetail(o).order
+      return { id: o.id, number: o.number, deviceCode: d.deviceCode, employeeName: o.employeeName, orderType: o.orderType, table: o.table, memberName: d.memberName, total: o.total, status: d.status, flags: [], paidAt: o.paidAt }
+    })
+    return { items, page, limit, total: all.length }
+  }
+  async transactionDetail(id: string) {
+    const o = await db.orders.get(id)
+    if (!o) throw new Error('Transaksi tidak ditemukan')
+    return toTransactionDetail(o)
+  }
+  async voidTransaction(id: string, input: { reason: string; approvedBy: string }) {
+    const o = await db.orders.get(id)
+    if (!o) throw new Error('Transaksi tidak ditemukan')
+    if (o.voidedAt) throw new Error('Order sudah dibatalkan')
+    const approver = (await serverEmployees()).find((e) => e.id === input.approvedBy)
+    if (!approver || !approver.active || approver.role === 'kasir') throw new Error('Batal dan refund hanya boleh disetujui pemilik atau supervisor aktif')
+    await db.orders.update(id, { voidedAt: new Date().toISOString(), voidReason: input.reason, voidedBy: approver.id, voidedByName: approver.name })
+    return toTransactionDetail((await db.orders.get(id))!)
+  }
   async dashboard(from: string, to: string) {
-    const orders = await db.orders.toArray()
+    const orders = (await db.orders.toArray()).filter((o) => !o.voidedAt)
     const span = (new Date(to).getTime() - new Date(from).getTime()) / 86_400_000 + 1
     const prevTo = new Date(new Date(from).getTime() - 86_400_000)
     const prevFrom = new Date(prevTo.getTime() - (span - 1) * 86_400_000)
@@ -560,7 +619,7 @@ export class DemoAdminRepository implements AdminRepository {
         total: o.total,
         pointsEarned: o.pointsEarned ?? 0,
         itemCount: o.lines.reduce((s, l) => s + l.qty, 0),
-        voided: false,
+        voided: !!o.voidedAt,
         refunded: 0,
       }))
     return { member, orders }

@@ -8,6 +8,7 @@ const adminEmployeeSchema = employeeSchema.extend({ pinHash: employeeSchema.shap
 import { receiptSettingsSchema, type ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { DashboardSummary } from '@/domain/entities/dashboard'
 import type { AdminRepository } from '@/domain/repositories'
+import { transactionDetailSchema, transactionPageSchema } from '@/domain/entities/transaction'
 import { diningTableSchema, type TableInput } from '@/domain/entities/table'
 import { paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
 import { AppError, isAppError } from '@/core/lib/result'
@@ -58,6 +59,18 @@ export class AdminApiRepository implements AdminRepository {
   async dashboard(from: string, to: string): Promise<DashboardSummary> {
     const { data } = await http.get('/dashboard/summary', { params: { from, to } })
     return parseResponse(summarySchema, data, 'dashboard')
+  }
+  async transactions(from: string, to: string, page: number) {
+    const { data } = await http.get('/orders', { params: { from, to, page, limit: 100 } })
+    return parseResponse(transactionPageSchema, data, 'transaksi')
+  }
+  async transactionDetail(id: string) {
+    const { data } = await http.get(`/orders/${id}`)
+    return parseResponse(transactionDetailSchema, data, 'detail transaksi')
+  }
+  async voidTransaction(id: string, input: { reason: string; approvedBy: string }) {
+    const { data } = await http.post(`/orders/${id}/void`, input)
+    return parseResponse(transactionDetailSchema, data, 'batal transaksi')
   }
   async employees() {
     const { data } = await http.get('/employees')

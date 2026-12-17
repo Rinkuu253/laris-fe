@@ -34,6 +34,8 @@ export interface PayOrderInput {
   shiftId: string
   employee: { id: string; name: string }
   startedAt: string
+  /** Pesanan tersimpan yang dibayar lewat order ini (opsional). */
+  savedOrderId?: string | null
 }
 
 /**
@@ -74,6 +76,7 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
     // Diskon yang potongannya 0 (mis. pesanan berubah jadi gratis) tidak dicatat.
     orderDiscount: totals.discount > 0 ? orderDiscount : null,
     member: input.member ?? null,
+    savedOrderId: input.savedOrderId ?? null,
     pointsEarned: input.member && input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0,
     memberPointsTotal: input.member && input.memberPointsBefore !== undefined ? input.memberPointsBefore + (input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0) : undefined,
     taxBreakdown,
@@ -126,6 +129,7 @@ export function toPaidPayload(o: PaidOrder) {
       memberId: o.member?.id ?? null,
       memberName: o.member?.name ?? null,
       pointsEarned: o.member ? (o.pointsEarned ?? 0) : 0,
+      savedOrderId: o.savedOrderId ?? null,
       serviceCharge: o.serviceCharge,
       tax: o.tax,
       rounding: o.rounding,
