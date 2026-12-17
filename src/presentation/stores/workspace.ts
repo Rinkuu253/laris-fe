@@ -1,6 +1,6 @@
 import { clearWorkingData, currentWorkspace, pendingOutboxCount, setCurrentWorkspace, workspaceId } from '@/data/db/workspace'
 import { AppError } from '@/core/lib/result'
-import type { AppMode } from '@/di/container'
+import { container, type AppMode } from '@/di/container'
 import { useCartStore } from './cart-store'
 import { useCashierStore } from './cashier-store'
 import { useSavedOrdersStore } from './saved-orders-store'
@@ -56,4 +56,22 @@ function resetAccountStores(opts: { keepDevice: boolean; keepTransactions: boole
   }
   if (!opts.keepDevice) useSessionStore.getState().forgetDevice()
   useSyncStore.setState({ pending: 0, failed: 0, oldestPendingAt: null, lastSyncAt: null, lastError: null })
+}
+
+/**
+ * Samakan status onboarding sesi dengan server. Sesi yang tersimpan sebelum ada onboarding
+ * tidak membawa `onboardedAt`, jadi akun lama tanpa PIN pemilik bisa tertahan di layar PIN.
+ * Mengembalikan true bila akun masih perlu onboarding. Gagal (offline) = sesi tidak diubah.
+ */
+export async function refreshOnboardingStatus(): Promise<boolean | null> {
+  const s = useSessionStore.getState()
+  if (!s.auth) return null
+  try {
+    const st = await container().auth.onboardingStatus()
+    const cur = useSessionStore.getState().auth
+    if (cur) useSessionStore.getState().setAuth({ ...cur, tenant: { ...cur.tenant, onboardedAt: st.onboardedAt } })
+    return st.onboardedAt === null
+  } catch {
+    return null
+  }
 }

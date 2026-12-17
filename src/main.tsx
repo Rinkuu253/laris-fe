@@ -6,7 +6,7 @@ import { setTokenProvider } from './data/api/http'
 import { refreshTokens } from './data/repositories/auth-api'
 import { requestPersistentStorage } from './data/db/database'
 import { useSessionStore } from './presentation/stores/session-store'
-import { enterWorkspace } from './presentation/stores/workspace'
+import { enterWorkspace, refreshOnboardingStatus } from './presentation/stores/workspace'
 
 // Sambungkan token dari store ke Axios tanpa membuat lapisan data bergantung pada UI.
 setTokenProvider({
@@ -30,10 +30,12 @@ async function boot() {
   if (auth) await enterWorkspace(mode, auth.tenant.id).catch(() => undefined)
 }
 
-void boot().finally(() =>
+void boot().finally(() => {
   createRoot(document.getElementById('root')!).render(
     <StrictMode>
       <App />
     </StrictMode>,
-  ),
-)
+  )
+  // Tanpa menunggu jaringan: bila akun ternyata belum onboarding, guard mengarahkan ke /mulai.
+  void refreshOnboardingStatus()
+})

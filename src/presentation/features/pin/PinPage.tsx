@@ -15,6 +15,8 @@ import { clock, longDate } from '@/core/lib/date'
 import { cn } from '@/core/lib/cn'
 import { demoPinHint } from '@/data/demo/seed'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
+import { refreshOnboardingStatus } from '../../stores/workspace'
+import { Button } from '../../components/ui'
 
 /** Login karyawan dengan PIN 4 digit, dicek di perangkat (offline). */
 export function PinPage() {
@@ -139,7 +141,7 @@ export function PinPage() {
             )}
           </div>
           {employees.length === 0 ? (
-            <Card className="p-4 text-xs text-ink-muted lg:text-sm">Belum ada data karyawan di perangkat ini. Sambungkan ke internet agar data tersinkron.</Card>
+            <NoEmployees canSetup={!!auth} />
           ) : (
             <div className="scroll-touch grid max-h-[260px] grid-cols-2 gap-2.5 overflow-y-auto pr-0.5 lg:max-h-none lg:gap-3">
               {employees.map((e) => (
@@ -221,5 +223,32 @@ function StaffButton({ e, on, hint, onClick }: { e: Employee; on: boolean; hint?
         </span>
       </span>
     </button>
+  )
+}
+
+/** Belum ada karyawan: akun baru (atau akun lama tanpa PIN pemilik) diarahkan ke onboarding. */
+function NoEmployees({ canSetup }: { canSetup: boolean }) {
+  const navigate = useNavigate()
+  const [busy, setBusy] = useState(false)
+  const [msg, setMsg] = useState<string | null>(null)
+  const setup = async () => {
+    setBusy(true)
+    setMsg(null)
+    const need = await refreshOnboardingStatus()
+    setBusy(false)
+    if (need) navigate('/mulai', { replace: true })
+    else if (need === null) setMsg('Tidak tersambung ke server. Periksa internet lalu coba lagi.')
+    else setMsg('Akun ini sudah selesai disiapkan. Tambah karyawan dan PIN di Dashboard > Karyawan dari perangkat yang sudah masuk, atau tunggu sinkron.')
+  }
+  return (
+    <Card className="flex flex-col gap-3 p-4 text-xs text-ink-muted lg:text-sm">
+      <span>Belum ada karyawan di perangkat ini. Bila akun kafe ini baru, buat PIN pemilik dulu.</span>
+      {canSetup && (
+        <Button size="lg" className="self-start" loading={busy} onClick={setup}>
+          Buat PIN pemilik
+        </Button>
+      )}
+      {msg && <span className="font-semibold text-danger">{msg}</span>}
+    </Card>
   )
 }
