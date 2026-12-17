@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Logo } from '../../components/brand/Logo'
 import { Button, Icon, InsetCard, MoneyField, Segmented, Switch, TextAreaField, TextField } from '../../components/ui'
 import { ErrorBox } from '../auth/LoginPage'
+import { ReceiptPreview } from '../receipt/ReceiptPreview'
+import { receiptHeader } from '@/domain/receipt'
 import { useZodForm } from '../../hooks/useZodForm'
 import { useSessionStore } from '../../stores/session-store'
 import { useSyncStore } from '../../stores/sync-store'
@@ -63,52 +65,64 @@ export function OnboardingPage() {
   const current = STEPS[step]!
 
   return (
-    <div className="grid min-h-dvh grid-cols-1 bg-page md:h-dvh md:grid-cols-12 md:overflow-hidden">
-      <aside className="flex min-w-0 flex-col gap-5 bg-brand-surface p-5 text-on-brand-surface md:col-span-4 md:justify-between md:p-8 lg:p-10">
+    <div className="flex min-h-dvh flex-col bg-page lg:h-dvh lg:flex-row lg:overflow-hidden">
+      <aside className="flex min-w-0 flex-none flex-col gap-5 bg-brand-surface p-5 text-on-brand-surface md:p-8 lg:w-[320px] lg:justify-between xl:w-[360px] xl:p-10">
         <div className="flex items-center justify-between gap-3">
           <Logo tone="dark" size={28} />
           <LangSwitch />
         </div>
         <div className="flex flex-col gap-2 lg:gap-3">
-          <h1 className="m-0 text-xl leading-tight font-extrabold tracking-tight lg:text-[30px]">{t('ob.hello', { name: auth?.owner.name ?? '' })}</h1>
+          <h1 className="m-0 text-xl leading-tight font-extrabold tracking-tight lg:text-[28px]">{t('ob.hello', { name: auth?.owner.name ?? '' })}</h1>
           <p className="m-0 text-xs leading-relaxed text-on-brand-surface-muted lg:text-sm">{t('ob.intro', { cafe: auth?.tenant.name ?? '' })}</p>
         </div>
-        <ol className="m-0 hidden list-none flex-col gap-1 p-0 md:flex">
+        <ol className="m-0 hidden list-none flex-col gap-1 p-0 lg:flex">
           {STEPS.map((s, i) => {
             const done = i < step
             const on = i === step
             return (
-              <li key={s.id} className={cn('flex items-start gap-3 rounded-control p-2.5', on && 'bg-white/10')}>
-                <span
+              <li key={s.id}>
+                <button
+                  type="button"
+                  disabled={i > step}
+                  onClick={() => setStep(i)}
                   className={cn(
-                    'grid size-7 flex-none place-items-center rounded-full text-xs font-extrabold',
-                    done ? 'bg-brand text-white' : on ? 'bg-white text-brand' : 'border border-white/30 text-on-brand-surface-muted',
+                    'flex w-full items-start gap-3 rounded-control border-0 bg-transparent p-3 text-left text-on-brand-surface',
+                    on && 'bg-white/10',
+                    i < step && 'cursor-pointer active:bg-white/15',
+                    i > step && 'cursor-default',
                   )}
                 >
-                  {done ? <Icon name="check" size={14} /> : i + 1}
-                </span>
-                <span className="flex flex-col">
-                  <span className={cn('text-sm font-bold', !on && !done && 'text-on-brand-surface-muted')}>{t(s.title)}</span>
-                  <span className="text-xs text-on-brand-surface-muted">{t(s.hint)}</span>
-                </span>
+                  <span
+                    className={cn(
+                      'grid size-8 flex-none place-items-center rounded-full text-sm font-extrabold',
+                      done ? 'bg-brand text-white' : on ? 'bg-white text-brand' : 'border border-white/30 text-on-brand-surface-muted',
+                    )}
+                  >
+                    {done ? <Icon name="check" size={16} /> : i + 1}
+                  </span>
+                  <span className="flex flex-col gap-0.5">
+                    <span className={cn('text-[15px] font-bold', !on && !done && 'text-on-brand-surface-muted')}>{t(s.title)}</span>
+                    <span className="text-[13px] text-on-brand-surface-muted">{t(s.hint)}</span>
+                  </span>
+                </button>
               </li>
             )
           })}
         </ol>
-        <div className="flex gap-1.5 md:hidden" aria-hidden="true">
+        <div className="flex gap-1.5 lg:hidden" aria-hidden="true">
           {STEPS.map((s, i) => (
             <span key={s.id} className={cn('h-1.5 flex-1 rounded-full', i <= step ? 'bg-white' : 'bg-white/25')} />
           ))}
         </div>
       </aside>
 
-      <main className="scroll-touch flex min-w-0 justify-center p-4 md:col-span-8 md:items-start md:overflow-y-auto lg:p-10">
-        <div className="flex w-full max-w-[560px] flex-col gap-4 rounded-dialog border border-line bg-card p-5 lg:gap-5 lg:p-8">
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[13px] font-semibold text-brand">{t('ob.stepOf', { n: step + 1, total: STEPS.length })}</span>
-            <h2 className="m-0 text-[24px] font-extrabold tracking-tight lg:text-[26px]">{t(`${current.title}.title` as MessageKey)}</h2>
-            <p className="m-0 text-sm leading-normal text-ink-muted">{t(`${current.title}.sub` as MessageKey)}</p>
-          </div>
+      <main className="scroll-touch min-w-0 flex-1 lg:overflow-y-auto">
+        <div className="mx-auto flex w-full max-w-[1120px] flex-col gap-5 p-4 md:p-8 lg:gap-7 xl:p-12">
+          <header className="flex flex-col gap-1.5">
+            <span className="text-[13px] font-semibold text-brand lg:text-sm">{t('ob.stepOf', { n: step + 1, total: STEPS.length })}</span>
+            <h2 className="m-0 text-[24px] font-extrabold tracking-tight lg:text-[32px]">{t(`${current.title}.title` as MessageKey)}</h2>
+            <p className="m-0 max-w-[680px] text-sm leading-normal text-ink-muted lg:text-base">{t(`${current.title}.sub` as MessageKey)}</p>
+          </header>
           {loadError ? (
             <ErrorBox text={loadError} />
           ) : !status ? (
@@ -119,7 +133,11 @@ export function OnboardingPage() {
             <OwnerStep
               status={status}
               onDone={(e) => {
-                setStatus({ ...status, ownerEmployee: { id: e.id, name: e.name }, progress: { ...status.progress, ownerPin: true } })
+                setStatus({
+                  ...status,
+                  ownerEmployee: { id: e.id, name: e.name },
+                  progress: { ...status.progress, ownerPin: true },
+                })
                 next()
               }}
             />
@@ -133,6 +151,34 @@ export function OnboardingPage() {
         </div>
       </main>
     </div>
+  )
+}
+
+/** Tata letak langkah untuk layar lebar: formulir di kiri, penjelasan atau pratinjau di kanan. */
+function StepLayout({ children, side }: { children: ReactNode; side: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-6 2xl:grid-cols-[minmax(0,1fr)_400px]">
+      <div className="rounded-card border border-line bg-card p-5 lg:p-8">{children}</div>
+      <aside className="flex flex-col gap-4 rounded-card border border-line bg-card p-5 lg:p-6">{side}</aside>
+    </div>
+  )
+}
+
+function Tips({ title, items }: { title: string; items: Array<{ icon: Parameters<typeof Icon>[0]['name']; text: string }> }) {
+  return (
+    <>
+      <h3 className="m-0 text-base font-extrabold">{title}</h3>
+      <ul className="m-0 flex list-none flex-col gap-3 p-0">
+        {items.map((it) => (
+          <li key={it.text} className="flex items-start gap-3 text-sm leading-normal text-ink-soft">
+            <span className="grid size-8 flex-none place-items-center rounded-control bg-brand-soft text-brand">
+              <Icon name={it.icon} size={16} />
+            </span>
+            <span className="pt-1">{it.text}</span>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 
@@ -163,7 +209,7 @@ function LangSwitch() {
 function Actions({ onBack, children }: { onBack?: () => void; children: ReactNode }) {
   const t = useT()
   return (
-    <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col-reverse gap-2 pt-1 sm:flex-row sm:items-center sm:justify-between [&_button]:whitespace-nowrap">
       {onBack ? (
         <Button variant="ghost" onClick={onBack}>
           <Icon name="back" size={16} />
@@ -177,7 +223,13 @@ function Actions({ onBack, children }: { onBack?: () => void; children: ReactNod
   )
 }
 
-const pinProps = { type: 'password', inputMode: 'numeric', autoComplete: 'off', maxLength: 6, className: 'tracking-[0.4em]' } as const
+const pinProps = {
+  type: 'password',
+  inputMode: 'numeric',
+  autoComplete: 'off',
+  maxLength: 6,
+  className: 'tracking-[0.4em]',
+} as const
 
 /** Langkah 1: nama dan PIN pemilik. PIN dipakai pemilik untuk masuk kasir dan dashboard. */
 function OwnerStep({ status, onDone }: { status: OnboardingStatus; onDone: (e: Employee) => void }) {
@@ -185,7 +237,11 @@ function OwnerStep({ status, onDone }: { status: OnboardingStatus; onDone: (e: E
   const te = useTErr()
   const auth = useSessionStore((s) => s.auth)
   const exists = !!status.ownerEmployee
-  const form = useZodForm(ownerSetupSchema, { name: status.ownerEmployee?.name ?? auth?.owner.name ?? '', pin: '', pinConfirm: '' })
+  const form = useZodForm(ownerSetupSchema, {
+    name: status.ownerEmployee?.name ?? auth?.owner.name ?? '',
+    pin: '',
+    pinConfirm: '',
+  })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -203,28 +259,72 @@ function OwnerStep({ status, onDone }: { status: OnboardingStatus; onDone: (e: E
   const digits = (v: string) => v.replace(/\D/g, '').slice(0, 6)
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 lg:gap-4" noValidate>
-      <TextField label={t('ob.owner.name')} autoComplete="name" value={form.values.name} onChange={(e) => form.set('name', e.target.value)} error={te(form.errors.name)} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField label={t('ob.owner.pin')} {...pinProps} value={form.values.pin} onChange={(e) => form.set('pin', digits(e.target.value))} error={te(form.errors.pin)} hint={t('ob.owner.pinHint')} />
-        <TextField label={t('ob.owner.pinConfirm')} {...pinProps} value={form.values.pinConfirm} onChange={(e) => form.set('pinConfirm', digits(e.target.value))} error={te(form.errors.pinConfirm)} />
-      </div>
-      <div className="flex items-start gap-2.5 rounded-control bg-brand-soft p-3 text-xs leading-normal text-brand-hover lg:text-[13px]">
-        <Icon name="lock" size={16} className="mt-px flex-none" />
-        <span>{exists ? t('ob.owner.exists') : t('ob.owner.note')}</span>
-      </div>
-      {err && <ErrorBox text={te(err) ?? err} />}
-      <Actions>
-        {exists && (
-          <Button variant="secondary" size="lg" onClick={() => onDone({ ...status.ownerEmployee!, role: 'pemilik', active: true, pinHash: '', pinSalt: '' })}>
-            {t('ob.keepPin')}
+    <StepLayout
+      side={
+        <Tips
+          title={t('ob.owner.tipsTitle')}
+          items={[
+            { icon: 'lock', text: t('ob.owner.tip1') },
+            { icon: 'users', text: t('ob.owner.tip2') },
+            { icon: 'info', text: t('ob.owner.tip3') },
+          ]}
+        />
+      }
+    >
+      <form onSubmit={submit} className="flex flex-col gap-4 lg:gap-5" noValidate>
+        <TextField
+          label={t('ob.owner.name')}
+          autoComplete="name"
+          value={form.values.name}
+          onChange={(e) => form.set('name', e.target.value)}
+          error={te(form.errors.name)}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label={t('ob.owner.pin')}
+            {...pinProps}
+            value={form.values.pin}
+            onChange={(e) => form.set('pin', digits(e.target.value))}
+            error={te(form.errors.pin)}
+            hint={t('ob.owner.pinHint')}
+          />
+          <TextField
+            label={t('ob.owner.pinConfirm')}
+            {...pinProps}
+            value={form.values.pinConfirm}
+            onChange={(e) => form.set('pinConfirm', digits(e.target.value))}
+            error={te(form.errors.pinConfirm)}
+          />
+        </div>
+        <div className="flex items-start gap-2.5 rounded-control bg-brand-soft p-3 text-xs leading-normal text-brand-hover lg:text-[13px]">
+          <Icon name="lock" size={16} className="mt-px flex-none" />
+          <span>{exists ? t('ob.owner.exists') : t('ob.owner.note')}</span>
+        </div>
+        {err && <ErrorBox text={te(err) ?? err} />}
+        <Actions>
+          {exists && (
+            <Button
+              variant="secondary"
+              size="lg"
+              onClick={() =>
+                onDone({
+                  ...status.ownerEmployee!,
+                  role: 'pemilik',
+                  active: true,
+                  pinHash: '',
+                  pinSalt: '',
+                })
+              }
+            >
+              {t('ob.keepPin')}
+            </Button>
+          )}
+          <Button type="submit" size="lg" loading={busy}>
+            {t('ob.saveNext')}
           </Button>
-        )}
-        <Button type="submit" size="lg" loading={busy}>
-          {t('ob.saveNext')}
-        </Button>
-      </Actions>
-    </form>
+        </Actions>
+      </form>
+    </StepLayout>
   )
 }
 
@@ -233,14 +333,23 @@ function OutletStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
   const t = useT()
   const te = useTErr()
   const [p, setP] = useState<OutletProfile>(() => defaultOutletProfile(useSessionStore.getState().auth?.tenant.name))
+  const touched = useRef(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    container().admin.outletProfile().then(setP).catch(() => undefined)
+    // Jangan menimpa isian yang sudah diketik sebelum profil dari server tiba.
+    container()
+      .admin.outletProfile()
+      .then((x) => !touched.current && setP(x))
+      .catch(() => undefined)
   }, [])
-  const set = <K extends keyof OutletProfile>(k: K, v: OutletProfile[K]) => setP((x) => ({ ...x, [k]: v }))
+  const set = <K extends keyof OutletProfile>(k: K, v: OutletProfile[K]) => {
+    touched.current = true
+    setP((x) => ({ ...x, [k]: v }))
+  }
+  const preview = useMemo(() => receiptHeader(p.name.trim() ? p : { ...p, name: t('ob.outlet.name') }, ''), [p, t])
 
   const save = async (e: FormEvent) => {
     e.preventDefault()
@@ -256,7 +365,11 @@ function OutletStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
       const saved = await container().admin.saveOutletProfile(normalizeOutletProfile(r.data))
       await container().catalog.saveOutletProfile(saved)
       const s = useSessionStore.getState()
-      if (s.auth) s.setAuth({ ...s.auth, tenant: { ...s.auth.tenant, name: saved.name } })
+      if (s.auth)
+        s.setAuth({
+          ...s.auth,
+          tenant: { ...s.auth.tenant, name: saved.name },
+        })
       onDone()
     } catch (x) {
       setErr(errorMessage(x))
@@ -266,24 +379,46 @@ function OutletStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
   }
 
   return (
-    <form onSubmit={save} className="flex flex-col gap-3 lg:gap-4" noValidate>
-      <TextField label={t('ob.outlet.name')} value={p.name} onChange={(e) => set('name', e.target.value)} error={te(errors.name)} maxLength={32} />
-      <TextAreaField label={t('ob.outlet.address')} rows={2} value={p.address} onChange={(e) => set('address', e.target.value)} error={te(errors.address)} maxLength={96} />
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <TextField label={t('ob.outlet.phone')} type="tel" inputMode="tel" value={p.phone} onChange={(e) => set('phone', e.target.value)} error={te(errors.phone)} />
-        <TextField label={t('ob.outlet.social')} placeholder="@kafesaya" value={p.social} onChange={(e) => set('social', e.target.value)} error={te(errors.social)} />
-      </div>
-      <p className="m-0 text-xs text-ink-muted lg:text-[13px]">{t('ob.outlet.more')}</p>
-      {err && <ErrorBox text={err} />}
-      <Actions onBack={onBack}>
-        <Button variant="secondary" size="lg" onClick={onDone}>
-          {t('ob.later')}
-        </Button>
-        <Button type="submit" size="lg" loading={busy}>
-          {t('ob.saveNext')}
-        </Button>
-      </Actions>
-    </form>
+    <StepLayout side={<ReceiptPreview lines={preview} label={t('ob.outlet.preview')} className="py-2" />}>
+      <form onSubmit={save} className="flex flex-col gap-4 lg:gap-5" noValidate>
+        <TextField label={t('ob.outlet.name')} value={p.name} onChange={(e) => set('name', e.target.value)} error={te(errors.name)} maxLength={32} />
+        <TextAreaField
+          label={t('ob.outlet.address')}
+          rows={2}
+          value={p.address}
+          onChange={(e) => set('address', e.target.value)}
+          error={te(errors.address)}
+          maxLength={96}
+        />
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <TextField
+            label={t('ob.outlet.phone')}
+            type="tel"
+            inputMode="tel"
+            value={p.phone}
+            onChange={(e) => set('phone', e.target.value)}
+            error={te(errors.phone)}
+          />
+          <TextField
+            label={t('ob.outlet.social')}
+            placeholder="@kafesaya"
+            value={p.social}
+            onChange={(e) => set('social', e.target.value)}
+            error={te(errors.social)}
+          />
+        </div>
+        <p className="m-0 text-xs text-ink-muted lg:text-[13px]">{t('ob.outlet.more')}</p>
+        {err && <ErrorBox text={err} />}
+        <Actions onBack={onBack}>
+          <Button variant="secondary" size="lg" onClick={onDone}>
+            {t('ob.later')}
+          </Button>
+          <Button type="submit" size="lg" loading={busy}>
+            {t('ob.saveNext')}
+          </Button>
+        </Actions>
+      </form>
+    </StepLayout>
   )
 }
 
@@ -292,7 +427,10 @@ function DeviceStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
   const t = useT()
   const te = useTErr()
   const device = useSessionStore((s) => s.device)
-  const dev = useZodForm(registerDeviceInputSchema, { name: 'Tablet depan', code: 'KSR1' })
+  const dev = useZodForm(registerDeviceInputSchema, {
+    name: 'Tablet depan',
+    code: 'KSR1',
+  })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -310,48 +448,68 @@ function DeviceStep({ onBack, onDone }: { onBack: () => void; onDone: () => void
     }
   })
 
+  const side = (
+    <Tips
+      title={t('ob.device.tipsTitle')}
+      items={[
+        { icon: 'tablet', text: t('ob.device.tip1') },
+        { icon: 'receipt', text: t('ob.device.codeHint') },
+        { icon: 'cloud', text: t('ob.device.tip2') },
+      ]}
+    />
+  )
+
   if (device) {
     return (
-      <div className="flex flex-col gap-4">
-        <InsetCard className="flex items-center gap-3">
-          <span className="grid size-10 flex-none place-items-center rounded-control bg-brand-soft text-brand">
-            <Icon name="tablet" />
-          </span>
-          <span className="flex min-w-0 flex-col">
-            <span className="font-bold">{device.name}</span>
-            <span className="text-sm text-ink-muted">{t('ob.device.registered', { code: device.code })}</span>
-          </span>
-        </InsetCard>
-        <Actions onBack={onBack}>
-          <Button size="lg" onClick={onDone}>
-            {t('ob.next')}
-          </Button>
-        </Actions>
-      </div>
+      <StepLayout side={side}>
+        <div className="flex flex-col gap-4">
+          <InsetCard className="flex items-center gap-3">
+            <span className="grid size-10 flex-none place-items-center rounded-control bg-brand-soft text-brand">
+              <Icon name="tablet" />
+            </span>
+            <span className="flex min-w-0 flex-col">
+              <span className="font-bold">{device.name}</span>
+              <span className="text-sm text-ink-muted">{t('ob.device.registered', { code: device.code })}</span>
+            </span>
+          </InsetCard>
+          <Actions onBack={onBack}>
+            <Button size="lg" onClick={onDone}>
+              {t('ob.next')}
+            </Button>
+          </Actions>
+        </div>
+      </StepLayout>
     )
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 lg:gap-4" noValidate>
-      <div className="flex flex-wrap gap-3">
-        <TextField wrapperClassName="flex-[2_1_180px]" label={t('ob.device.name')} value={dev.values.name} onChange={(e) => dev.set('name', e.target.value)} error={te(dev.errors.name)} />
-        <TextField
-          wrapperClassName="flex-[1_1_110px]"
-          label={t('ob.device.code')}
-          className="font-bold tracking-wider uppercase"
-          value={dev.values.code}
-          onChange={(e) => dev.set('code', e.target.value.toUpperCase())}
-          error={te(dev.errors.code)}
-        />
-      </div>
-      <p className="m-0 text-xs text-ink-muted lg:text-[13px]">{t('ob.device.codeHint')}</p>
-      {err && <ErrorBox text={err} />}
-      <Actions onBack={onBack}>
-        <Button type="submit" size="lg" loading={busy}>
-          {t('ob.device.register')}
-        </Button>
-      </Actions>
-    </form>
+    <StepLayout side={side}>
+      <form onSubmit={submit} className="flex flex-col gap-4 lg:gap-5" noValidate>
+        <div className="flex flex-wrap gap-3">
+          <TextField
+            wrapperClassName="flex-[2_1_180px]"
+            label={t('ob.device.name')}
+            value={dev.values.name}
+            onChange={(e) => dev.set('name', e.target.value)}
+            error={te(dev.errors.name)}
+          />
+          <TextField
+            wrapperClassName="flex-[1_1_110px]"
+            label={t('ob.device.code')}
+            className="font-bold tracking-wider uppercase"
+            value={dev.values.code}
+            onChange={(e) => dev.set('code', e.target.value.toUpperCase())}
+            error={te(dev.errors.code)}
+          />
+        </div>
+        {err && <ErrorBox text={err} />}
+        <Actions onBack={onBack}>
+          <Button type="submit" size="lg" loading={busy}>
+            {t('ob.device.register')}
+          </Button>
+        </Actions>
+      </form>
+    </StepLayout>
   )
 }
 
@@ -369,7 +527,9 @@ function ExtrasStep({ onBack }: { onBack: () => void }) {
       const r = await container().auth.completeOnboarding()
       useSessionStore.getState().setOnboarded(r.onboardedAt)
       if (useSessionStore.getState().device) await useSyncStore.getState().syncNow({ pull: true })
-      navigate(useSessionStore.getState().device ? '/pin' : '/masuk', { replace: true })
+      navigate(useSessionStore.getState().device ? '/pin' : '/masuk', {
+        replace: true,
+      })
     } catch (x) {
       setErr(errorMessage(x))
     } finally {
@@ -378,31 +538,43 @@ function ExtrasStep({ onBack }: { onBack: () => void }) {
   }
 
   return (
-    <div className="flex flex-col gap-3 lg:gap-4">
-      <MenuSection />
-      <StaffSection />
-      <PaymentSection />
+    <div className="flex flex-col gap-5">
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-2">
+        <MenuSection />
+        <div className="flex flex-col gap-5">
+          <StaffSection />
+          <PaymentSection />
+        </div>
+      </div>
       {err && <ErrorBox text={err} />}
-      <Actions onBack={onBack}>
-        <Button size="lg" loading={busy} onClick={finish}>
-          {t('ob.finish')}
-          <Icon name="check" size={18} />
-        </Button>
-      </Actions>
+      <div className="sticky bottom-0 z-10 rounded-card border border-line bg-card px-5 py-4 shadow-[0_-4px_16px_rgba(23,20,43,0.06)]">
+        <Actions onBack={onBack}>
+          <Button size="lg" loading={busy} onClick={finish}>
+            {t('ob.finish')}
+            <Icon name="check" size={18} />
+          </Button>
+        </Actions>
+      </div>
     </div>
   )
 }
 
-function Section({ icon, title, sub, count, children }: { icon: Parameters<typeof Icon>[0]['name']; title: string; sub: string; count?: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+function Section({
+  icon,
+  title,
+  sub,
+  count,
+  children,
+}: {
+  icon: Parameters<typeof Icon>[0]['name']
+  title: string
+  sub: string
+  count?: number
+  children: ReactNode
+}) {
   return (
-    <section className="rounded-card border border-line">
-      <button
-        type="button"
-        aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
-        className="flex min-h-16 w-full cursor-pointer items-center gap-3 rounded-card border-0 bg-transparent p-4 text-left active:bg-sunken"
-      >
+    <section className="flex flex-col rounded-card border border-line bg-card">
+      <header className="flex items-center gap-3 p-5 pb-4">
         <span className="grid size-10 flex-none place-items-center rounded-control bg-brand-soft text-brand">
           <Icon name={icon} />
         </span>
@@ -411,9 +583,8 @@ function Section({ icon, title, sub, count, children }: { icon: Parameters<typeo
           <span className="text-[13px] text-ink-muted">{sub}</span>
         </span>
         {count ? <span className="rounded-full bg-success-soft px-2.5 py-1 text-xs font-bold text-success">{count}</span> : null}
-        <Icon name="back" size={18} className={cn('text-ink-muted transition-transform', open ? 'rotate-90' : '-rotate-90')} />
-      </button>
-      {open && <div className="flex flex-col gap-3 border-t border-line p-4">{children}</div>}
+      </header>
+      <div className="flex flex-col gap-3 border-t border-line p-5">{children}</div>
     </section>
   )
 }
@@ -453,7 +624,15 @@ function MenuSection() {
         cat = await a.createCategory({ name: catName, sort: cats.length + 1 })
         setCats((c) => [...c, cat!])
       }
-      const item = await a.createMenuItem({ categoryId: cat.id, name: name.trim(), price, onlinePrice: null, available: true, addons: [], addonIds: [] })
+      const item = await a.createMenuItem({
+        categoryId: cat.id,
+        name: name.trim(),
+        price,
+        onlinePrice: null,
+        available: true,
+        addons: [],
+        addonIds: [],
+      })
       setItems((xs) => [...xs, item])
       setName('')
       setPrice(0)
@@ -480,7 +659,14 @@ function MenuSection() {
       )}
       <form onSubmit={add} className="flex flex-col gap-3" noValidate>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <TextField label={t('ob.menu.category')} placeholder={t('ob.menu.categoryPh')} value={category} onChange={(e) => setCategory(e.target.value)} list="ob-cats" maxLength={30} />
+          <TextField
+            label={t('ob.menu.category')}
+            placeholder={t('ob.menu.categoryPh')}
+            value={category}
+            onChange={(e) => setCategory(e.target.value)}
+            list="ob-cats"
+            maxLength={30}
+          />
           <datalist id="ob-cats">
             {cats.map((c) => (
               <option key={c.id} value={c.name} />
@@ -504,7 +690,11 @@ function StaffSection() {
   const t = useT()
   const te = useTErr()
   const [list, setList] = useState<Employee[]>([])
-  const form = useZodForm(employeeInputSchema, { name: '', role: 'kasir', pin: '' })
+  const form = useZodForm(employeeInputSchema, {
+    name: '',
+    role: 'kasir',
+    pin: '',
+  })
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<string | null>(null)
 
@@ -579,7 +769,10 @@ function PaymentSection() {
   const [err, setErr] = useState<string | null>(null)
 
   useEffect(() => {
-    container().admin.paymentSettings().then(setS).catch(() => undefined)
+    container()
+      .admin.paymentSettings()
+      .then(setS)
+      .catch(() => undefined)
   }, [])
 
   const toggle = async (patch: Partial<PaymentSettings>) => {
