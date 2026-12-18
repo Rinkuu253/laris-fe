@@ -3,7 +3,8 @@ import { idSchema } from './common'
 
 /** onboardedAt: null = akun baru yang belum menyelesaikan onboarding pemilik. Mode demo tidak mengirimnya (= selesai). */
 export const tenantSchema = z.object({ id: idSchema, name: z.string(), onboardedAt: z.string().nullable().optional() })
-export const ownerSchema = z.object({ id: idSchema, name: z.string(), email: z.string() })
+/** isPlatformAdmin: akun ini boleh mengundang akun kafe baru (env PLATFORM_ADMIN_EMAILS di backend). */
+export const ownerSchema = z.object({ id: idSchema, name: z.string(), email: z.string(), isPlatformAdmin: z.boolean().optional() })
 
 export const authSessionSchema = z.object({
   accessToken: z.string(),
@@ -50,3 +51,11 @@ export const onboardingStatusSchema = z.object({
   progress: onboardingProgressSchema,
 })
 export type OnboardingStatus = z.infer<typeof onboardingStatusSchema>
+
+/** Form terima undangan: email berasal dari undangan, tidak bisa diubah. */
+export const acceptInviteInputSchema = z.object({
+  cafeName: z.string().trim().min(2, 'Nama kafe minimal 2 huruf').max(60),
+  ownerName: z.string().trim().min(2, 'Nama minimal 2 huruf').max(60),
+  password: z.string().min(8, 'Kata sandi minimal 8 karakter'),
+})
+export type AcceptInviteInput = z.infer<typeof acceptInviteInputSchema>

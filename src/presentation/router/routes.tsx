@@ -12,6 +12,7 @@ import { NotFound } from './NotFound'
 export const router = createBrowserRouter([
   { path: '/', element: <HomeRedirect /> },
   { path: '/masuk', element: <LoginPage /> },
+  { path: '/undangan/:token', lazy: () => import('../features/invitations/AcceptInvitePage').then((m) => ({ Component: m.AcceptInvitePage })) },
   { path: '/mulai', element: <RequireOnboarding><OnboardingPage /></RequireOnboarding> },
   { path: '/legal/syarat', element: <LegalPage tab="syarat" /> },
   { path: '/legal/privasi', element: <LegalPage tab="privasi" /> },
@@ -41,6 +42,7 @@ export const router = createBrowserRouter([
       { path: 'pembayaran', lazy: () => import('../features/settings/PaymentSettingsPage').then((m) => ({ Component: m.PaymentSettingsPage })) },
       { path: 'perangkat', lazy: () => import('../features/settings/DevicesPage').then((m) => ({ Component: m.DevicesPage })) },
       { path: 'karyawan', lazy: () => import('../features/settings/EmployeesPage').then((m) => ({ Component: m.EmployeesPage })) },
+      { path: 'undangan', lazy: () => import('../features/invitations/InvitationsPage').then((m) => ({ Component: m.InvitationsPage })) },
       { path: 'struk', lazy: () => import('../features/settings/ReceiptSettingsPage').then((m) => ({ Component: m.ReceiptSettingsPage })) },
     ],
   },

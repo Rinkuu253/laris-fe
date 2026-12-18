@@ -6,6 +6,8 @@ export interface OwnerNavItem {
   to: string
   label: MessageKey
   icon: IconName
+  /** Hanya untuk akun admin platform (owner.isPlatformAdmin). */
+  platformAdmin?: boolean
 }
 
 export interface OwnerNavChild {
@@ -68,6 +70,7 @@ export const ownerNavTree: OwnerNavNode[] = [
   { kind: 'item', to: '/admin/perangkat', label: 'nav.devices', icon: 'tablet' },
   { kind: 'item', to: '/admin/outlet', label: 'nav.outlet', icon: 'store' },
   { kind: 'item', to: '/admin/struk', label: 'nav.receipt', icon: 'receipt' },
+  { kind: 'item', to: '/admin/undangan', label: 'nav.invitations', icon: 'users', platformAdmin: true },
 ]
 
 /** Daftar datar semua rute kelola untuk pencocokan breadcrumb Topbar. */

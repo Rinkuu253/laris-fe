@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo } from '../brand/Logo'
 import { Icon } from '../ui'
 import { cn } from '@/core/lib/cn'
 import { useSessionStore } from '../../stores/session-store'
+import { invitationApi } from '@/data/repositories/invitation-api'
 import { useCashierStore } from '../../stores/cashier-store'
 import { canAccessAdminRoute, canEditReceiptSettings } from '@/domain/entities/employee'
 import { useT } from '../../i18n/useT'
@@ -20,6 +21,18 @@ import { PosDrawer } from '../../features/pos/PosDrawer'
 export function OwnerLayout() {
   const tenant = useSessionStore((s) => s.auth?.tenant)
   const role = useCashierStore((s) => s.cashier?.role)
+  const isPlatformAdmin = useSessionStore((s) => !!s.auth?.owner.isPlatformAdmin)
+  // Segarkan data akun (mis. isPlatformAdmin) untuk sesi yang tersimpan sebelum fitur undangan.
+  useEffect(() => {
+    if (useSessionStore.getState().mode !== 'api') return
+    invitationApi
+      .me()
+      .then(({ owner }) => {
+        const a = useSessionStore.getState().auth
+        if (a && a.owner.id === owner.id) useSessionStore.getState().setAuth({ ...a, owner })
+      })
+      .catch(() => undefined)
+  }, [])
   const t = useT()
   const location = useLocation()
   const [drawerOpen, setDrawerOpen] = useState(false)
@@ -51,6 +64,7 @@ export function OwnerLayout() {
             {ownerNavTree.map((node) => {
               if (node.kind === 'item') {
                 if (!canAccessAdminRoute(role, node.to)) return null
+                if (node.platformAdmin && !isPlatformAdmin) return null
                 const printerOnly = node.to === '/admin/struk' && !canEditReceiptSettings(role)
                 return (
                   <NavLink

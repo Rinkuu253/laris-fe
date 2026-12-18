@@ -33,6 +33,7 @@ export function PosDrawer({ open, onClose }: Props) {
   const t = useT()
   const tenant = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
   const cashier = useCashierStore((s) => s.cashier)
+  const isPlatformAdmin = useSessionStore((s) => !!s.auth?.owner.isPlatformAdmin)
   const { theme, setTheme, lang, setLang } = usePrefsStore()
   const [themeOpen, setThemeOpen] = useState(false)
   const [openGroup, setOpenGroup] = useState<OwnerNavGroup['id'] | null>(() => groupForPath(location.pathname) ?? 'reports')
@@ -189,6 +190,7 @@ export function PosDrawer({ open, onClose }: Props) {
               {ownerNavTree.map((node) => {
                 if (node.kind === 'item') {
                   if (!canAccessAdminRoute(cashier?.role, node.to)) return null
+                  if (node.platformAdmin && !isPlatformAdmin) return null
                   const isActive = currentPath === node.to
                   const printerOnly = node.to === '/admin/struk' && !canEditReceiptSettings(cashier?.role)
                   return (

@@ -12,18 +12,9 @@ import { isAppError } from '@/core/lib/result'
 import { z } from 'zod'
 import { errorMessage } from '@/core/lib/result'
 import { useSyncStore } from '../../stores/sync-store'
-import { enterWorkspace } from '../../stores/workspace'
 import { env } from '@/core/config/env'
-import { needsOnboarding, type AuthSession } from '@/domain/entities/auth'
-
-/**
- * Simpan sesi pemilik. Bila akun kafenya berbeda dari data yang ada di perangkat
- * (tenant lain, atau pindah mode server/lokal), data kerja lama dikosongkan dulu.
- */
-async function applyAuth(a: AuthSession) {
-  await enterWorkspace(useSessionStore.getState().mode, a.tenant.id)
-  useSessionStore.getState().setAuth(a)
-}
+import { needsOnboarding } from '@/domain/entities/auth'
+import { applyAuth } from './apply-auth'
 
 type Step = 'login' | 'register' | 'device'
 
@@ -162,6 +153,9 @@ export function LoginPage() {
                 </Button>
               )}
               {!env.apiEnabled && <LocalNote />}
+              {!allowRegister && env.apiEnabled && (
+                <p className="m-0 text-center text-xs text-ink-muted lg:text-sm">Belum punya akun? Akun baru dibuat lewat undangan. Hubungi admin Laris.</p>
+              )}
               {allowRegister && (
                 <p className="m-0 text-center text-xs text-ink-muted lg:text-sm">
                   Belum punya akun?{' '}
@@ -176,7 +170,7 @@ export function LoginPage() {
 
           {step === 'register' && !allowRegister && (
             <>
-              <Header step="Daftar" title="Pendaftaran ditutup" sub="Pendaftaran akun kafe baru sedang ditutup. Masuk dengan akun yang sudah ada." />
+              <Header step="Daftar" title="Pendaftaran ditutup" sub="Akun kafe baru dibuat lewat undangan. Buka tautan undangan dari email atau pesan Anda, atau masuk dengan akun yang sudah ada." />
               <Button size="lg" block onClick={() => setStep('login')}>
                 Kembali ke masuk
               </Button>
@@ -302,7 +296,7 @@ function FullDevices({ devices, onRevoked }: { devices: Device[]; onRevoked: (id
   )
 }
 
-function Header({ step, title, sub }: { step: string; title: string; sub: string }) {
+export function Header({ step, title, sub }: { step: string; title: string; sub: string }) {
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] font-semibold text-brand">{step}</span>
@@ -329,7 +323,7 @@ function LocalNote() {
   )
 }
 
-function Consent() {
+export function Consent() {
   return (
     <p className="m-0 text-center text-xs leading-normal text-ink-muted">
       Dengan masuk, Anda menyetujui <Link to="/legal/syarat">Syarat dan Ketentuan</Link> serta <Link to="/legal/privasi">Kebijakan Privasi</Link>.
