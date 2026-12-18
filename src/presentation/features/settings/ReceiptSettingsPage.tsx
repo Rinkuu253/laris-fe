@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Card, CardTitle, Icon, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
+import { Badge, Button, Card, CardTitle, Icon, type IconName, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
 import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
@@ -19,6 +19,8 @@ import type { BluetoothTransport, PrinterKind, SystemPrintMode, SystemPrinter } 
 import { errorMessage, isAppError } from '@/core/lib/result'
 import { toLocalIso } from '@/core/lib/date'
 import { useT, useTErr } from '../../i18n/useT'
+import type { MessageKey } from '../../i18n/messages'
+import { cn } from '@/core/lib/cn'
 
 const sampleLines: OrderLine[] = [
   { id: '1', menuItemId: 'm1', isCustom: false, name: 'Kopi Susu Gula Aren', unitPrice: 22000, menuPrice: 22000, qty: 2, note: null, addons: [{ addonId: 'a', name: 'Extra shot', price: 5000, isCustom: false }] },
@@ -226,18 +228,13 @@ export function ReceiptSettingsPage() {
               <CardTitle>{t('rcp.printer')}</CardTitle>
               <span className="text-xs font-medium text-ink-muted">{t('rcp.printerSavedAuto')}</span>
             </div>
-            <SelectField
-              label={t('rcp.printMode')}
+            <PrinterKindPicker
               value={printer.kind}
-              onChange={(e) => {
+              onChange={(k) => {
                 setPrinterMsg(null)
-                printer.setKind(e.target.value as PrinterKind)
+                printer.setKind(k)
               }}
-            >
-              <option value="bluetooth">{t('rcp.bt')}</option>
-              <option value="browser">{t('rcp.browser')}</option>
-              <option value="windows">{t('rcp.windows')}</option>
-            </SelectField>
+            />
 
             {printer.kind === 'bluetooth' && (
               <div className="flex flex-col gap-3">
@@ -276,13 +273,13 @@ export function ReceiptSettingsPage() {
                       )}
                     </div>
                   </div>
-                  {printer.connectedName && <Badge tone="success">Tersimpan</Badge>}
+                  {printer.connectedName && <Badge tone="success">{t('rcp.printerSaved')}</Badge>}
                 </div>
                 {printer.connectedName && printer.btTransport === 'spp' && (
                   <TextField
-                    label="Nama printer (opsional)"
-                    placeholder="Mis. RPP02N / Printer Kasir"
-                    hint="Chrome Android tidak membaca nama Bluetooth SPP otomatis; beri label di sini agar mudah dikenali."
+                    label={t('rcp.btName')}
+                    placeholder={t('rcp.btNamePlaceholder')}
+                    hint={t('rcp.btNameHint')}
                     maxLength={40}
                     value={printer.btCustomName}
                     onChange={(e) => printer.setBtCustomName(e.target.value)}
@@ -315,11 +312,21 @@ export function ReceiptSettingsPage() {
                     {t('rcp.winRefresh')}
                   </Button>
                 </div>
-                <SelectField label={t('rcp.winMode')} value={printer.windowsMode} onChange={(e) => printer.setWindowsMode(e.target.value as SystemPrintMode)}>
-                  <option value="driver">{t('rcp.winModeDriver')}</option>
-                  <option value="escpos">{t('rcp.winModeRaw')}</option>
-                </SelectField>
-                <TextField label={t('rcp.bridgeUrl')} value={printer.bridgeUrl} onChange={(e) => printer.setBridgeUrl(e.target.value)} inputMode="url" spellCheck={false} />
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-sm font-semibold text-ink">{t('rcp.winMode')}</span>
+                  <Segmented<SystemPrintMode>
+                    block
+                    label={t('rcp.winMode')}
+                    value={printer.windowsMode}
+                    options={[
+                      { value: 'driver', label: t('rcp.winModeDriver') },
+                      { value: 'escpos', label: t('rcp.winModeRaw') },
+                    ]}
+                    onChange={printer.setWindowsMode}
+                  />
+                  <span className="text-[13px] text-ink-muted">{t('rcp.winModeHint')}</span>
+                </div>
+                <TextField label={t('rcp.bridgeUrl')} hint={t('rcp.bridgeHint')} value={printer.bridgeUrl} onChange={(e) => printer.setBridgeUrl(e.target.value)} inputMode="url" spellCheck={false} />
               </div>
             )}
 
@@ -342,7 +349,7 @@ export function ReceiptSettingsPage() {
                 {t('rcp.testPrint')}
               </Button>
             </div>
-            <p className="m-0 text-[13px] text-ink-muted">{printer.kind === 'windows' ? t('rcp.winNote') : t('rcp.btNote')}</p>
+            <p className="m-0 text-[13px] text-ink-muted">{printer.kind === 'windows' ? t('rcp.winNote') : printer.kind === 'browser' ? t('rcp.browserNote') : t('rcp.btNote')}</p>
           </Card>
         </div>
         {fullAccess && (
@@ -351,6 +358,58 @@ export function ReceiptSettingsPage() {
             <p className="m-0 max-w-[280px] text-center text-[12px] text-ink-muted">{t('rcp.previewNote')}</p>
           </Card>
         )}
+      </div>
+    </div>
+  )
+}
+
+const PRINTER_KINDS: ReadonlyArray<{ value: PrinterKind; icon: IconName; label: MessageKey; desc: MessageKey }> = [
+  { value: 'bluetooth', icon: 'bluetooth', label: 'rcp.bt', desc: 'rcp.btDesc' },
+  { value: 'browser', icon: 'window', label: 'rcp.browser', desc: 'rcp.browserDesc' },
+  { value: 'windows', icon: 'usb', label: 'rcp.windows', desc: 'rcp.windowsDesc' },
+]
+
+/** Pilihan cara menyambung printer: kartu pilihan (radio), bukan dropdown, agar tiap opsi bisa dijelaskan singkat. */
+function PrinterKindPicker({ value, onChange }: { value: PrinterKind; onChange: (k: PrinterKind) => void }) {
+  const t = useT()
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span id="printer-kind-label" className="text-sm font-semibold text-ink">
+        {t('rcp.printMode')}
+      </span>
+      <div role="radiogroup" aria-labelledby="printer-kind-label" className="grid gap-2 sm:grid-cols-3">
+        {PRINTER_KINDS.map((k) => {
+          const on = value === k.value
+          return (
+            <button
+              key={k.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => onChange(k.value)}
+              className={cn(
+                'relative flex cursor-pointer items-start gap-3 rounded-control border-2 p-3 text-left transition-transform select-none active:scale-[0.98] sm:flex-col sm:gap-2',
+                on ? 'border-brand bg-brand-soft' : 'border-line bg-card active:bg-sunken',
+              )}
+            >
+              <span className={cn('flex size-9 flex-none items-center justify-center rounded-[8px]', on ? 'bg-brand text-white' : 'bg-sunken text-ink-soft')}>
+                <Icon name={k.icon} size={18} />
+              </span>
+              <span className="flex min-w-0 flex-col gap-0.5 pr-6 sm:pr-0">
+                <span className="text-[15px] font-bold text-ink">{t(k.label)}</span>
+                <span className="text-[13px] leading-snug text-ink-muted">{t(k.desc)}</span>
+              </span>
+              <span
+                className={cn(
+                  'absolute top-3 right-3 flex size-5 items-center justify-center rounded-full border-2',
+                  on ? 'border-brand bg-brand text-white' : 'border-line-strong bg-card',
+                )}
+              >
+                {on && <Icon name="check" size={12} strokeWidth={3} />}
+              </span>
+            </button>
+          )
+        })}
       </div>
     </div>
   )

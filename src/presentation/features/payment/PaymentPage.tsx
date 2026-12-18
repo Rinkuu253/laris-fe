@@ -159,7 +159,7 @@ export function PaymentPage() {
               <span className="text-[13px]">
                 {!printState.ok
                   ? `Transaksi tetap sah. ${printState.message ?? ''} Nyalakan printer atau sambungkan ulang, lalu Cetak ulang.`
-                  : `${printer.kind === 'browser' ? 'Dialog cetak browser' : (printer.connectedName ?? (printer.kind === 'windows' ? 'Printer Windows' : 'Printer Bluetooth'))} · dicetak ${printState.count}x`}
+                  : `${printer.kind === 'browser' ? 'Jendela cetak' : (printer.connectedName ?? (printer.kind === 'windows' ? 'Printer Windows' : 'Printer Bluetooth'))} · dicetak ${printState.count}x`}
               </span>
             </div>
           </div>

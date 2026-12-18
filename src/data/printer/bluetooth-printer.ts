@@ -176,7 +176,7 @@ export class BluetoothPrinter implements ThermalBluetoothPrinter {
       if (this.supportedTransports().spp) {
         throw new AppError(
           'BLE_CONNECT_FAILED',
-          `Gagal menyambung ke "${name}" lewat Bluetooth LE. Bila printer ini sudah di-pair di Pengaturan Bluetooth (seperti RPP02N, MTP-II, atau Eppos), pilih jenis "Bluetooth Klasik (SPP)" lalu pilih ulang printernya.`,
+          `Gagal menyambung ke "${name}" lewat Bluetooth LE. Bila printer ini sudah di-pair di Pengaturan Bluetooth (seperti RPP02N, MTP-II, atau Eppos), pilih jenis Bluetooth "Biasa" lalu pilih ulang printernya.`,
         )
       }
       throw e

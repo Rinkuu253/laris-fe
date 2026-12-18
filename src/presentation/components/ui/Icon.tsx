@@ -19,6 +19,23 @@ const paths = {
       <path d="M7 14h10v7H7z" />
     </>
   ),
+  bluetooth: <path d="m7 7 10 10-5 5V2l5 5L7 17" />,
+  usb: (
+    <>
+      <path d="M12 3v13" />
+      <path d="m9 6 3-3 3 3" />
+      <path d="M12 16a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5z" />
+      <path d="M12 13 7 10V8M12 11l5-3V6" />
+      <path d="M6 6h2v2H6z" />
+      <circle cx="17" cy="5.5" r="1" />
+    </>
+  ),
+  window: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9h18M7 6.5h.01M10 6.5h.01" />
+    </>
+  ),
   search: (
     <>
       <circle cx="11" cy="11" r="7" />

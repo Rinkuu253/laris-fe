@@ -17,10 +17,10 @@ export class BrowserPrinter implements ReceiptPrinter {
     return true
   }
   deviceName() {
-    return 'Dialog cetak browser'
+    return 'Jendela cetak'
   }
   async connect() {
-    return 'Dialog cetak browser'
+    return 'Jendela cetak'
   }
   async print(lines: ReceiptLine[]) {
     if (typeof document !== 'undefined') renderPrintSheet(lines)
