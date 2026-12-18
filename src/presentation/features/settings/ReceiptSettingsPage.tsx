@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Badge, Button, Card, CardTitle, Icon, type IconName, Segmented, SelectField, Switch, TextAreaField, TextField } from '../../components/ui'
+import { Badge, Button, Card, CardTitle, Icon, type IconName, Segmented, Switch, TextAreaField, TextField } from '../../components/ui'
 import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
@@ -290,28 +290,16 @@ export function ReceiptSettingsPage() {
 
             {printer.kind === 'windows' && (
               <div className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-end gap-2">
-                  <SelectField
-                    wrapperClassName="min-w-0 flex-[1_1_260px]"
-                    label={t('rcp.winPrinter')}
-                    value={printer.windowsPrinter ?? ''}
-                    onChange={(e) => {
-                      setPrinterMsg(null)
-                      printer.setWindowsPrinter(e.target.value || null)
-                    }}
-                  >
-                    <option value="">{t('rcp.winNone')}</option>
-                    {printer.windowsPrinter && !winList.some((p) => p.name === printer.windowsPrinter) && <option value={printer.windowsPrinter}>{printer.windowsPrinter}</option>}
-                    {winList.map((p) => (
-                      <option key={p.name} value={p.name}>
-                        {p.isDefault ? t('rcp.winDefault', { name: p.name }) : p.name}
-                      </option>
-                    ))}
-                  </SelectField>
-                  <Button variant="secondary" className="h-12" onClick={findWindowsPrinters} loading={finding}>
-                    {t('rcp.winRefresh')}
-                  </Button>
-                </div>
+                <WindowsPrinterList
+                  printers={winList}
+                  value={printer.windowsPrinter}
+                  finding={finding}
+                  onFind={findWindowsPrinters}
+                  onChange={(name) => {
+                    setPrinterMsg(null)
+                    printer.setWindowsPrinter(name)
+                  }}
+                />
                 <div className="flex flex-col gap-1.5">
                   <span className="text-sm font-semibold text-ink">{t('rcp.winMode')}</span>
                   <Segmented<SystemPrintMode>
@@ -411,6 +399,77 @@ function PrinterKindPicker({ value, onChange }: { value: PrinterKind; onChange: 
           )
         })}
       </div>
+    </div>
+  )
+}
+
+/** Daftar printer Windows dari Laris Print Bridge sebagai kartu pilihan (radio). */
+function WindowsPrinterList({
+  printers,
+  value,
+  finding,
+  onFind,
+  onChange,
+}: {
+  printers: SystemPrinter[]
+  value: string | null
+  finding: boolean
+  onFind: () => void
+  onChange: (name: string) => void
+}) {
+  const t = useT()
+  // Printer tersimpan tetap tampil walau belum dicari ulang (mis. setelah halaman dibuka lagi).
+  const list = value && !printers.some((p) => p.name === value) ? [{ name: value, isDefault: false }, ...printers] : printers
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <span id="win-printer-label" className="text-sm font-semibold text-ink">
+          {t('rcp.winPrinter')}
+        </span>
+        <Button variant="secondary" size="sm" onClick={onFind} loading={finding}>
+          <Icon name="refresh" size={16} />
+          {t('rcp.winRefresh')}
+        </Button>
+      </div>
+      {list.length === 0 ? (
+        <div className="flex items-center gap-2.5 rounded-control border border-dashed border-line bg-page px-3.5 py-3 text-[13px] text-ink-muted">
+          <Icon name="printer" size={18} className="flex-none" />
+          {t('rcp.winEmpty')}
+        </div>
+      ) : (
+        <div role="radiogroup" aria-labelledby="win-printer-label" className="grid gap-2 sm:grid-cols-2">
+          {list.map((p) => {
+            const on = value === p.name
+            return (
+              <button
+                key={p.name}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                onClick={() => onChange(p.name)}
+                className={cn(
+                  'flex min-h-14 cursor-pointer items-center gap-3 rounded-control border-2 px-3 py-2.5 text-left transition-transform select-none active:scale-[0.98]',
+                  on ? 'border-brand bg-brand-soft' : 'border-line bg-card active:bg-sunken',
+                )}
+              >
+                <Icon name="printer" size={18} className={cn('flex-none', on ? 'text-brand' : 'text-ink-muted')} />
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate text-[15px] font-bold text-ink">{p.name}</span>
+                  {p.isDefault && <span className="text-[12px] text-ink-muted">{t('rcp.winIsDefault')}</span>}
+                </span>
+                <span
+                  className={cn(
+                    'flex size-5 flex-none items-center justify-center rounded-full border-2',
+                    on ? 'border-brand bg-brand text-white' : 'border-line-strong bg-card',
+                  )}
+                >
+                  {on && <Icon name="check" size={12} strokeWidth={3} />}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
     </div>
   )
 }
