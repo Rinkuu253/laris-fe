@@ -14,6 +14,11 @@
   --color-card: #ffffff;
   --color-sunken: #efedf4;
   --color-brand-surface: #17142b;
+  /* Sidebar & drawer navigasi: ungu violet, sedikit lebih terang dari brand-surface. */
+  --color-sidebar: #2a1c52;
+  --color-sidebar-raised: #36266a;
+  --color-sidebar-scroll: rgb(255 255 255 / 0.18);
+  --color-sidebar-scroll-hover: rgb(255 255 255 / 0.38);
   --color-ink: #1d1b2e;
   --color-ink-soft: #47435a;
   --color-ink-muted: #5a566e;
@@ -57,6 +62,8 @@ html[data-theme='dark'] {
   --color-card: #181526;
   --color-sunken: #221e33;
   --color-brand-surface: #120f20;
+  --color-sidebar: #1e1540;
+  --color-sidebar-raised: #2a1e55;
   --color-ink: #ecebf5;
   --color-ink-soft: #c9c6da;
   --color-ink-muted: #a19db6;
@@ -161,6 +168,35 @@ html.kasir-mode svg {
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
+}
+/*
+ * Scrollbar tipis untuk sidebar gelap: tanpa panah, track transparan,
+ * thumb samar dan lebih jelas saat disentuh kursor. Ruang gutter tetap
+ * sehingga isi tidak bergeser saat scrollbar muncul.
+ */
+@utility scrollbar-sidebar {
+  scrollbar-gutter: stable;
+  /* Firefox: properti standar. Chrome/Edge/Safari memakai ::-webkit-scrollbar di bawah (tanpa tombol panah). */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-sidebar-scroll) transparent;
+  }
+  &::-webkit-scrollbar {
+    width: 6px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-button {
+    display: none;
+  }
+  &::-webkit-scrollbar-thumb {
+    background: var(--color-sidebar-scroll);
+    border-radius: 999px;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background: var(--color-sidebar-scroll-hover);
+  }
 }
 @utility scrollbar-none {
   scrollbar-width: none;

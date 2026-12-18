@@ -92,7 +92,7 @@ export function PosDrawer({ open, onClose }: Props) {
       <div className="fixed inset-0 bg-[#17142B]/55" onClick={handleClose} aria-hidden="true" />
       <aside
         aria-label="Menu navigasi"
-        className="relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col bg-brand-surface text-on-brand-surface shadow-2xl"
+        className="relative z-10 flex h-full w-[276px] max-w-[85vw] flex-col bg-sidebar text-on-brand-surface shadow-2xl"
       >
         <div className="flex h-14 flex-none items-center justify-between gap-2 border-b border-white/10 px-4 pt-[env(safe-area-inset-top)]">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -122,7 +122,7 @@ export function PosDrawer({ open, onClose }: Props) {
               {themeOpen && (
                 <div
                   role="listbox"
-                  className="absolute top-[calc(100%+6px)] right-0 z-30 flex w-48 flex-col gap-0.5 rounded-card border border-white/15 bg-[#1F1B38] p-1.5 text-on-brand-surface shadow-2xl"
+                  className="absolute top-[calc(100%+6px)] right-0 z-30 flex w-48 flex-col gap-0.5 rounded-card border border-white/15 bg-sidebar-raised p-1.5 text-on-brand-surface shadow-2xl"
                 >
                   <span className="px-2.5 pt-1 pb-0.5 text-[11px] font-bold tracking-wider text-on-brand-surface-muted uppercase">
                     {t('top.theme')}
@@ -167,7 +167,7 @@ export function PosDrawer({ open, onClose }: Props) {
           </div>
         </div>
 
-        <nav className="scroll-touch flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-3">
+        <nav className="scroll-touch scrollbar-sidebar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto py-3 pr-1.5 pl-3">
           <button
             type="button"
             onClick={() => go('/kasir')}

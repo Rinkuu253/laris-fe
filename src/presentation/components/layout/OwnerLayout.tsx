@@ -50,13 +50,17 @@ export function OwnerLayout() {
   return (
     <div className="flex min-h-dvh flex-col bg-page lg:flex-row">
       {/* Sidebar tetap hanya untuk PC (lg+); di tablet menggunakan drawer ☰ agar tabel leluasa */}
-      <aside className="hidden flex-col gap-5 bg-brand-surface px-4 py-5 text-on-brand-surface lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:flex-none lg:overflow-y-auto lg:overscroll-contain">
-        <div className="flex flex-col gap-1 px-1">
+      {/* Logo dan "Buka kasir" tetap di tempat; hanya daftar menu yang bergulir dengan scrollbar tipis. */}
+      <aside className="hidden flex-col bg-sidebar text-on-brand-surface lg:sticky lg:top-0 lg:flex lg:h-dvh lg:w-64 lg:flex-none">
+        <div className="flex flex-none flex-col gap-1 px-5 pt-5 pb-4">
           <Logo tone="dark" size={30} />
           <span className="truncate text-sm text-on-brand-surface-muted">{tenant?.name}</span>
         </div>
 
-        <nav aria-label={t('nav.section.manage')} className="flex flex-col gap-1">
+        <nav
+          aria-label={t('nav.section.manage')}
+          className="scrollbar-sidebar flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto overscroll-contain pr-1.5 pb-3 pl-4"
+        >
           <span className="px-3 pb-1 text-[11px] font-bold tracking-[0.08em] text-on-brand-surface-muted uppercase">
             {t('nav.section.manage')}
           </span>
@@ -148,7 +152,7 @@ export function OwnerLayout() {
           </div>
         </nav>
 
-        <div className="mt-auto flex flex-col gap-3">
+        <div className="flex flex-none flex-col gap-3 border-t border-white/10 px-4 pt-4 pb-5">
           <NavLink
             to="/kasir"
             className="flex items-center gap-3 rounded-card border border-white/10 bg-white/5 p-3 text-on-brand-surface no-underline hover:bg-white/10 hover:text-white active:bg-white/10"
