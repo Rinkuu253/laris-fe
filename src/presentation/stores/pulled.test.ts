@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useSavedOrdersStore, type SavedOrder } from './saved-orders-store'
 import { useAttendanceStore, type AttendanceRecord } from './attendance-store'
 import { businessDate } from '@/core/lib/date'
+import { applyPulledExtras } from './pulled'
+import type { PullResult } from '@/domain/entities/sync'
 
 const saved = (id: string, savedAt = '2026-12-22T10:00:00+07:00'): SavedOrder => ({
   id, customerName: id, isMember: false, savedAt, lines: [], orderType: 'take_away', channel: null, table: null, orderDiscount: null, member: null,
@@ -20,6 +22,12 @@ describe('gabung hasil tarik', () => {
       { full: true, unsentSaved: new Set(['baru']), unsentClosed: new Set(['baru-saya-buka']) },
     )
     expect(useSavedOrdersStore.getState().orders.map((o) => o.id).sort()).toEqual(['baru', 'dari-hp-lain'])
+  })
+
+  it('server lama tidak menghapus pesanan tersimpan yang belum diunggah', async () => {
+    useSavedOrdersStore.setState({ orders: [saved('lama')] })
+    await applyPulledExtras({ savedOrders: [] } as unknown as PullResult, null)
+    expect(useSavedOrdersStore.getState().orders.map((o) => o.id)).toEqual(['lama'])
   })
 
   it('absensi: server menang untuk hari ini, riwayat dan antrean tetap', () => {

@@ -11,7 +11,9 @@ export async function applyPulledExtras(result: PullResult, since: string | null
   // Server yang mengirim absensi sudah bisa menerima data versi lama di perangkat.
   if (result.attendances) await uploadLocalData(result)
   if (result.taxRules) await applyServerTaxRules(result.taxRules)
-  if (!result.savedOrders && !result.attendances) return
+  // Server lama (tanpa absensi di tarikan) belum menerima unggahan data lama di atas,
+  // jadi pesanan tersimpan di perangkat tidak boleh ditimpa daftar darinya.
+  if (!result.attendances) return
 
   const unsent = await container().outbox.unsent()
   const idsOf = (...types: string[]) => new Set(unsent.filter((e) => types.includes(e.type)).map((e) => e.entityId))
@@ -22,5 +24,5 @@ export async function applyPulledExtras(result: PullResult, since: string | null
       unsentClosed: idsOf('saved_order.closed'),
     })
   }
-  if (result.attendances) useAttendanceStore.getState().merge(result.attendances, idsOf('attendance.clock_in', 'attendance.clock_out'))
+  useAttendanceStore.getState().merge(result.attendances, idsOf('attendance.clock_in', 'attendance.clock_out'))
 }
