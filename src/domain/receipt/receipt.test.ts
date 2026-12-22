@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildCashRecap, buildReceipt, pairLine, ReceiptBuilder, receiptHeader, wrapText, type ReceiptLine } from '.'
+import { buildCashRecap, buildKitchenTicket, buildReceipt, pairLine, ReceiptBuilder, receiptHeader, wrapText, type ReceiptLine } from '.'
 import { encodeEscPos } from '@/data/printer/escpos'
 import { defaultReceiptSettings } from '../entities/receipt-settings'
 import { defaultOutletProfile } from '../entities/outlet-profile'
@@ -50,6 +50,31 @@ describe('struk 58mm', () => {
     const total = new ReceiptBuilder().total('TOTAL', '50.000').build()
     expect(total.map((l) => l.kind)).toEqual(['divider', 'pair', 'divider'])
     expect(total[1]).toMatchObject({ bold: true, tall: true })
+  })
+
+  it('cetak pesanan: besar, tanpa harga, add-on dan catatan ikut, muat 32 kolom', () => {
+    const order: PaidOrder = {
+      id: 'o', number: 'KSR1-20261222-0043', deviceId: 'd', shiftId: 's', employeeId: 'e', employeeName: 'Rina',
+      orderType: 'dine_in', channel: null, table: '5', taxIncluded: false, createdAt: '2026-12-22T21:00:00+07:00', paidAt: '2026-12-22T21:24:00+07:00', syncStatus: 'local',
+      subtotal: 81000, discount: 0, itemDiscount: 0, serviceCharge: 0, tax: 0, rounding: 0, total: 81000,
+      lines: [
+        { id: 'l1', menuItemId: 'm', isCustom: false, name: 'Kopi Susu Gula Aren Spesial Ukuran Besar', unitPrice: 22000, menuPrice: 22000, qty: 12, note: 'es batu sedikit saja dan gulanya dipisah di gelas kecil', addons: [{ addonId: 'a', name: 'Extra shot', price: 5000, isCustom: false }] },
+        { id: 'l2', menuItemId: 'n', isCustom: false, name: 'Americano', unitPrice: 20000, menuPrice: 20000, qty: 1, note: null, addons: [] },
+      ],
+      payments: [{ id: 'p', method: 'cash', amount: 81000, received: 100000, change: 19000, reference: null }],
+    }
+    const lines = buildKitchenTicket(order)
+    expect(fits(lines)).toBe(true)
+    expect(lines).toContainEqual({ kind: 'text', text: '#0043', align: 'center', bold: true, big: true })
+    expect(lines).toContainEqual({ kind: 'text', text: 'MEJA 5', align: 'center', bold: true, big: true })
+    const printed = new TextDecoder().decode(encodeEscPos(lines))
+    expect(printed).toContain('12x Kopi Susu Gula Aren Spesial')
+    expect(printed).toContain('    Ukuran Besar')
+    expect(printed).toContain('   + Extra shot')
+    expect(printed).toContain('   * es batu sedikit saja')
+    expect(printed).not.toMatch(/\d\.000|Rp|TOTAL|Tunai/)
+    const ojol = buildKitchenTicket({ ...order, orderType: 'online', channel: 'gofood', table: null })
+    expect(ojol).toContainEqual({ kind: 'text', text: 'GOFOOD', align: 'center', bold: true, big: true })
   })
 
   it('rekap kas muat 32 kolom dan selisih dihitung dari fisik - seharusnya', () => {

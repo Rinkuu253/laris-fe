@@ -3,10 +3,11 @@
  *
  * - layout: aturan lebar kertas, wrapText, pairLine
  * - builder: ReceiptBuilder untuk menyusun dokumen cetak apa pun
- * - documents: struk penjualan, kepala struk, rekap kas shift
+ * - documents: struk penjualan, kepala struk, cetak pesanan dapur, rekap kas shift
  */
 export type { ReceiptLine } from '../services/printer'
 export { PAPER_58, COLS_58, wrapText, pairLine } from './layout'
 export { ReceiptBuilder } from './builder'
 export { buildReceipt, receiptHeader, type OutletLines } from './sales-receipt'
+export { buildKitchenTicket } from './kitchen-ticket'
 export { buildCashRecap, type CashRecapInput } from './cash-recap'

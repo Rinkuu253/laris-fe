@@ -46,6 +46,18 @@ export class ReceiptBuilder {
   }
 
   /**
+   * Teks dengan awalan (mis. "2x " atau "   + "); baris lanjutannya menjorok
+   * sejajar dengan teks. Memakai `pair` karena baris `text` membuang spasi di depan.
+   */
+  hanging(prefix: string, text: string, style: { bold?: boolean; tall?: boolean } = {}): this {
+    // Kolom terakhir selalu spasi, lihat pairLine.
+    wrapText(text, this.width - 1 - prefix.length).forEach((t, i) => {
+      this.out.push({ kind: 'pair', left: (i ? ' '.repeat(prefix.length) : prefix) + t, right: '', ...style })
+    })
+    return this
+  }
+
+  /**
    * Label kiri dan nilai kanan dalam satu baris; label dipotong bila terlalu panjang.
    * Bila nilai kanan sendiri tidak muat, label dan nilai dicetak di baris terpisah.
    */

@@ -15,7 +15,7 @@ import { calculateTotalsWithTaxes, lineDiscount, lineTotal } from '@/domain/usec
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
 import { defaultMemberSettings } from '@/domain/entities/member'
-import { buildReceipt } from '@/domain/receipt'
+import { buildKitchenTicket, buildReceipt } from '@/domain/receipt'
 import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
@@ -23,6 +23,7 @@ import { defaultPaymentSettings, directMethods, edcReference } from '@/domain/en
 import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { errorMessage, isAppError } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
+import { usePrintReceipt } from '../../hooks/usePrintReceipt'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 const methodInfo: Record<Exclude<PaymentMethod, 'ojol'>, { label: string; sub: string }> = {
@@ -65,6 +66,10 @@ export function PaymentPage() {
   const [paid, setPaid] = useState<PaidOrder | null>(null)
   const [printState, setPrintState] = useState<{ ok: boolean; count: number; message?: string }>({ ok: true, count: 0 })
 
+  // Cetak pesanan (dapur/bar) opsional dan terpisah dari status struk.
+  const ticket = usePrintReceipt()
+  const [ticketState, setTicketState] = useState<{ count: number; error?: string }>({ count: 0 })
+
   const totals = calculateTotalsWithTaxes(cart.lines, settings.roundTo100, cart.orderType, cart.orderDiscount, taxRules)
   const received = receivedInput ?? totals.total
   const check = checkPayment(method, totals.total, received)
@@ -96,6 +101,12 @@ export function PaymentPage() {
       // Transaksi tetap sah walau printer gagal.
       setPrintState((p) => ({ ok: false, count: p.count, message: errorMessage(e) }))
     }
+  }
+
+  const printTicket = async (order: PaidOrder) => {
+    const res = await ticket.print(buildKitchenTicket(order))
+    if (res.status === 'ok') setTicketState((t) => ({ count: t.count + 1 }))
+    else if (res.status === 'failed') setTicketState((t) => ({ count: t.count, error: res.message }))
   }
 
   const pay = async () => {
@@ -163,11 +174,19 @@ export function PaymentPage() {
               </span>
             </div>
           </div>
+          {(ticketState.error || ticketState.count > 0) && (
+            <p className={cn('m-0 text-[13px] font-semibold', ticketState.error ? 'text-warning' : 'text-ink-soft')} role="status">
+              {ticketState.error ? `Pesanan gagal dicetak. ${ticketState.error}` : `Pesanan sudah dikirim ke printer · dicetak ${ticketState.count}x`}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2.5">
-            <Button variant="secondary" size="lg" className="flex-[1_1_140px]" onClick={() => void doPrint(paid)}>
-              {printState.count ? 'Cetak ulang' : 'Cetak struk'}
+            <Button variant="secondary" size="lg" className="flex-[1_1_160px]" onClick={() => void doPrint(paid)}>
+              {printState.count ? 'Cetak ulang struk' : 'Cetak struk'}
             </Button>
-            <Button size="lg" className="flex-[2_1_200px]" onClick={() => navigate('/kasir', { replace: true })}>
+            <Button variant="secondary" size="lg" className="flex-[1_1_160px]" loading={ticket.printing} onClick={() => void printTicket(paid)}>
+              Cetak pesanan
+            </Button>
+            <Button size="lg" className="flex-[1_1_100%]" onClick={() => navigate('/kasir', { replace: true })}>
               Transaksi baru
             </Button>
           </div>
