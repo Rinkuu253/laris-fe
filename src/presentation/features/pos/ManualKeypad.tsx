@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Icon, TextField } from '../../components/ui'
 import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
+import { useNumpadKeys } from '../../hooks/useNumpadKeys'
 
 interface Props {
   onAddManual: (input: { name: string; price: number; note: string | null }) => void
@@ -11,6 +12,7 @@ interface Props {
  * Tab Manual ala QASIR:
  * - Layar angka besar di atas
  * - Grid kalkulator 4x4 (1-9, 0, 000, C, hapus 1 digit, dan tombol tinggi Tambah Keranjang+)
+ * - Keyboard fisik/numpad: angka, Backspace, Delete atau C, Enter = tambah
  * - Setelah tekan Keranjang+, muncul pop-up input Nama produk & Deskripsi / catatan
  */
 export function ManualKeypad({ onAddManual }: Props) {
@@ -42,6 +44,16 @@ export function ManualKeypad({ onAddManual }: Props) {
       return next.length <= 9 ? next : prev
     })
   }
+
+  useNumpadKeys({
+    onDigit: press,
+    onBackspace: () => press('back'),
+    onClear: () => press('C'),
+    onEnter: () => {
+      press('add')
+      return canAdd
+    },
+  })
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault()

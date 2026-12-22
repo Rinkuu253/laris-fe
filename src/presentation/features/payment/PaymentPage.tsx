@@ -24,6 +24,7 @@ import { formatPlain, formatRupiah } from '@/core/lib/money'
 import { errorMessage, isAppError } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 import { usePrintReceipt } from '../../hooks/usePrintReceipt'
+import { useNumpadKeys } from '../../hooks/useNumpadKeys'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 const methodInfo: Record<Exclude<PaymentMethod, 'ojol'>, { label: string; sub: string }> = {
@@ -84,6 +85,8 @@ export function PaymentPage() {
     setFreshEntry(false)
     setReceived(Math.floor((freshEntry ? 0 : (receivedInput ?? 0)) / 10))
   }
+  // Tanpa Enter: pembayaran tetap harus lewat tombol Bayar.
+  useNumpadKeys({ onDigit: typeDigits, onBackspace: backspace }, !paid && method === 'cash')
   const pickQuick = (v: number) => {
     setReceived(v)
     setFreshEntry(true)
@@ -284,7 +287,7 @@ export function PaymentPage() {
               <MoneyField
                 large
                 label="Uang diterima"
-                hint="Ketuk angka di keypad atau pilih uang cepat."
+                hint="Ketuk keypad, pakai numpad, atau pilih uang cepat."
                 inputMode="none"
                 value={received}
                 onValueChange={(v) => {
