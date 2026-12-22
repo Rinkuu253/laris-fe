@@ -67,6 +67,8 @@ describe('struk 58mm', () => {
     expect(fits(lines)).toBe(true)
     expect(lines).toContainEqual({ kind: 'text', text: '#0043', align: 'center', bold: true, big: true })
     expect(lines).toContainEqual({ kind: 'text', text: 'MEJA 5', align: 'center', bold: true, big: true })
+    expect(flat(lines)).toMatch(/^KSR1 · \d{2}\.\d{2}$/m)
+    expect(flat(lines)).not.toContain('20261222')
     const printed = new TextDecoder().decode(encodeEscPos(lines))
     expect(printed).toContain('12x Kopi Susu Gula Aren Spesial')
     expect(printed).toContain('    Ukuran Besar')
