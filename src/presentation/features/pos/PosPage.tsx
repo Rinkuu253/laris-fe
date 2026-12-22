@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PosDrawer } from './PosDrawer'
+import { ThemeMenu } from '../../components/layout/ThemeMenu'
 import { ProfileAttendanceDialog } from './ProfileAttendanceDialog'
 import { ProductOptionsDialog, type ProductOptionsTarget } from './ProductOptionsDialog'
 import { SaveOrderDialog, SavedOrdersDialog } from './SavedOrdersDialog'
@@ -266,7 +267,7 @@ export function PosPage() {
           </button>
 
           {/* Inline Search Bar */}
-          <label className="flex h-10 min-w-[120px] flex-1 items-center gap-2 rounded-control bg-sunken px-3">
+          <label className="flex h-10 min-w-[60px] flex-1 items-center gap-2 rounded-control bg-sunken px-3">
             <Icon name="search" size={16} className="flex-none text-ink-muted" />
             <span className="sr-only">Cari produk</span>
             <input
@@ -318,6 +319,9 @@ export function PosPage() {
               </span>
             )}
           </button>
+
+          {/* Tema langsung di header, supaya kasir tidak perlu membuka menu samping */}
+          <ThemeMenu className="size-10 text-ink" />
         </header>
 
         {/* Mode Tabs (Manual | Produk | Favorit) + Category Dropdown */}
