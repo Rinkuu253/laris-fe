@@ -20,6 +20,8 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
   const prevOmzet = previous.reduce((s, o) => s + netRevenue(o), 0)
 
   const daily = new Map<string, number>()
+  const hours = new Map<number, { omzet: number; count: number }>()
+  let itemsSold = 0
   const items = new Map<string, { name: string; qty: number; omzet: number; isCustom: boolean }>()
   const heat = new Map<string, number>()
   const pays = new Map<PaymentMethod, { amount: number; count: number }>()
@@ -37,6 +39,9 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     days.add(key)
     daily.set(key, (daily.get(key) ?? 0) + netRevenue(o))
     discountTotal += o.discount ?? 0
+    const hour = hours.get(d.getHours()) ?? { omzet: 0, count: 0 }
+    hours.set(d.getHours(), { omzet: hour.omzet + netRevenue(o), count: hour.count + 1 })
+    itemsSold += o.lines.reduce((s, l) => s + l.qty, 0)
     const hk = `${d.getDay()}:${d.getHours()}`
     heat.set(hk, (heat.get(hk) ?? 0) + 1)
     if (o.channel) {
@@ -77,6 +82,8 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     customShare: omzet ? customAmount / omzet : 0,
     deltaPct: prevOmzet ? (omzet - prevOmzet) / prevOmzet : null,
     daily: [...daily.entries()].sort().map(([date, v]) => ({ date, omzet: v })),
+    itemsSold,
+    hourly: [...hours.entries()].sort((a, b) => a[0] - b[0]).map(([hour, v]) => ({ hour, ...v })),
     topItems: [...items.values()].sort((a, b) => b.qty - a.qty).slice(0, 10),
     heatmap: [...heat.entries()].map(([k, c]) => {
       const [dow, hour] = k.split(':').map(Number)

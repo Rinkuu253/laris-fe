@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Card, CardTitle, Dialog, Icon, MoneyField, Segmented, TextField } from '../../components/ui'
@@ -8,7 +8,8 @@ import { useSessionStore } from '../../stores/session-store'
 import { useCashRecapStore } from '../../stores/cash-recap-store'
 import { usePrintReceipt } from '../../hooks/usePrintReceipt'
 import { container } from '@/di/container'
-import { closeShift } from '@/domain/usecases/shift'
+import { closeShift, commitOpeningCash } from '@/domain/usecases/shift'
+import { useSyncStore } from '../../stores/sync-store'
 import { buildCashRecap } from '@/domain/receipt'
 import { formatRupiah } from '@/core/lib/money'
 import { clock } from '@/core/lib/date'
@@ -100,6 +101,19 @@ export function CashRecapPage() {
     }
   }
 
+  // Modal awal dikirim sekali setelah selesai diketik (pindah kolom atau keluar halaman), bukan per ketikan.
+  const sendOpeningCash = () => {
+    if (!activeShift) return
+    void commitOpeningCash(c.shifts, activeShift.id, cashier?.id)
+      .then(() => useSyncStore.getState().syncNow())
+      .catch(() => {})
+  }
+  const sendRef = useRef(sendOpeningCash)
+  useEffect(() => {
+    if (activeShift) sendRef.current = sendOpeningCash
+  })
+  useEffect(() => () => sendRef.current(), [])
+
   const diff = actualCash - expectedCash
 
   // Add cash entry dialog
@@ -116,7 +130,7 @@ export function CashRecapPage() {
   const submitEntry = (e: React.FormEvent) => {
     e.preventDefault()
     if (!shiftId || !entryNote.trim() || entryAmount <= 0) return
-    addEntry({ shiftId, type: entryType, note: entryNote.trim(), amount: entryAmount })
+    addEntry({ shiftId, type: entryType, note: entryNote.trim(), amount: entryAmount, employeeId: cashier?.id })
     setEntryNote('')
     setEntryAmount(0)
     setEntryOpen(false)
@@ -150,6 +164,7 @@ export function CashRecapPage() {
       const updatedShift = { ...activeShift, openingCash }
       await closeShift(c.shifts, updatedShift, { closingCash: actualCash, expectedCash })
       setConfirmClose(false)
+      void useSyncStore.getState().syncNow()
       signOut()
       navigate('/pin', { replace: true })
     } catch (e) {
@@ -258,6 +273,7 @@ export function CashRecapPage() {
                 label={bi('Modal kas awal laci', 'Opening cash in drawer')}
                 value={openingCash}
                 onValueChange={handleOpeningCashChange}
+                onBlur={sendOpeningCash}
               />
             </div>
 

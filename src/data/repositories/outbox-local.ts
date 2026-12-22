@@ -4,9 +4,19 @@ import type { OutboxRepository } from '@/domain/repositories'
 
 export class OutboxLocalRepository implements OutboxRepository {
   async due(now: number, limit: number) {
-    const rows = await db.outbox.where('status').equals('pending').filter((e) => e.nextAttemptAt <= now).toArray()
-    // UUIDv7 berurutan waktu: urutan per order terjaga (paid sebelum voided).
+    const rows = await db.outbox.where('status').equals('pending').toArray()
+    // Jeda retry hanya menentukan kapan mencoba lagi. Sekali mencoba, semua yang menunggu ikut dikirim
+    // menurut urutan waktu (UUIDv7), supaya entri baru tidak mendahului yang menjadi syaratnya
+    // (shift.opened sebelum cash.recorded, clock_in sebelum clock_out).
+    if (!rows.some((e) => e.nextAttemptAt <= now)) return []
     return rows.sort((a, b) => a.id.localeCompare(b.id)).slice(0, limit)
+  }
+  async add(entry: OutboxEntry) {
+    await db.outbox.add(entry)
+  }
+  /** Entri yang belum diterima server (menunggu atau ditolak). */
+  async unsent() {
+    return db.outbox.where('status').anyOf('pending', 'failed').toArray()
   }
   async pendingCount() {
     return db.outbox.where('status').equals('pending').count()

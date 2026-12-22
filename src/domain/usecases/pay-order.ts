@@ -158,5 +158,6 @@ export function toPaidPayload(o: PaidOrder) {
       }
     }),
     payments: o.payments,
+    ...(o.taxBreakdown ? { taxBreakdown: o.taxBreakdown } : {}),
   }
 }

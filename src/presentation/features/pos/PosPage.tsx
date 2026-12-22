@@ -80,11 +80,6 @@ export function PosPage() {
   const cart = useCartStore()
   const savedStore = useSavedOrdersStore()
   const taxRules = useTaxStore((s) => s.rules)
-  const ensureTaxesSeeded = useTaxStore((s) => s.ensureSeeded)
-
-  useEffect(() => {
-    if (menu.length > 0) ensureTaxesSeeded(menu.map((m) => m.id))
-  }, [menu, ensureTaxesSeeded])
 
   const channels = activeChannels(payment).map((v) => ({ value: v, label: channelLabel[v] }))
   const orderTypes = allOrderTypes.filter((o) => o.value !== 'online' || channels.length > 0 || cart.orderType === 'online')
@@ -200,7 +195,7 @@ export function PosPage() {
       table: cart.table,
       orderDiscount: cart.orderDiscount,
       member: cart.member,
-    })
+    }, cashier?.id)
     cart.clear()
     setBreakdownOpen(false)
     showToast(`Tersimpan atas nama "${customerName}"`)
@@ -225,7 +220,7 @@ export function PosPage() {
       member: order.member,
       savedOrderId: order.id,
     })
-    savedStore.remove(order.id)
+    savedStore.remove(order.id, 'loaded')
     setSavedListOpen(false)
     showToast(`Pesanan "${order.customerName}" dimuat ke keranjang`)
   }
@@ -784,7 +779,7 @@ export function PosPage() {
         settings={settings}
         onClose={() => setSavedListOpen(false)}
         onLoad={handleLoadSaved}
-        onDelete={(id) => savedStore.remove(id)}
+        onDelete={(id) => savedStore.remove(id, 'deleted')}
       />
 
       <HistoryDialog

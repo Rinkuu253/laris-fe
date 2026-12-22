@@ -11,6 +11,7 @@ import type { Employee, EmployeeInput, OwnerSetupInput } from '@/domain/entities
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '@/domain/entities/menu'
 import type { Discount, DiscountInput } from '@/domain/entities/discount'
+import { isServiceTaxName, MANUAL_TAX_PRODUCT_ID, type TaxRule, type TaxRuleSave } from '@/domain/entities/tax'
 import { defaultOutletProfile, normalizeOutletProfile, type OutletProfile } from '@/domain/entities/outlet-profile'
 import type { OutboxEntry } from '@/domain/entities/sync'
 import type { Device } from '@/domain/entities/device'
@@ -227,6 +228,25 @@ async function serverDiscounts(): Promise<Discount[]> {
 }
 const nextSort = (xs: { sort: number }[]) => Math.max(0, ...xs.map((x) => x.sort)) + 1
 
+const taxKey = async () => ((await activeAccount()) ? 'localTaxRules' : 'demoTaxRules')
+type StoredTaxRule = TaxRuleSave & { id: string }
+const defaultDemoTax = (id: string, name: string, pct: number, active: boolean): StoredTaxRule => ({
+  id, name, pct, nature: 'exclusive', active, isService: isServiceTaxName(name), appliesToAllItems: active, appliesToCustom: active, menuItemIds: [],
+})
+async function storedTaxRules(): Promise<StoredTaxRule[]> {
+  const row = await db.kv.get(await taxKey())
+  if (row) return row.value as StoredTaxRule[]
+  return [defaultDemoTax('tax-pb1', 'PB1 (Pajak Restoran)', 10, true), defaultDemoTax('tax-service', 'Service', 5, true), defaultDemoTax('tax-ppn', 'PPN', 11, false)]
+}
+/** Bentuk yang dikirim server: productIds sudah diperluas. */
+async function serverTaxRules(): Promise<TaxRule[]> {
+  const menuIds = (await serverMenu()).filter((m) => !m.deleted).map((m) => m.id)
+  return (await storedTaxRules()).map(({ appliesToCustom, menuItemIds, ...r }) => ({
+    ...r,
+    productIds: [...(r.appliesToAllItems ? menuIds : menuItemIds), ...(appliesToCustom ? [MANUAL_TAX_PRODUCT_ID] : [])],
+  }))
+}
+
 function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const r = new FileReader()
@@ -327,6 +347,7 @@ export class DemoSyncGateway implements SyncGateway {
       outletProfile: await serverOutlet(),
       addons: await serverAddons(),
       discounts: await serverDiscounts(),
+      taxRules: await serverTaxRules(),
       members: await (async () => {
         await seedDemoMembers()
         const sent = (await db.orders.toArray()).filter((o) => o.syncStatus === 'sent')
@@ -578,6 +599,23 @@ export class DemoAdminRepository implements AdminRepository {
   async deleteSharedAddon(id: string) {
     const list = await serverAddons()
     await db.kv.put({ key: await addonKey(), value: list.map((a) => (a.id === id ? { ...a, deleted: true } : a)) })
+  }
+  async taxRules() {
+    return serverTaxRules()
+  }
+  async createTaxRule(input: TaxRuleSave) {
+    const id = uuidv7()
+    await db.kv.put({ key: await taxKey(), value: [...(await storedTaxRules()), { ...input, id }] })
+    return (await serverTaxRules()).find((r) => r.id === id)!
+  }
+  async updateTaxRule(id: string, patch: Partial<TaxRuleSave>) {
+    const list = await storedTaxRules()
+    if (!list.some((r) => r.id === id)) throw new Error('Pajak tidak ditemukan')
+    await db.kv.put({ key: await taxKey(), value: list.map((r) => (r.id === id ? { ...r, ...patch } : r)) })
+    return (await serverTaxRules()).find((r) => r.id === id)!
+  }
+  async deleteTaxRule(id: string) {
+    await db.kv.put({ key: await taxKey(), value: (await storedTaxRules()).filter((r) => r.id !== id) })
   }
   async discounts() {
     return (await serverDiscounts()).filter((d) => !d.deleted).sort((a, b) => a.sort - b.sort)

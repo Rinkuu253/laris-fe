@@ -18,6 +18,9 @@ export const compactDate = (d: Date): string => `${d.getFullYear()}${pad(d.getMo
 /** YYYY-MM-DD lokal */
 export const isoDate = (d: Date): string => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
+/** Hari bisnis (YYYY-MM-DD): berakhir 04.00, sama dengan server. */
+export const businessDate = (d: Date = new Date()): string => isoDate(new Date(d.getTime() - 4 * 3_600_000))
+
 /** 29/11/26 21.24 (gaya struk) */
 export const receiptDateTime = (d: Date): string =>
   `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${String(d.getFullYear()).slice(2)} ${pad(d.getHours())}.${pad(d.getMinutes())}`

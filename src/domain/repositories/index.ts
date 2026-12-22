@@ -12,11 +12,13 @@ import type { OutletProfile } from '../entities/outlet-profile'
 import type { PaidOrder } from '../entities/order'
 import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { Shift } from '../entities/shift'
+import type { TaxRule, TaxRuleSave } from '../entities/tax'
 import type { OutboxEntry, PullResult, PushResult } from '../entities/sync'
 import type { DashboardSummary } from '../entities/dashboard'
 import type { DiningTable, TableInput } from '../entities/table'
 import type { PaymentSettings } from '../entities/payment-settings'
-import type { TransactionDetail, TransactionPage } from '../entities/transaction'
+import type { TransactionDetail, TransactionPage, TransactionRow } from '../entities/transaction'
+import type { AttendanceReportItem, EmployeeReportRow, ProductReportRow, ShiftReportRow, TaxReportServerRow } from '../entities/report'
 import type { Member, MemberDetail, MemberInput, MemberSettings } from '../entities/member'
 
 export interface AuthRepository {
@@ -95,11 +97,15 @@ export interface ShiftRepository {
   all(): Promise<Shift[]>
   open(shift: Shift, outbox: OutboxEntry): Promise<void>
   updateOpeningCash(shiftId: string, openingCash: number): Promise<void>
+  /** Bila modal shift terbuka berbeda dari yang terkirim, simpan entri antrean buatan `build`. */
+  commitOpeningCash(shiftId: string, build: (shift: Shift) => OutboxEntry): Promise<void>
   close(shift: Shift, outbox: OutboxEntry): Promise<void>
 }
 
 export interface OutboxRepository {
   due(now: number, limit: number): Promise<OutboxEntry[]>
+  add(entry: OutboxEntry): Promise<void>
+  unsent(): Promise<OutboxEntry[]>
   pendingCount(): Promise<number>
   oldestPendingAt(): Promise<string | null>
   update(entries: OutboxEntry[]): Promise<void>
@@ -108,6 +114,19 @@ export interface OutboxRepository {
 export interface SyncGateway {
   pull(since: string | null): Promise<PullResult>
   push(entries: OutboxEntry[]): Promise<PushResult[]>
+}
+
+/** Laporan lintas perangkat. Hanya ada di mode server. */
+export interface ReportRepository {
+  products(from: string, to: string): Promise<ProductReportRow[]>
+  taxes(from: string, to: string): Promise<TaxReportServerRow[]>
+  employees(from: string, to: string): Promise<EmployeeReportRow[]>
+  shifts(from: string, to: string): Promise<ShiftReportRow[]>
+  attendances(from: string, to: string): Promise<AttendanceReportItem[]>
+  /** Transaksi satu pegawai (tanpa yang batal), terbaru dulu. */
+  employeeOrders(from: string, to: string, employeeId: string): Promise<TransactionRow[]>
+  /** Satu transaksi lengkap, untuk dilihat dan dicetak ulang. */
+  order(id: string): Promise<PaidOrder>
 }
 
 export interface AdminRepository {
@@ -139,6 +158,11 @@ export interface AdminRepository {
   /** Metode bayar, bank EDC, dan kanal ojol yang tampil di kasir. */
   paymentSettings(): Promise<PaymentSettings>
   savePaymentSettings(s: PaymentSettings): Promise<PaymentSettings>
+  /** Aturan pajak & biaya layanan. Kasir menerimanya lewat tarik data. */
+  taxRules(): Promise<TaxRule[]>
+  createTaxRule(input: TaxRuleSave): Promise<TaxRule>
+  updateTaxRule(id: string, patch: Partial<TaxRuleSave>): Promise<TaxRule>
+  deleteTaxRule(id: string): Promise<void>
   /** Profil outlet: nama, alamat, kontak, NPWP, logo. Nama ikut mengganti nama kafe. */
   outletProfile(): Promise<OutletProfile>
   saveOutletProfile(p: OutletProfile): Promise<OutletProfile>

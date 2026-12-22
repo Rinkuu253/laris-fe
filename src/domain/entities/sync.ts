@@ -6,9 +6,26 @@ import type { ReceiptSettings } from './receipt-settings'
 import type { Tenant } from './auth'
 import type { DiningTable } from './table'
 import type { PaymentSettings } from './payment-settings'
-import type { Member, MemberSettings } from './member'
+import type { Member, MemberSettings, OrderMember } from './member'
+import type { TaxRule } from './tax'
+import type { Channel, OrderLine, OrderType } from './order'
+import type { AppliedDiscount } from './discount'
+import type { Role } from './employee'
 
-export type OutboxType = 'order.paid' | 'order.voided' | 'order.refunded' | 'shift.opened' | 'shift.closed' | 'member.created'
+export type OutboxType =
+  | 'order.paid'
+  | 'order.voided'
+  | 'order.refunded'
+  | 'shift.opened'
+  | 'shift.closed'
+  | 'shift.opening_cash_changed'
+  | 'cash.recorded'
+  | 'cash.removed'
+  | 'attendance.clock_in'
+  | 'attendance.clock_out'
+  | 'saved_order.saved'
+  | 'saved_order.closed'
+  | 'member.created'
 export type OutboxStatus = 'pending' | 'sent' | 'failed'
 
 export interface OutboxEntry {
@@ -47,4 +64,34 @@ export interface PullResult {
   memberSettings: MemberSettings
   /** Order yang dibatalkan sejak cursor (dari area kelola atau perangkat lain). */
   voidedOrders?: { orderId: string; voidedAt: string; reason: string }[]
+  /** Daftar lengkap aturan pajak; tidak ada di server lama. */
+  taxRules?: TaxRule[]
+  /** Tanpa cursor hanya yang open; dengan cursor yang berubah. */
+  savedOrders?: PulledSavedOrder[]
+  /** Absensi hari bisnis ini + yang belum pulang, semua perangkat. */
+  attendances?: PulledAttendance[]
+}
+
+export interface PulledSavedOrder {
+  id: string
+  customerName: string
+  isMember: boolean
+  savedAt: string
+  lines: OrderLine[]
+  orderType: OrderType
+  channel: Channel | null
+  table: string | null
+  orderDiscount: AppliedDiscount | null
+  member: OrderMember | null
+  status: 'open' | 'loaded' | 'deleted'
+}
+
+export interface PulledAttendance {
+  id: string
+  employeeId: string
+  employeeName: string
+  role: Role
+  businessDate: string
+  clockInAt: string
+  clockOutAt: string | null
 }

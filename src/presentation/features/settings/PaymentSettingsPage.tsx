@@ -25,7 +25,6 @@ export function PaymentSettingsPage() {
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const taxRules = useTaxStore((st) => st.rules)
-  const ensureTaxesSeeded = useTaxStore((st) => st.ensureSeeded)
 
   useEffect(() => {
     container()
@@ -39,11 +38,7 @@ export function PaymentSettingsPage() {
       .admin.receiptSettings()
       .then(setRcp)
       .catch(async () => setRcp(await container().catalog.receiptSettings()))
-    container()
-      .catalog.menuItems()
-      .then((items) => ensureTaxesSeeded(items.map((m) => m.id)))
-      .catch(() => {})
-  }, [ensureTaxesSeeded])
+  }, [])
 
   const set = <K extends keyof PaymentSettings>(k: K, v: PaymentSettings[K]) => {
     setS((x) => ({ ...x, [k]: v }))

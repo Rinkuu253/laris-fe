@@ -9,7 +9,10 @@ import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
 import { useBilingual, useT } from '../../i18n/useT'
+import { LocalOnlyNotice } from './LocalOnlyNotice'
+import { useServerReport } from './useServerReport'
 import { downloadXlsx } from './xlsx'
+import { categoryRowsFromProducts } from '@/domain/usecases/reports'
 
 interface CategoryRow {
   id: string
@@ -38,7 +41,9 @@ export function CategorySalesReportPage() {
   const categoriesRaw = useLiveQuery(() => c.catalog.categories(), [])
   const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
 
-  const rows = useMemo<CategoryRow[]>(() => {
+  const server = useServerReport((r) => r.products(from, to), `${from}:${to}`)
+
+  const localRows = useMemo<CategoryRow[]>(() => {
     const orders = (ordersRaw ?? []).filter((o) => {
       const d = isoDate(new Date(o.paidAt))
       return d >= from && d <= to
@@ -83,6 +88,7 @@ export function CategorySalesReportPage() {
       return b.sales - a.sales
     })
   }, [ordersRaw, categoriesRaw, menuRaw, from, to])
+  const rows = useMemo(() => (server.data ? categoryRowsFromProducts(server.data) : localRows), [server.data, localRows])
 
   const filtered = useMemo(
     () => (catFilter === 'all' ? rows : rows.filter((r) => r.id === catFilter)),
@@ -124,6 +130,8 @@ export function CategorySalesReportPage() {
           </Button>
         }
       />
+
+      <LocalOnlyNotice show={server.failed} />
 
       {/* Filter Bar (terkunci di atas) */}
       <div className="flex flex-none flex-wrap items-center gap-2">

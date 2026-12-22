@@ -85,7 +85,7 @@ export function calculateTotalsWithTaxes(
       const amount = included
         ? Math.round((eligibleNet * rule.pct) / (100 + rule.pct))
         : Math.round((eligibleNet * rule.pct) / 100)
-      const isService = isServiceTaxName(rule.name)
+      const isService = rule.isService ?? isServiceTaxName(rule.name)
 
       taxBreakdown.push({
         taxId: rule.id,

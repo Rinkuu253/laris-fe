@@ -8,12 +8,15 @@ import { roleLabel } from '@/domain/entities/employee'
 import {
   attendanceDurationSec,
   formatDurationSec,
+  fromPulledAttendance,
   useAttendanceStore,
   type AttendanceRecord,
 } from '../../stores/attendance-store'
 import { useSessionStore } from '../../stores/session-store'
 import { formatRangeReadable, parseIsoLocal, useReportDateStore } from '../../stores/report-date-store'
 import { useBilingual, useT } from '../../i18n/useT'
+import { LocalOnlyNotice } from './LocalOnlyNotice'
+import { useServerReport } from './useServerReport'
 import { downloadXlsx } from './xlsx'
 
 const DAY_NAMES_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu']
@@ -69,7 +72,9 @@ export function AttendanceReportPage() {
   const c = container()
   const { from, to } = useReportDateStore()
   const tenantName = useSessionStore((s) => s.auth?.tenant.name ?? 'Laris')
-  const records = useAttendanceStore((s) => s.records)
+  const localRecords = useAttendanceStore((s) => s.records)
+  const server = useServerReport((r) => r.attendances(from, to), `${from}:${to}`)
+  const records = useMemo(() => server.data?.map(fromPulledAttendance) ?? localRecords, [server.data, localRecords])
   const employeesRaw = useLiveQuery(() => c.catalog.employees(), [])
 
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null)
@@ -139,6 +144,8 @@ export function AttendanceReportPage() {
             </>
           }
         />
+
+        <LocalOnlyNotice show={server.failed} />
 
         {/* Kartu Ringkasan Atas Terkunci (Total Waktu dinamis + Pemilih Tanggal) */}
         <Card className="flex flex-none flex-wrap items-center justify-between gap-3 p-4">
@@ -220,6 +227,8 @@ export function AttendanceReportPage() {
           </>
         }
       />
+
+      <LocalOnlyNotice show={server.failed} />
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[600px] border-collapse text-sm">

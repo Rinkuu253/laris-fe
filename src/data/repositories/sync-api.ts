@@ -9,6 +9,10 @@ import { employeeSchema } from '@/domain/entities/employee'
 import { receiptSettingsSchema } from '@/domain/entities/receipt-settings'
 import { tenantSchema } from '@/domain/entities/auth'
 import { diningTableSchema } from '@/domain/entities/table'
+import { taxRuleSchema } from '@/domain/entities/tax'
+import { channelSchema, orderLineSchema, orderTypeSchema } from '@/domain/entities/order'
+import { appliedDiscountSchema } from '@/domain/entities/discount'
+import { roleSchema } from '@/domain/entities/employee'
 import { defaultPaymentSettings, paymentSettingsSchema } from '@/domain/entities/payment-settings'
 import type { OutboxEntry, PullResult, PushResult } from '@/domain/entities/sync'
 import type { SyncGateway } from '@/domain/repositories'
@@ -32,6 +36,38 @@ const pullSchema = z.object({
   members: z.array(memberSchema).default([]),
   memberSettings: memberSettingsSchema.default(defaultMemberSettings),
   voidedOrders: z.array(z.object({ orderId: z.string(), voidedAt: z.string(), reason: z.string() })).default([]),
+  // Server lama tidak mengirim tiga field ini: biarkan kosong supaya data di perangkat tidak ditimpa.
+  taxRules: z.array(taxRuleSchema).optional(),
+  savedOrders: z
+    .array(
+      z.object({
+        id: z.string(),
+        customerName: z.string(),
+        isMember: z.boolean().default(false),
+        savedAt: z.string(),
+        lines: z.array(orderLineSchema),
+        orderType: orderTypeSchema,
+        channel: channelSchema.nullable().default(null),
+        table: z.string().nullable().default(null),
+        orderDiscount: appliedDiscountSchema.nullable().default(null),
+        member: z.object({ id: z.string(), name: z.string(), phone: z.string() }).nullable().default(null),
+        status: z.enum(['open', 'loaded', 'deleted']),
+      }),
+    )
+    .optional(),
+  attendances: z
+    .array(
+      z.object({
+        id: z.string(),
+        employeeId: z.string(),
+        employeeName: z.string(),
+        role: roleSchema,
+        businessDate: z.string(),
+        clockInAt: z.string(),
+        clockOutAt: z.string().nullable(),
+      }),
+    )
+    .optional(),
 })
 
 const pushSchema = z.object({

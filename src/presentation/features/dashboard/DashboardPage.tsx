@@ -5,8 +5,9 @@ import { DateRangePicker } from '../../components/ui/DateRangePicker'
 import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { container } from '@/di/container'
 import type { DashboardSummary } from '@/domain/entities/dashboard'
-import { channelLabel, type PaidOrder } from '@/domain/entities/order'
-import { netRevenue, summarize } from '@/domain/usecases/dashboard'
+import { channelLabel } from '@/domain/entities/order'
+import { summarize } from '@/domain/usecases/dashboard'
+import { useSyncStore } from '../../stores/sync-store'
 import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { errorMessage } from '@/core/lib/result'
@@ -44,17 +45,20 @@ export function DashboardPage() {
   const allOrdersRaw = useLiveQuery(() => c.orders.all(), [])
   const allOrders = useMemo(() => allOrdersRaw ?? [], [allOrdersRaw])
 
-  const [remoteData, setRemoteData] = useState<DashboardSummary | null>(null)
+  const [remote, setRemote] = useState<{ range: string; data: DashboardSummary } | null>(null)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
-    container()
-      .admin.dashboard(from, to)
+    // Kirim dulu antrean perangkat ini supaya ikut terhitung.
+    useSyncStore
+      .getState()
+      .syncNow()
+      .then(() => container().admin.dashboard(from, to))
       .then((d) => {
         if (!alive) return
         setError(null)
-        setRemoteData(d)
+        setRemote({ range: `${from}:${to}`, data: d })
       })
       .catch((e) => alive && setError(errorMessage(e)))
     return () => {
@@ -64,36 +68,20 @@ export function DashboardPage() {
 
   const periodDays = dayCountBetween(from, to)
 
-  // Filter pesanan nyata di perangkat untuk menghitung total produk terjual, tren adaptif, dan wawasan.
-  const rangeOrders = useMemo(
-    () =>
-      allOrders.filter((o) => {
-        const d = isoDate(new Date(o.paidAt))
-        return d >= from && d <= to
-      }),
-    [allOrders, from, to],
-  )
-
-  const prevOrders = useMemo(() => {
+  // Cadangan dari transaksi di perangkat ini bila server tidak terjangkau.
+  const localSummary = useMemo(() => {
     const prevEnd = addDaysLocal(parseIsoLocal(from), -1)
-    const prevStart = addDaysLocal(prevEnd, -(periodDays - 1))
-    const pFrom = isoDate(prevStart)
+    const pFrom = isoDate(addDaysLocal(prevEnd, -(periodDays - 1)))
     const pTo = isoDate(prevEnd)
-    return allOrders.filter((o) => {
+    const previous = allOrders.filter((o) => {
       const d = isoDate(new Date(o.paidAt))
       return d >= pFrom && d <= pTo
     })
-  }, [allOrders, from, periodDays])
-
-  const localSummary = useMemo(() => summarize(rangeOrders, from, to, prevOrders), [rangeOrders, from, to, prevOrders])
-  const data = remoteData && remoteData.trxCount >= localSummary.trxCount ? remoteData : localSummary
-
-  const totalProductsSold = useMemo(() => {
-    if (rangeOrders.length > 0) {
-      return rangeOrders.reduce((s, o) => s + o.lines.reduce((ls, l) => ls + l.qty, 0), 0)
-    }
-    return data.topItems.reduce((s, it) => s + it.qty, 0)
-  }, [rangeOrders, data.topItems])
+    return summarize(allOrders, from, to, previous)
+  }, [allOrders, from, to, periodDays])
+  // Hasil rentang sebelumnya tidak ditampilkan untuk rentang yang baru.
+  const data = remote?.range === `${from}:${to}` ? remote.data : localSummary
+  const totalProductsSold = data.itemsSold ?? data.topItems.reduce((s, it) => s + it.qty, 0)
 
   // Wawasan 4 baris
   const insights = useMemo(() => {
@@ -103,16 +91,9 @@ export function DashboardPage() {
     // Hari paling ramai
     const dowTotals = new Map<number, number>()
     const hourTotals = new Map<number, number>()
-    for (const o of rangeOrders) {
-      const dt = new Date(o.paidAt)
-      dowTotals.set(dt.getDay(), (dowTotals.get(dt.getDay()) ?? 0) + 1)
-      hourTotals.set(dt.getHours(), (hourTotals.get(dt.getHours()) ?? 0) + 1)
-    }
-    if (dowTotals.size === 0 && data.heatmap.length > 0) {
-      for (const cell of data.heatmap) {
-        dowTotals.set(cell.dow, (dowTotals.get(cell.dow) ?? 0) + cell.count)
-        hourTotals.set(cell.hour, (hourTotals.get(cell.hour) ?? 0) + cell.count)
-      }
+    for (const cell of data.heatmap) {
+      dowTotals.set(cell.dow, (dowTotals.get(cell.dow) ?? 0) + cell.count)
+      hourTotals.set(cell.hour, (hourTotals.get(cell.hour) ?? 0) + cell.count)
     }
     let bestDow: number | null = null
     let bestDowVal = -1
@@ -137,12 +118,12 @@ export function DashboardPage() {
       busiestDay: bestDow !== null ? dayNames[bestDow] : '—',
       busiestHour: bestHour !== null ? `${String(bestHour).padStart(2, '0')}:00` : '—',
     }
-  }, [data, periodDays, rangeOrders, lang])
+  }, [data, periodDays, lang])
 
   // Grafik Tren adaptif sesuai rentang tanggal
   const trendChart = useMemo(
-    () => buildAdaptiveTrend(rangeOrders, data.daily, from, to, periodDays, lang),
-    [rangeOrders, data.daily, from, to, periodDays, lang],
+    () => buildAdaptiveTrend(data.hourly ?? localSummary.hourly ?? [], data.daily, from, to, periodDays, lang),
+    [data, localSummary, from, to, periodDays, lang],
   )
 
   const paymentTotal = data.payments.reduce((s, p) => s + p.amount, 0)
@@ -325,8 +306,8 @@ function InsightRow({ label, value, last }: { label: string; value: string; last
 }
 
 function buildAdaptiveTrend(
-  orders: PaidOrder[],
-  dailyFallback: DashboardSummary['daily'],
+  hourly: NonNullable<DashboardSummary['hourly']>,
+  daily: DashboardSummary['daily'],
   from: string,
   to: string,
   days: number,
@@ -349,12 +330,7 @@ function buildAdaptiveTrend(
       ['20-22', 20, 24],
     ]
     const bars = blocks.map(([label, startH, endH]) => {
-      const sum = orders
-        .filter((o) => {
-          const h = new Date(o.paidAt).getHours()
-          return h >= startH && h < endH
-        })
-        .reduce((s, o) => s + netRevenue(o), 0)
+      const sum = hourly.filter((h) => h.hour >= startH && h.hour < endH).reduce((s, h) => s + h.omzet, 0)
       const val = Math.round(sum / 1000)
       return { label, value: val, valueLabel: `${val.toLocaleString(loc)}` }
     })
@@ -369,9 +345,7 @@ function buildAdaptiveTrend(
     for (let i = count - 1; i >= 0; i--) {
       const d = addDaysLocal(endDate, -i)
       const key = isoDate(d)
-      const fromOrders = orders.filter((o) => isoDate(new Date(o.paidAt)) === key).reduce((s, o) => s + netRevenue(o), 0)
-      const fromDaily = dailyFallback.find((x) => x.date === key)?.omzet ?? 0
-      const sum = Math.max(fromOrders, fromDaily)
+      const sum = daily.find((x) => x.date === key)?.omzet ?? 0
       const val = Math.round(sum / 1000)
       bars.push({
         label: dayNames[d.getDay()].slice(0, 3),
@@ -390,12 +364,7 @@ function buildAdaptiveTrend(
     const bars = Array.from({ length: bucketCount }, (_, idx) => {
       const bStart = isoDate(addDaysLocal(start, idx * bucketDays))
       const bEnd = isoDate(addDaysLocal(start, (idx + 1) * bucketDays - 1))
-      const sum = orders
-        .filter((o) => {
-          const k = isoDate(new Date(o.paidAt))
-          return k >= bStart && k <= bEnd
-        })
-        .reduce((s, o) => s + netRevenue(o), 0)
+      const sum = daily.filter((x) => x.date >= bStart && x.date <= bEnd).reduce((s, x) => s + x.omzet, 0)
       const val = Math.round(sum / 1000)
       return { label: `${isEn ? 'Wk' : 'Mgg'} ${idx + 1}`, value: val, valueLabel: `${val.toLocaleString(loc)}` }
     })
@@ -407,9 +376,7 @@ function buildAdaptiveTrend(
   const bars = Array.from({ length: 6 }, (_, idx) => {
     const d = new Date(endD.getFullYear(), endD.getMonth() - (5 - idx), 1)
     const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
-    const sum = orders
-      .filter((o) => isoDate(new Date(o.paidAt)).startsWith(ym))
-      .reduce((s, o) => s + netRevenue(o), 0)
+    const sum = daily.filter((x) => x.date.startsWith(ym)).reduce((s, x) => s + x.omzet, 0)
     const val = Math.round(sum / 1000)
     return { label: monthNames[d.getMonth()], value: val, valueLabel: `${val.toLocaleString(loc)}` }
   })

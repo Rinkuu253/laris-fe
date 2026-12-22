@@ -6,11 +6,14 @@ import { container } from '@/di/container'
 import {
   MANUAL_TAX_PRODUCT_ID,
   taxNatureLabel,
+  toTaxRuleSave,
   type TaxNature,
   type TaxRule,
 } from '@/domain/entities/tax'
 import { useTaxStore } from '../../stores/tax-store'
-import { useBilingual, useT } from '../../i18n/useT'
+import { refreshTaxRules } from '../../stores/tax-sync'
+import { errorMessage } from '@/core/lib/result'
+import { useBilingual, useT, useTErr } from '../../i18n/useT'
 import { ConfirmDialog, SearchBox } from './shared'
 import { cn } from '@/core/lib/cn'
 
@@ -45,11 +48,31 @@ export function TaxSettingsPage() {
   const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
   const menu = useMemo(() => menuRaw ?? [], [menuRaw])
 
-  const { rules, ensureSeeded, addRule, updateRule, toggleRule, deleteRule } = useTaxStore()
+  const rules = useTaxStore((s) => s.rules)
+  const [saving, setSaving] = useState(false)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const terr = useTErr()
 
   useEffect(() => {
-    if (menu.length > 0) ensureSeeded(menu.map((m) => m.id))
-  }, [menu, ensureSeeded])
+    refreshTaxRules().catch((e) => setLoadError(errorMessage(e)))
+  }, [])
+
+  /** Simpan ke server lalu segarkan salinan di perangkat. Butuh koneksi. */
+  const commit = async (action: () => Promise<unknown>): Promise<boolean> => {
+    setSaving(true)
+    setLoadError(null)
+    try {
+      await action()
+      await refreshTaxRules()
+      return true
+    } catch (e) {
+      setLoadError(errorMessage(e))
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+  const menuIds = () => menu.map((m) => m.id)
 
   const [search, setSearch] = useState('')
   const [form, setForm] = useState<TaxFormDraft | null>(null)
@@ -81,8 +104,8 @@ export function TaxSettingsPage() {
     setPickerOpen(true)
   }
 
-  const saveForm = (createAnother: boolean) => {
-    if (!form) return
+  const saveForm = async (createAnother: boolean) => {
+    if (!form || saving) return
     const name = form.name.trim()
     const pct = parseFloat(form.pct.replace(',', '.'))
     if (!name) {
@@ -94,25 +117,10 @@ export function TaxSettingsPage() {
       return
     }
     setFormError(null)
-    if (form.id) {
-      updateRule(form.id, {
-        name,
-        pct,
-        active: form.active,
-        nature: form.nature,
-        productIds: [...form.productIds],
-      })
-      setForm(null)
-    } else {
-      addRule({
-        name,
-        pct,
-        active: form.active,
-        nature: form.nature,
-        productIds: [...form.productIds],
-      })
-      setForm(createAnother ? emptyDraft() : null)
-    }
+    const id = form.id
+    const save = toTaxRuleSave({ name, pct, nature: form.nature, active: form.active, productIds: form.productIds }, menuIds())
+    const ok = await commit(() => (id ? c.admin.updateTaxRule(id, save) : c.admin.createTaxRule(save)))
+    if (ok) setForm(createAnother && !id ? emptyDraft() : null)
   }
 
   // Halaman Tambah / Ubah Pajak
@@ -141,20 +149,20 @@ export function TaxSettingsPage() {
                 <Icon name="back" size={15} /> {bi('Daftar', 'List')}
               </Button>
               {!form.id && (
-                <Button variant="secondary" size="md" onClick={() => saveForm(true)}>
+                <Button variant="secondary" size="md" disabled={saving} onClick={() => saveForm(true)}>
                   {bi('Simpan & Buat Lagi', 'Save & Add Another')}
                 </Button>
               )}
-              <Button size="md" onClick={() => saveForm(false)}>
+              <Button size="md" loading={saving} onClick={() => saveForm(false)}>
                 {t('common.save')}
               </Button>
             </>
           }
         />
 
-        {formError && (
+        {(formError ?? loadError) && (
           <div role="alert" className="rounded-control bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
-            {formError}
+            {formError ?? terr(loadError!)}
           </div>
         )}
 
@@ -372,6 +380,12 @@ export function TaxSettingsPage() {
         }
       />
 
+      {loadError && (
+        <div role="alert" className="flex-none rounded-control bg-danger-soft px-4 py-3 text-sm font-semibold text-danger">
+          {terr(loadError)}
+        </div>
+      )}
+
       <div className="flex-none">
         <SearchBox value={search} onChange={setSearch} label={bi('Cari Nama Pajak', 'Search tax name')} />
       </div>
@@ -401,7 +415,8 @@ export function TaxSettingsPage() {
                     role="switch"
                     aria-checked={rule.active}
                     aria-label={`Aktifkan ${rule.name}`}
-                    onClick={() => toggleRule(rule.id)}
+                    disabled={saving}
+                    onClick={() => void commit(() => c.admin.updateTaxRule(rule.id, { active: !rule.active }))}
                     className={cn(
                       'relative inline-flex h-6 w-11 cursor-pointer items-center rounded-full border-0 transition',
                       rule.active ? 'bg-brand' : 'bg-line-strong/50',
@@ -456,7 +471,7 @@ export function TaxSettingsPage() {
         confirmLabel="Hapus"
         onClose={() => setDelTarget(null)}
         onConfirm={() => {
-          if (delTarget) deleteRule(delTarget.id)
+          if (delTarget) void commit(() => c.admin.deleteTaxRule(delTarget.id))
         }}
       />
     </div>

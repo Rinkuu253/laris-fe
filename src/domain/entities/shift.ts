@@ -6,6 +6,8 @@ export interface Shift {
   deviceId: string
   openedAt: string
   openingCash: number
+  /** Modal awal yang terakhir dikirim ke server; kosong di data versi lama. */
+  openingCashSynced?: number
   closedAt: string | null
   closingCash: number | null
   expectedCash: number | null

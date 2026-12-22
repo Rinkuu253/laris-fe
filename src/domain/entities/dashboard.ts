@@ -8,6 +8,9 @@ export interface DashboardSummary {
   customShare: number
   deltaPct: number | null
   daily: { date: string; omzet: number }[]
+  /** Tidak ada di server lama. */
+  itemsSold?: number
+  hourly?: { hour: number; omzet: number; count: number }[]
   topItems: { name: string; qty: number; omzet: number; isCustom: boolean }[]
   /** dow: 0 Minggu .. 6 Sabtu */
   heatmap: { dow: number; hour: number; count: number }[]

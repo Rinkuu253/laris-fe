@@ -14,6 +14,7 @@ import { paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/p
 import { AppError, isAppError } from '@/core/lib/result'
 import { categorySchema, menuItemSchema, sharedAddonSchema, type CategoryInput, type MenuItemInput, type SharedAddonInput } from '@/domain/entities/menu'
 import { discountSchema, type DiscountInput } from '@/domain/entities/discount'
+import { taxRuleSchema, type TaxRuleSave } from '@/domain/entities/tax'
 import { outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
 import { memberOrderSchema, memberSchema, memberSettingsSchema, type MemberInput, type MemberSettings } from '@/domain/entities/member'
 
@@ -25,6 +26,8 @@ const summarySchema = z.object({
   customShare: z.number(),
   deltaPct: z.number().nullable().default(null),
   daily: z.array(z.object({ date: z.string(), omzet: z.number() })),
+  itemsSold: z.number().optional(),
+  hourly: z.array(z.object({ hour: z.number(), omzet: z.number(), count: z.number() })).optional(),
   topItems: z.array(z.object({ name: z.string(), qty: z.number(), omzet: z.number(), isCustom: z.boolean() })),
   heatmap: z.array(z.object({ dow: z.number(), hour: z.number(), count: z.number() })),
   payments: z.array(z.object({ method: z.enum(['cash', 'qris', 'edc', 'ojol']), amount: z.number(), count: z.number() })),
@@ -174,6 +177,21 @@ export class AdminApiRepository implements AdminRepository {
   }
   async deleteSharedAddon(id: string) {
     await http.delete(`/addons/${id}`)
+  }
+  async taxRules() {
+    const { data } = await http.get('/tax-rules')
+    return parseResponse(z.array(taxRuleSchema), data, 'pajak')
+  }
+  async createTaxRule(input: TaxRuleSave) {
+    const { data } = await http.post('/tax-rules', input)
+    return parseResponse(taxRuleSchema, data, 'pajak')
+  }
+  async updateTaxRule(id: string, patch: Partial<TaxRuleSave>) {
+    const { data } = await http.patch(`/tax-rules/${id}`, patch)
+    return parseResponse(taxRuleSchema, data, 'pajak')
+  }
+  async deleteTaxRule(id: string) {
+    await http.delete(`/tax-rules/${id}`)
   }
   async discounts() {
     const { data } = await http.get('/discounts')

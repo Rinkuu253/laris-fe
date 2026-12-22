@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Icon, TextField } from '../../components/ui'
 import type { SavedOrder } from '../../stores/saved-orders-store'
-import { calculateTotals } from '@/domain/usecases/calculate-totals'
+import { calculateTotalsWithTaxes } from '@/domain/usecases/calculate-totals'
+import { useTaxStore } from '../../stores/tax-store'
+import { useSyncStore } from '../../stores/sync-store'
 import { orderTypeLabel } from '@/domain/entities/order'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
 import { formatRupiah } from '@/core/lib/money'
@@ -96,6 +98,11 @@ export function SavedOrdersDialog({
   onLoad: (order: SavedOrder) => void
   onDelete: (id: string) => void
 }) {
+  const taxRules = useTaxStore((s) => s.rules)
+  // Ambil pesanan yang disimpan atau ditutup di perangkat lain.
+  useEffect(() => {
+    if (open) void useSyncStore.getState().syncNow({ pull: true })
+  }, [open])
   return (
     <Dialog
       open={open}
@@ -112,7 +119,7 @@ export function SavedOrdersDialog({
         ) : (
           orders.map((o) => {
             const qty = o.lines.reduce((s, l) => s + l.qty, 0)
-            const total = calculateTotals(o.lines, settings, o.orderType, o.orderDiscount).total
+            const total = calculateTotalsWithTaxes(o.lines, settings.roundTo100, o.orderType, o.orderDiscount, taxRules).total
             return (
               <div
                 key={o.id}

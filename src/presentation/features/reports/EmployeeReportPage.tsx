@@ -5,7 +5,9 @@ import { DateRangePicker } from '../../components/ui/DateRangePicker'
 import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { container } from '@/di/container'
 import { roleLabel } from '@/domain/entities/employee'
-import { paymentMethodLabel, type PaidOrder } from '@/domain/entities/order'
+import { paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
+import type { ShiftReportRow } from '@/domain/entities/report'
+import { errorMessage } from '@/core/lib/result'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { buildReceipt } from '@/domain/receipt'
@@ -17,7 +19,16 @@ import { clock, isoDate, longDate } from '@/core/lib/date'
 import { cn } from '@/core/lib/cn'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
 import { useBilingual, useT } from '../../i18n/useT'
+import { LocalOnlyNotice } from './LocalOnlyNotice'
+import { useServerReport } from './useServerReport'
 import { downloadXlsx } from './xlsx'
+
+interface OrderListItem {
+  id: string
+  paidAt: string
+  total: number
+  method?: PaymentMethod | null
+}
 
 /**
  * Laporan > Laporan Pegawai:
@@ -42,6 +53,25 @@ export function EmployeeReportPage() {
   const [selectedEmpId, setSelectedEmpId] = useState<string | null>(null)
   const [detailTab, setDetailTab] = useState<'trx' | 'rekap'>('trx')
   const [pickedOrder, setPickedOrder] = useState<PaidOrder | null>(null)
+  const [detailError, setDetailError] = useState<string | null>(null)
+  const range = `${from}:${to}`
+  const sales = useServerReport((r) => r.employees(from, to), range)
+  const serverShifts = useServerReport((r) => r.shifts(from, to), range)
+  const serverOrders = useServerReport(
+    (r) => (selectedEmpId ? r.employeeOrders(from, to, selectedEmpId) : Promise.resolve([])),
+    `${range}:${selectedEmpId}`,
+  )
+
+  const openOrder = async (row: OrderListItem) => {
+    setDetailError(null)
+    try {
+      // Transaksi perangkat ini dipakai langsung; dari perangkat lain diambil dari server.
+      const local = (ordersRaw ?? []).find((o) => o.id === row.id)
+      setPickedOrder(local ?? (await container().reports!.order(row.id)))
+    } catch (e) {
+      setDetailError(errorMessage(e))
+    }
+  }
 
   const rangeOrders = useMemo(
     () =>
@@ -65,18 +95,20 @@ export function EmployeeReportPage() {
     const emps = employeesRaw ?? []
     return emps.map((e) => {
       const empOrders = rangeOrders.filter((o) => o.employeeId === e.id)
-      const empShifts = rangeShifts.filter((s) => s.employeeId === e.id)
-      const totalSales = empOrders.reduce((s, o) => s + o.total, 0)
+      const empShifts: ShiftReportRow[] = serverShifts.data
+        ? serverShifts.data.filter((s) => s.employeeId === e.id)
+        : rangeShifts.filter((s) => s.employeeId === e.id)
+      const remote = sales.data?.find((r) => r.employeeId === e.id)
       return {
         employee: e,
-        orders: empOrders,
+        localOrders: empOrders,
         shifts: empShifts,
-        trxCount: empOrders.length,
-        totalSales,
+        trxCount: sales.data ? (remote?.trxCount ?? 0) : empOrders.length,
+        totalSales: sales.data ? (remote?.totalSales ?? 0) : empOrders.reduce((s, o) => s + o.total, 0),
         recapCount: empShifts.filter((s) => s.closedAt !== null).length,
       }
     })
-  }, [employeesRaw, rangeOrders, rangeShifts])
+  }, [employeesRaw, rangeOrders, rangeShifts, sales.data, serverShifts.data])
 
   const selected = useMemo(
     () => (selectedEmpId ? employeeStats.find((s) => s.employee.id === selectedEmpId) ?? null : null),
@@ -98,7 +130,10 @@ export function EmployeeReportPage() {
 
   // Halaman Detail Pegawai
   if (selected) {
-    const { employee, orders, shifts, trxCount, totalSales, recapCount } = selected
+    const { employee, localOrders, shifts, trxCount, totalSales, recapCount } = selected
+    const orders: OrderListItem[] = serverOrders.data
+      ? serverOrders.data.map((o) => ({ id: o.id, paidAt: o.paidAt, total: o.total, method: o.paymentMethod as PaymentMethod | null }))
+      : localOrders.map((o) => ({ id: o.id, paidAt: o.paidAt, total: o.total, method: o.payments[0]?.method }))
     return (
       <div className="mx-auto flex max-w-[1200px] flex-col gap-2.5 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-3.5">
         <AdminPageHeader
@@ -161,6 +196,9 @@ export function EmployeeReportPage() {
           </button>
         </div>
 
+        <LocalOnlyNotice show={sales.failed || serverOrders.failed || serverShifts.failed} />
+        {detailError && <div role="alert" className="flex-none text-xs font-semibold text-danger">{detailError}</div>}
+
         {/* Tabel (hanya bagian ini yang di-scroll) */}
         <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
           {detailTab === 'trx' ? (
@@ -177,7 +215,7 @@ export function EmployeeReportPage() {
               <tbody className="divide-y divide-line-soft">
                 {orders.map((o) => {
                   const dt = new Date(o.paidAt)
-                  const method = o.payments[0]?.method
+                  const method = o.method
                   return (
                     <tr key={o.id}>
                       <td className="px-4 py-3 font-semibold text-ink">
@@ -189,7 +227,7 @@ export function EmployeeReportPage() {
                         Kasir{method ? ` (${paymentMethodLabel[method]})` : ''}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <Button variant="secondary" size="sm" onClick={() => setPickedOrder(o)}>
+                        <Button variant="secondary" size="sm" onClick={() => void openOrder(o)}>
                           Detail
                         </Button>
                       </td>
@@ -357,6 +395,8 @@ export function EmployeeReportPage() {
           </>
         }
       />
+
+      <LocalOnlyNotice show={sales.failed || serverShifts.failed} />
 
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[660px] border-collapse text-sm">

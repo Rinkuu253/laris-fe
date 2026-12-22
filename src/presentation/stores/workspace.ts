@@ -49,7 +49,7 @@ function resetAccountStores(opts: { keepDevice: boolean; keepTransactions: boole
   useCashierStore.getState().lock()
   if (!opts.keepTransactions) {
     useSavedOrdersStore.getState().clear()
-    useTaxStore.setState({ rules: [], seeded: false })
+    useTaxStore.getState().reset()
     useAttendanceStore.setState({ records: [] })
     useCashRecapStore.setState({ entries: [] })
     useCashierStore.getState().signOut()

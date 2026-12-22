@@ -14,6 +14,7 @@ export const transactionRowSchema = z.object({
   memberName: z.string().nullable().optional(),
   total: z.number(),
   status: orderStatusSchema,
+  paymentMethod: z.string().nullable().optional(),
   flags: z.array(z.string()).default([]),
   paidAt: z.string(),
 })

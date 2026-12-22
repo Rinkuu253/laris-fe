@@ -1,4 +1,4 @@
-import type { OutboxEntry, PushResult } from '../entities/sync'
+import type { OutboxEntry, PullResult, PushResult } from '../entities/sync'
 import type { CatalogRepository, OrderRepository, OutboxRepository, SyncGateway } from '../repositories'
 
 /** Jeda bertingkat setelah gagal: 5 dtk, 15 dtk, 1 mnt, lalu tetap 5 mnt. */
@@ -24,6 +24,8 @@ export interface SyncDeps {
   outbox: OutboxRepository
   catalog: CatalogRepository
   orders: OrderRepository
+  /** Data tarik yang disimpan di luar katalog (pajak, pesanan tersimpan, absensi). */
+  applyExtra?: (result: PullResult, since: string | null) => Promise<void>
 }
 
 /** Kirim antrean yang jatuh tempo. Entri dikirim berurutan menurut ID (UUIDv7 = urutan waktu). */
@@ -45,6 +47,8 @@ export async function pushOutbox(deps: SyncDeps, now = Date.now()): Promise<{ se
 
 export async function pullCatalog(deps: SyncDeps, since: string | null): Promise<string> {
   const result = await deps.gateway.pull(since)
+  // Sebelum applyPull menyimpan cursor: bila gagal, tarikan berikutnya mengulang dari cursor lama.
+  await deps.applyExtra?.(result, since)
   await deps.catalog.applyPull(result)
   // Order batal (void) tidak dihitung lagi di laporan, dashboard, dan rekap kas lokal.
   await deps.orders.markVoided(result.voidedOrders ?? [])

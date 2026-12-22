@@ -19,6 +19,10 @@ export const taxRuleSchema = z.object({
   active: z.boolean().default(true),
   /** Daftar ID MenuItem yang kena pajak ini, ditambah 'manual' untuk Tagihan tambahan. */
   productIds: z.array(z.string()).default([]),
+  /** Biaya layanan (bukan pajak). Kosong di data lama: ditebak dari nama. */
+  isService: z.boolean().optional(),
+  /** Berlaku untuk semua menu, termasuk menu yang ditambahkan nanti. */
+  appliesToAllItems: z.boolean().optional(),
 })
 export type TaxRule = z.infer<typeof taxRuleSchema>
 
@@ -37,4 +41,32 @@ export interface TaxLineBreakdown {
 export function isServiceTaxName(name: string): boolean {
   const low = name.toLowerCase()
   return low.includes('service') || low.includes('layanan')
+}
+
+/** Yang dikirim ke server saat membuat atau mengubah aturan pajak (kontrak /tax-rules). */
+export interface TaxRuleSave {
+  name: string
+  pct: number
+  nature: TaxNature
+  active: boolean
+  isService: boolean
+  appliesToAllItems: boolean
+  appliesToCustom: boolean
+  menuItemIds: string[]
+}
+
+/** Bentuk simpan dari daftar produk yang dipilih di layar pajak. */
+export function toTaxRuleSave(input: { name: string; pct: number; nature: TaxNature; active: boolean; isService?: boolean; productIds: string[] }, menuIds: string[]): TaxRuleSave {
+  const picked = new Set(input.productIds)
+  const all = menuIds.length > 0 && menuIds.every((id) => picked.has(id))
+  return {
+    name: input.name,
+    pct: input.pct,
+    nature: input.nature,
+    active: input.active,
+    isService: input.isService ?? isServiceTaxName(input.name),
+    appliesToAllItems: all,
+    appliesToCustom: picked.has(MANUAL_TAX_PRODUCT_ID),
+    menuItemIds: all ? [] : menuIds.filter((id) => picked.has(id)),
+  }
 }

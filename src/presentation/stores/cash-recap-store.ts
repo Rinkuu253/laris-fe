@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { uuidv7 } from '@/core/lib/id'
 import { toLocalIso } from '@/core/lib/date'
+import { enqueue } from './enqueue'
 
 export interface CashEntry {
   id: string
@@ -10,11 +11,22 @@ export interface CashEntry {
   note: string
   amount: number
   createdAt: string
+  employeeId?: string | null
 }
+
+export const toCashPayload = (e: CashEntry) => ({
+  id: e.id,
+  shiftId: e.shiftId,
+  employeeId: e.employeeId ?? null,
+  type: e.type,
+  amount: e.amount,
+  note: e.note.slice(0, 120),
+  createdAt: e.createdAt,
+})
 
 interface CashRecapState {
   entries: CashEntry[]
-  addEntry: (input: { shiftId: string; type: 'in' | 'out'; note: string; amount: number }) => void
+  addEntry: (input: Omit<CashEntry, 'id' | 'createdAt'>) => void
   removeEntry: (id: string) => void
 }
 
@@ -23,11 +35,15 @@ export const useCashRecapStore = create<CashRecapState>()(
   persist(
     (set) => ({
       entries: [],
-      addEntry: (input) =>
-        set((s) => ({
-          entries: [{ ...input, id: uuidv7(), createdAt: toLocalIso() }, ...s.entries],
-        })),
-      removeEntry: (id) => set((s) => ({ entries: s.entries.filter((e) => e.id !== id) })),
+      addEntry: (input) => {
+        const entry: CashEntry = { ...input, id: uuidv7(), createdAt: toLocalIso() }
+        set((s) => ({ entries: [entry, ...s.entries] }))
+        enqueue('cash.recorded', entry.id, toCashPayload(entry))
+      },
+      removeEntry: (id) => {
+        set((s) => ({ entries: s.entries.filter((e) => e.id !== id) }))
+        enqueue('cash.removed', id, { id, removedAt: toLocalIso() })
+      },
     }),
     { name: 'laris.cashRecap', storage: createJSONStorage(() => localStorage) },
   ),

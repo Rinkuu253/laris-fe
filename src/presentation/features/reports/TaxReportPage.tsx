@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Button, Card, Icon } from '../../components/ui'
 import { DateRangePicker } from '../../components/ui/DateRangePicker'
@@ -9,7 +9,10 @@ import { isoDate } from '@/core/lib/date'
 import { useTaxStore } from '../../stores/tax-store'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
 import { useBilingual, useT } from '../../i18n/useT'
+import { LocalOnlyNotice } from './LocalOnlyNotice'
+import { useServerReport } from './useServerReport'
 import { downloadXlsx } from './xlsx'
+import { taxRowsFromServer } from '@/domain/usecases/reports'
 
 interface TaxReportRow {
   key: string
@@ -29,16 +32,11 @@ export function TaxReportPage() {
   const c = container()
   const { from, to } = useReportDateStore()
   const taxRules = useTaxStore((s) => s.rules)
-  const ensureSeeded = useTaxStore((s) => s.ensureSeeded)
 
   const ordersRaw = useLiveQuery(() => c.orders.all(), [])
-  const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
+  const server = useServerReport((r) => r.taxes(from, to), `${from}:${to}`)
 
-  useEffect(() => {
-    if (menuRaw && menuRaw.length > 0) ensureSeeded(menuRaw.map((m) => m.id))
-  }, [menuRaw, ensureSeeded])
-
-  const rows = useMemo<TaxReportRow[]>(() => {
+  const localRows = useMemo<TaxReportRow[]>(() => {
     const orders = (ordersRaw ?? []).filter((o) => {
       const d = isoDate(new Date(o.paidAt))
       return d >= from && d <= to
@@ -74,6 +72,7 @@ export function TaxReportPage() {
 
     return [...map.values()]
   }, [ordersRaw, taxRules, from, to])
+  const rows = useMemo(() => (server.data ? taxRowsFromServer(server.data, taxRules) : localRows), [server.data, taxRules, localRows])
 
   const totalReceived = useMemo(() => rows.reduce((s, r) => s + r.amount, 0), [rows])
 
@@ -82,7 +81,7 @@ export function TaxReportPage() {
       `laporan-pajak_${from}_${to}.xlsx`,
       'Laporan Pajak',
       ['Nama Pajak', 'Persentase Pajak', 'Pajak Diterima'],
-      [...rows.map((r) => [r.name, `${r.pct}%`, r.amount]), ['Total Pajak Diterima', '', totalReceived]],
+      [...rows.map((r) => [r.name, r.pct ? `${r.pct}%` : '-', r.amount]), ['Total Pajak Diterima', '', totalReceived]],
     )
   }
 
@@ -101,6 +100,8 @@ export function TaxReportPage() {
         }
       />
 
+      <LocalOnlyNotice show={server.failed} />
+
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[520px] border-collapse text-sm">
           <thead className="sticky top-0 z-10 bg-page">
@@ -114,7 +115,7 @@ export function TaxReportPage() {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="px-4 py-3.5 font-bold text-ink">{r.name}</td>
-                <td className="px-4 py-3.5 text-ink-soft">{r.pct}%</td>
+                <td className="px-4 py-3.5 text-ink-soft">{r.pct ? `${r.pct}%` : '-'}</td>
                 <td className="px-4 py-3.5 text-right font-semibold text-ink">{formatRupiah(r.amount)}</td>
               </tr>
             ))}

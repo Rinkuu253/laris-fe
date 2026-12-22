@@ -9,7 +9,10 @@ import { formatRupiah } from '@/core/lib/money'
 import { isoDate } from '@/core/lib/date'
 import { formatRangeReadable, useReportDateStore } from '../../stores/report-date-store'
 import { useBilingual, useT } from '../../i18n/useT'
+import { LocalOnlyNotice } from './LocalOnlyNotice'
+import { useServerReport } from './useServerReport'
 import { downloadXlsx } from './xlsx'
+import { productRowsFromServer } from '@/domain/usecases/reports'
 
 interface ProductRow {
   key: string
@@ -42,7 +45,9 @@ export function ProductSalesReportPage() {
   const categoriesRaw = useLiveQuery(() => c.catalog.categories(), [])
   const menuRaw = useLiveQuery(() => c.catalog.menuItems(), [])
 
-  const rows = useMemo<ProductRow[]>(() => {
+  const server = useServerReport((r) => r.products(from, to), `${from}:${to}`)
+
+  const localRows = useMemo<ProductRow[]>(() => {
     const orders = (ordersRaw ?? []).filter((o) => {
       const d = isoDate(new Date(o.paidAt))
       return d >= from && d <= to
@@ -78,8 +83,12 @@ export function ProductSalesReportPage() {
       }
     }
 
+    return [...bucket.values()]
+  }, [ordersRaw, categoriesRaw, menuRaw, from, to])
+
+  const rows = useMemo<ProductRow[]>(() => {
     const kw = query.trim().toLowerCase()
-    const list = [...bucket.values()].filter(
+    const list = (server.data ? productRowsFromServer(server.data) : localRows).filter(
       (r) => !kw || r.name.toLowerCase().includes(kw) || r.category.toLowerCase().includes(kw),
     )
 
@@ -88,7 +97,7 @@ export function ProductSalesReportPage() {
     else list.sort((a, b) => a.name.localeCompare(b.name, 'id'))
 
     return list
-  }, [ordersRaw, categoriesRaw, menuRaw, from, to, query, sortBy])
+  }, [server.data, localRows, query, sortBy])
 
   const totals = useMemo(
     () =>
@@ -125,6 +134,8 @@ export function ProductSalesReportPage() {
           </Button>
         }
       />
+
+      <LocalOnlyNotice show={server.failed} />
 
       <div className="flex flex-none flex-wrap items-center gap-2">
         <DateRangePicker compact />
