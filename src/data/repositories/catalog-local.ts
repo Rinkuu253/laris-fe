@@ -43,6 +43,10 @@ export class CatalogLocalRepository implements CatalogRepository {
   async sharedAddons() {
     return (await db.sharedAddons.orderBy('sort').toArray()).filter((a) => !a.deleted)
   }
+  /** Kategori add-on yang masih hidup. */
+  async addonGroups() {
+    return (await db.addonGroups.orderBy('sort').toArray()).filter((g) => !g.deleted)
+  }
   async discounts() {
     return (await db.discounts.orderBy('sort').toArray()).filter((d) => !d.deleted)
   }
@@ -76,7 +80,7 @@ export class CatalogLocalRepository implements CatalogRepository {
         lastVisitAt: mine.map((o) => o.paidAt).sort().at(-1) ?? m.lastVisitAt,
       }
     }
-    await db.transaction('rw', [db.categories, db.menuItems, db.employees, db.diningTables, db.sharedAddons, db.discounts, db.members, db.kv], async () => {
+    await db.transaction('rw', [db.categories, db.menuItems, db.employees, db.diningTables, db.sharedAddons, db.addonGroups, db.discounts, db.members, db.kv], async () => {
       const alive = <T extends { deleted?: boolean }>(xs: T[]) => xs.filter((x) => !x.deleted)
       const dead = <T extends { id: string; deleted?: boolean }>(xs: T[]) => xs.filter((x) => x.deleted).map((x) => x.id)
       await db.categories.bulkPut(alive(r.categories))
@@ -88,6 +92,8 @@ export class CatalogLocalRepository implements CatalogRepository {
       await db.diningTables.bulkDelete(dead(r.tables))
       await db.sharedAddons.bulkPut(alive(r.addons))
       await db.sharedAddons.bulkDelete(dead(r.addons))
+      await db.addonGroups.bulkPut(alive(r.addonGroups))
+      await db.addonGroups.bulkDelete(dead(r.addonGroups))
       await db.discounts.bulkPut(alive(r.discounts))
       await db.discounts.bulkDelete(dead(r.discounts))
       await db.members.bulkPut(alive(r.members).map(withPending))

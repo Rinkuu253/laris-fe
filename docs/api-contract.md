@@ -101,7 +101,7 @@ Payload `order.voided` / `order.refunded`: `{ id, orderId, amount, reason, appro
 | GET | `/orders?from&to&page&limit` | daftar transaksi |
 | GET/POST | `/categories` | |
 | PATCH/DELETE | `/categories/:id` | |
-| GET/POST | `/menu-items` | body `{ categoryId, name, price, available, addons[], addonIds[] }` |
+| GET/POST | `/menu-items` | body `{ categoryId, name, price, available, addons[], addonIds[], addonGroupIds[] }` |
 | PATCH/DELETE | `/menu-items/:id` | |
 | GET/POST | `/employees` | POST `{ name, role, pin }` (pin polos 4 digit; server menyimpan hash) |
 | PATCH | `/employees/:id` | `{ name?, role?, pin?, active? }` |
@@ -188,7 +188,7 @@ Diterima tetapi ditandai (`conflict`, dengan `flags: string[]`):
 - `GET /sync/pull` juga mengirim `device: { id, code, name }`. `categories[]` dan `menuItems[]` membawa `updatedAt`. Pakai `cursor` dari respons sebagai `since` berikutnya (cursor sengaja mundur 5 detik, jadi upsert berdasarkan `id`).
 - `Device` = `{ id, name, code, lastSyncAt, createdAt }`.
 - `GET /employees` tidak pernah mengirim `pinHash`/`pinSalt`; itu hanya ada di `/sync/pull`. PIN wajib 6 digit (keputusan Mat 2026-12-17; sebelumnya 4 sampai 6).
-- `DashboardSummary` tambahan: `orderTypes: [{ orderType, amount, count }]`; `review` juga berisi `refundCount`, `refundAmount`, `discountTotal`, `flaggedCount`; `unsyncedDevices[]` berisi `{ code, name, lastSyncAt }` untuk perangkat yang tidak sinkron lebih dari 15 menit. `deltaPct` bernilai `null` bila periode pembanding kosong. `heatmap.dow`: 0 = Minggu sampai 6 = Sabtu, `hour` jam lokal outlet. Omzet = total order lunas yang tidak dibatalkan, dikurangi refund, termasuk service tetapi **tidak termasuk pajak** (`total - tax`; keputusan Mat 2026-11-30). Berlaku juga untuk `daily[].omzet`, `avgTicket`, `deltaPct`, `customShare`. Rentang maksimal 90 hari.
+- `DashboardSummary` tambahan: `orderTypes: [{ orderType, amount, count }]`; `review` juga berisi `refundCount`, `refundAmount`, `discountTotal`, `flaggedCount`; `unsyncedDevices[]` berisi `{ code, name, lastSyncAt }` untuk perangkat yang tidak sinkron lebih dari 15 menit. `deltaPct` bernilai `null` bila periode pembanding kosong. `heatmap.dow`: 0 = Minggu sampai 6 = Sabtu, `hour` jam lokal outlet. Omzet = total order lunas yang tidak dibatalkan, dikurangi refund, termasuk service tetapi **tidak termasuk pajak** (`total - tax`; keputusan Mat 2026-11-30). Berlaku juga untuk `daily[].omzet`, `avgTicket`, `deltaPct`, `customShare`. Rentang maksimal 366 hari.
 - ~~Satu perangkat kasir per outlet~~ diganti 2026-12-17: maksimal 5 perangkat aktif per akun (lihat Dua lapis sesi). QRIS hanya statis, tanpa QRIS dinamis.
 - Hari bisnis: zona `Asia/Jakarta`, berakhir 04.00. Penjualan 01.30 masuk hari sebelumnya.
 
@@ -317,6 +317,27 @@ Satu daftar add-on dipakai banyak menu. Add-on per menu (`menuItems[].addons`) t
 - `menuItems[].addonIds: string[]` (default `[]`) menunjuk add-on bersama. POST/PATCH `/menu-items` menerima `addonIds` (maks 50). Server membuang id kembar dan menolak id yang tidak ada atau sudah dihapus (`422 ADDON_NOT_FOUND`).
 - Kasir menawarkan add-on bersama yang `available && !deleted` (urut `sort`), lalu add-on khusus menu. Id yang sudah dihapus diabaikan.
 - Di order, add-on bersama dicatat seperti add-on biasa: `{ addonId: <id add-on bersama>, name, price, isCustom: false }` (nama dan harga disalin).
+
+### Kategori add-on (2026-12-22)
+
+Migrasi backend `0010_addon_groups`. Kategori berisi pilihan sendiri (nama, harga, tersedia) dan aturan pilih. Terpisah dari add-on bersama di atas, yang selalu opsional.
+
+| Method | Path | Body | Respons `data` |
+|---|---|---|---|
+| GET | `/addon-groups` | | `AddonGroup[]` (belum dihapus, urut `sort`, lalu `name`) |
+| POST | `/addon-groups` | `{ name, required?, multiple?, maxSelect?, options[], sort? }` | `AddonGroup` (201) |
+| PATCH | `/addon-groups/:id` | sebagian field di atas | `AddonGroup` |
+| DELETE | `/addon-groups/:id` | | `{ ok: true }` (soft delete) |
+
+`AddonGroup = { id, name, required, multiple, maxSelect: number|null, options: { id, name, price, available }[], sort, deleted, updatedAt }`.
+
+- `required`: kasir wajib memilih minimal satu. `multiple=false`: pilih satu. `multiple=true`: boleh lebih dari satu, `maxSelect` opsional (2 sampai 50, `null` = tanpa batas). Untuk `multiple=false` server selalu menyimpan `maxSelect: null`.
+- `options` 1 sampai 50, `price` rupiah >= 0 (0 = gratis). PATCH `options` mengganti seluruh daftar; sertakan `id` pilihan lama supaya tetap sama.
+- `menuItems[].addonGroupIds: string[]` (default `[]`, maks 50). Id yang tidak ada atau sudah dihapus ditolak `422 ADDON_GROUP_NOT_FOUND`.
+- `/sync/pull` mengirim `addonGroups: AddonGroup[]`, perubahan sejak `since` (yang dihapus dikirim `deleted: true`).
+- Kasir menampilkan pilihan yang `available`. Kategori yang semua pilihannya habis tidak ditampilkan dan tidak menahan pesanan.
+- Aturan wajib dan batas dijaga di layar kasir. Server tidak menolak order yang melanggarnya, supaya order offline tetap masuk saat aturan baru berubah.
+- Di order, pilihan dicatat seperti add-on biasa: `{ addonId: <id pilihan>, name, price, isCustom: false }`.
 
 ### Diskon
 
@@ -621,3 +642,19 @@ Keputusan Mat: user tidak boleh mendaftar sendiri. Akun kafe baru hanya lewat un
 Error penerima: `404 INVITATION_INVALID` (token tidak dikenal), `409 INVITATION_USED`, `410 INVITATION_REVOKED`, `410 INVITATION_EXPIRED`.
 
 Migrasi: `drizzle/0009_invitations.sql` (tabel `invitations`).
+
+## Laporan semua perangkat dan absensi lintas perangkat (2026-12-22)
+
+Tanpa migrasi. Semua angka laporan dari semua perangkat; order batal tidak dihitung.
+
+| Method | Path (token pemilik) | Respons `data` |
+|---|---|---|
+| GET | `/reports/products?from&to` | `{ from, to, rows: [{ menuItemId|null, isManual, name, categoryId|null, categoryName|null, sold, gross, service, tax, sales }] }`. Semua item custom digabung jadi "Transaksi Manual". Laporan per kategori = jumlahkan per `categoryId`. |
+| GET | `/reports/employees?from&to` | `{ from, to, rows: [{ employeeId|null, trxCount, totalSales }] }` |
+
+- `GET /orders` menerima `employeeId` dan `excludeVoided=true`; tiap baris membawa `paymentMethod`.
+- `GET /reports/taxes`: order tanpa rincian pajak dijumlahkan di baris `Pajak (tanpa rincian)`, `Pajak termasuk harga (tanpa rincian)`, `Service (tanpa rincian)` dengan `pct` 0.
+- `DashboardSummary` tambah `itemsSold` dan `hourly: [{ hour, omzet, count }]`.
+- `attendance.clock_in` saat karyawan masih punya sesi terbuka di hari bisnis yang sama dijawab `duplicate` (sebelumnya `rejected`). Sesi terbuka dari hari sebelumnya tidak menghalangi.
+- `attendance.clock_out` dengan id sesi yang tidak dikenal menutup sesi terbuka karyawan itu di hari bisnis yang sama (absen pulang dari perangkat lain).
+- `/sync/pull` tambah `attendances: [{ id, employeeId, employeeName, role, businessDate, clockInAt, clockOutAt }]`, selalu lengkap: hari bisnis ini + yang belum absen pulang, semua perangkat.

@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { http } from '../api/http'
 import { parseResponse } from '../api/parse'
-import { categorySchema, menuItemSchema, sharedAddonSchema } from '@/domain/entities/menu'
+import { addonGroupSchema, categorySchema, menuItemSchema, sharedAddonSchema } from '@/domain/entities/menu'
 import { discountSchema } from '@/domain/entities/discount'
 import { defaultMemberSettings, memberSchema, memberSettingsSchema } from '@/domain/entities/member'
 import { defaultOutletProfile, outletProfileSchema } from '@/domain/entities/outlet-profile'
@@ -32,6 +32,8 @@ const pullSchema = z.object({
   outletProfile: outletProfileSchema.optional(),
   addons: z.array(sharedAddonSchema).default([]),
   discounts: z.array(discountSchema).default([]),
+  // Kategori add-on (backend migrasi 0010).
+  addonGroups: z.array(addonGroupSchema).default([]),
   // Member (backend migrasi 0004).
   members: z.array(memberSchema).default([]),
   memberSettings: memberSettingsSchema.default(defaultMemberSettings),

@@ -1,4 +1,4 @@
-import type { Category, MenuItem, SharedAddon } from './menu'
+import type { AddonGroup, Category, MenuItem, SharedAddon } from './menu'
 import type { Discount } from './discount'
 import type { OutletProfile } from './outlet-profile'
 import type { Employee } from './employee'
@@ -59,6 +59,7 @@ export interface PullResult {
   paymentSettings: PaymentSettings
   outletProfile: OutletProfile
   addons: SharedAddon[]
+  addonGroups: AddonGroup[]
   discounts: Discount[]
   members: Member[]
   memberSettings: MemberSettings

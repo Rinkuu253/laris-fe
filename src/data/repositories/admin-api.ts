@@ -12,7 +12,7 @@ import { transactionDetailSchema, transactionPageSchema } from '@/domain/entitie
 import { diningTableSchema, type TableInput } from '@/domain/entities/table'
 import { paymentSettingsSchema, type PaymentSettings } from '@/domain/entities/payment-settings'
 import { AppError, isAppError } from '@/core/lib/result'
-import { categorySchema, menuItemSchema, sharedAddonSchema, type CategoryInput, type MenuItemInput, type SharedAddonInput } from '@/domain/entities/menu'
+import { addonGroupSchema, categorySchema, menuItemSchema, sharedAddonSchema, type AddonGroupInput, type CategoryInput, type MenuItemInput, type SharedAddonInput } from '@/domain/entities/menu'
 import { discountSchema, type DiscountInput } from '@/domain/entities/discount'
 import { taxRuleSchema, type TaxRuleSave } from '@/domain/entities/tax'
 import { outletProfileSchema, type OutletProfile } from '@/domain/entities/outlet-profile'
@@ -192,6 +192,25 @@ export class AdminApiRepository implements AdminRepository {
   }
   async deleteTaxRule(id: string) {
     await http.delete(`/tax-rules/${id}`)
+  }
+  async addonGroups() {
+    // Backend sebelum migrasi 0010 belum punya endpoint ini: halaman Menu dan Add-on tetap harus terbuka.
+    const { data } = await http.get('/addon-groups').catch((e: unknown) => {
+      if (isAppError(e) && e.status === 404) return { data: [] }
+      throw e
+    })
+    return parseResponse(z.array(addonGroupSchema), data, 'kategori add-on').filter((g) => !g.deleted)
+  }
+  async createAddonGroup(input: AddonGroupInput) {
+    const { data } = await http.post('/addon-groups', input)
+    return parseResponse(addonGroupSchema, data, 'kategori add-on')
+  }
+  async updateAddonGroup(id: string, patch: Partial<AddonGroupInput> & { sort?: number }) {
+    const { data } = await http.patch(`/addon-groups/${id}`, patch)
+    return parseResponse(addonGroupSchema, data, 'kategori add-on')
+  }
+  async deleteAddonGroup(id: string) {
+    await http.delete(`/addon-groups/${id}`)
   }
   async discounts() {
     const { data } = await http.get('/discounts')

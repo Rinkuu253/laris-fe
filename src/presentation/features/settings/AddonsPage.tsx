@@ -1,21 +1,40 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Badge, Button, Card, Dialog, Icon, MoneyField, Switch, TextField } from '../../components/ui'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Badge, Button, Card, Dialog, Icon, MoneyField, Segmented, Switch, TextField } from '../../components/ui'
 import { ErrorBox } from '../auth/LoginPage'
-import { ConfirmDialog, FormButtons, PageHeader, SearchBox } from './shared'
+import { ConfirmDialog, FormButtons, MenuPicker, MoveButton, PageHeader, SearchBox } from './shared'
+import { AddonGroupsPanel } from './AddonGroupsPanel'
 import { useSyncStore } from '../../stores/sync-store'
 import { container } from '@/di/container'
 import { sharedAddonInputSchema, type MenuItem, type SharedAddon, type SharedAddonInput } from '@/domain/entities/menu'
 import { formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
-import { cn } from '@/core/lib/cn'
 import { useT, useTErr } from '../../i18n/useT'
 
 type Target = { mode: 'new' } | { mode: 'edit'; addon: SharedAddon }
 
 const usersOf = (menu: MenuItem[], id: string) => menu.filter((m) => (m.addonIds ?? []).includes(id))
 
-/** Add-on bersama: satu daftar, dipasang ke banyak menu. Harga diubah sekali untuk semua menu. */
+/** Halaman Add-on: kategori (wajib/opsional, pilih satu/lebih) dan add-on satuan yang selalu opsional. */
 export function AddonsPage() {
+  const t = useT()
+  const [tab, setTab] = useState<'groups' | 'single'>('groups')
+  const tabs = (
+    <Segmented
+      size="sm"
+      label={t('add.tabs')}
+      value={tab}
+      onChange={setTab}
+      options={[
+        { value: 'groups', label: t('grp.tab') },
+        { value: 'single', label: t('add.tab') },
+      ]}
+    />
+  )
+  return tab === 'groups' ? <AddonGroupsPanel tabs={tabs} /> : <SharedAddonsPanel tabs={tabs} />
+}
+
+/** Add-on bersama: satu daftar, dipasang ke banyak menu. Harga diubah sekali untuk semua menu. */
+function SharedAddonsPanel({ tabs }: { tabs: ReactNode }) {
   const t = useT()
   const te = useTErr()
   const [list, setList] = useState<SharedAddon[]>([])
@@ -75,11 +94,10 @@ export function AddonsPage() {
         }
       />
       {error && <ErrorBox text={te(error)!} />}
-      {list.length > 0 && (
-        <div className="flex flex-none flex-wrap items-center gap-2">
-          <SearchBox value={q} onChange={setQ} label={t('add.search')} />
-        </div>
-      )}
+      <div className="flex flex-none flex-wrap items-center gap-2">
+        {tabs}
+        {list.length > 0 && <SearchBox value={q} onChange={setQ} label={t('add.search')} />}
+      </div>
       <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
         <table className="w-full min-w-[640px] border-collapse text-xs md:text-[13px] lg:text-sm">
           <thead className="sticky top-0 z-10 bg-page">
@@ -170,20 +188,6 @@ export function AddonsPage() {
   )
 }
 
-function MoveButton({ label, up, disabled, onClick }: { label: string; up?: boolean; disabled: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      disabled={disabled}
-      onClick={onClick}
-      className="inline-flex size-11 cursor-pointer items-center justify-center rounded-control border-0 bg-transparent align-middle text-ink-soft hover:bg-sunken active:bg-sunken disabled:cursor-not-allowed disabled:opacity-30"
-    >
-      <Icon name="back" size={18} className={cn(up ? 'rotate-90' : '-rotate-90')} />
-    </button>
-  )
-}
-
 function AddonForm({ target, menu, onClose, onDone }: { target: Target; menu: MenuItem[]; onClose: () => void; onDone: () => void }) {
   const t = useT()
   const te = useTErr()
@@ -195,15 +199,6 @@ function AddonForm({ target, menu, onClose, onDone }: { target: Target; menu: Me
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [err, setErr] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
-  const sortedMenu = useMemo(() => [...menu].sort((a, b) => a.name.localeCompare(b.name, 'id')), [menu])
-  const toggle = (id: string) =>
-    setPicked((s) => {
-      const n = new Set(s)
-      if (n.has(id)) n.delete(id)
-      else n.add(id)
-      return n
-    })
-
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const r = sharedAddonInputSchema.safeParse(v)
@@ -248,34 +243,7 @@ function AddonForm({ target, menu, onClose, onDone }: { target: Target; menu: Me
         </div>
       </div>
       <Switch label={t('menu.available')} hint={t('add.availableHint')} checked={v.available} onChange={(on) => setV({ ...v, available: on })} />
-      <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <span className="text-sm font-semibold">{t('add.menus')}</span>
-          {menu.length > 0 && (
-            <span className="flex gap-1">
-              <Button variant="ghost" size="sm" onClick={() => setPicked(new Set(menu.map((m) => m.id)))}>
-                {t('add.selectAll')}
-              </Button>
-              <Button variant="ghost" size="sm" onClick={() => setPicked(new Set())}>
-                {t('add.clearAll')}
-              </Button>
-            </span>
-          )}
-        </div>
-        <span className="text-[13px] text-ink-muted">{t('add.menusHint')}</span>
-        {menu.length === 0 ? (
-          <p className="m-0 text-sm text-ink-muted">{t('add.noMenu')}</p>
-        ) : (
-          <div className="grid max-h-[260px] grid-cols-1 gap-1 overflow-y-auto rounded-control border border-line p-1 sm:grid-cols-2">
-            {sortedMenu.map((m) => (
-              <label key={m.id} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-control px-2.5 text-[15px] hover:bg-sunken">
-                <input type="checkbox" checked={picked.has(m.id)} onChange={() => toggle(m.id)} className="size-5 accent-[var(--color-brand)]" />
-                <span className="min-w-0 truncate">{m.name}</span>
-              </label>
-            ))}
-          </div>
-        )}
-      </div>
+      <MenuPicker menu={menu} picked={picked} onChange={setPicked} hint={t('add.menusHint')} />
       {err && <ErrorBox text={te(err)!} />}
       <FormButtons onClose={onClose} busy={busy} label={t('common.save')} />
     </form>

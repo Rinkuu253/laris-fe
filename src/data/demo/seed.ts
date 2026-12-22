@@ -1,6 +1,6 @@
 import type { DiningTable } from '@/domain/entities/table'
 import { defaultPaymentSettings, type PaymentSettings } from '@/domain/entities/payment-settings'
-import type { Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
+import type { AddonGroup, Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
 import type { Member } from '@/domain/entities/member'
 import type { Discount } from '@/domain/entities/discount'
 import type { OutletProfile } from '@/domain/entities/outlet-profile'
@@ -25,10 +25,41 @@ export const demoSharedAddons: SharedAddon[] = [
   { id: 'a-oat', name: 'Oat milk', price: 6000, available: true, sort: 2, deleted: false },
   { id: 'a-less', name: 'Less sugar', price: 0, available: true, sort: 3, deleted: false },
 ]
+
+/** Kategori add-on contoh: satu wajib pilih satu, satu opsional dengan batas. */
+export const demoAddonGroups: AddonGroup[] = [
+  {
+    id: 'g-suhu',
+    name: 'Penyajian',
+    required: true,
+    multiple: false,
+    maxSelect: null,
+    options: [
+      { id: 'g-suhu-dingin', name: 'Dingin', price: 0, available: true },
+      { id: 'g-suhu-panas', name: 'Panas', price: 0, available: true },
+    ],
+    sort: 1,
+    deleted: false,
+  },
+  {
+    id: 'g-topping',
+    name: 'Topping',
+    required: false,
+    multiple: true,
+    maxSelect: 2,
+    options: [
+      { id: 'g-topping-jelly', name: 'Coffee jelly', price: 4000, available: true },
+      { id: 'g-topping-cream', name: 'Whipped cream', price: 5000, available: true },
+      { id: 'g-topping-boba', name: 'Boba', price: 5000, available: true },
+    ],
+    sort: 2,
+    deleted: false,
+  },
+]
 const cheese = { id: 'a-keju', name: 'Extra keju', price: 5000 }
 const egg = { id: 'a-telur', name: 'Telur ceplok', price: 5000 }
 
-const m = (id: string, name: string, price: number, categoryId: string, addons = [] as MenuItem['addons'], available = true, addonIds: string[] = []): MenuItem => ({
+const m = (id: string, name: string, price: number, categoryId: string, addons = [] as MenuItem['addons'], available = true, addonIds: string[] = [], addonGroupIds: string[] = []): MenuItem => ({
   id,
   name,
   price,
@@ -37,6 +68,7 @@ const m = (id: string, name: string, price: number, categoryId: string, addons =
   categoryId,
   addons,
   addonIds,
+  addonGroupIds,
   available,
   deleted: false,
 })
@@ -44,7 +76,7 @@ const m = (id: string, name: string, price: number, categoryId: string, addons =
 export const demoMenu: MenuItem[] = [
   m('m1', 'Kopi Susu Gula Aren', 22000, 'kopi', [], true, ['a-shot', 'a-oat', 'a-less']),
   m('m2', 'Americano', 20000, 'kopi', [], true, ['a-shot', 'a-less']),
-  m('m3', 'Cafe Latte', 25000, 'kopi', [], true, ['a-shot', 'a-oat', 'a-less']),
+  m('m3', 'Cafe Latte', 25000, 'kopi', [], true, ['a-shot', 'a-oat', 'a-less'], ['g-suhu', 'g-topping']),
   m('m4', 'Matcha Latte', 28000, 'nonkopi', [], true, ['a-oat', 'a-less']),
   m('m5', 'Es Teh Manis', 10000, 'nonkopi', [], true, ['a-less']),
   m('m6', 'Croissant Butter', 22000, 'snack', [cheese]),

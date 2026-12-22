@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import type { Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
+import type { AddonGroup, Category, MenuItem, SharedAddon } from '@/domain/entities/menu'
 import type { Discount } from '@/domain/entities/discount'
 import type { Employee } from '@/domain/entities/employee'
 import type { PaidOrder } from '@/domain/entities/order'
@@ -30,6 +30,7 @@ export class LarisDb extends Dexie {
   kv!: EntityTable<KvRow, 'key'>
   diningTables!: EntityTable<DiningTable, 'id'>
   sharedAddons!: EntityTable<SharedAddon, 'id'>
+  addonGroups!: EntityTable<AddonGroup, 'id'>
   discounts!: EntityTable<Discount, 'id'>
   members!: EntityTable<Member, 'id'>
 
@@ -51,6 +52,11 @@ export class LarisDb extends Dexie {
     this.version(3).stores({ sharedAddons: 'id, sort', discounts: 'id, sort' })
     // v4: member pelanggan (salinan untuk cari dan daftar offline di kasir).
     this.version(4).stores({ members: 'id, phone, name' })
+    // v5: kategori add-on. Cursor dihapus supaya tarik berikutnya lengkap: versi lama aplikasi
+    // mungkin sudah melewati perubahan addonGroups/addonGroupIds tanpa menyimpannya.
+    this.version(5)
+      .stores({ addonGroups: 'id, sort' })
+      .upgrade((tx) => tx.table('kv').delete('syncCursor'))
   }
 }
 

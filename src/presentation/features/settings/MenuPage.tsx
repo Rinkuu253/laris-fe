@@ -4,9 +4,10 @@ import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ErrorBox } from '../auth/LoginPage'
 import { useSyncStore } from '../../stores/sync-store'
 import { container } from '@/di/container'
-import { categoryInputSchema, menuItemInputSchema, type Category, type MenuItem, type MenuItemInput, type SharedAddon } from '@/domain/entities/menu'
+import { categoryInputSchema, menuItemInputSchema, type AddonGroup, type Category, type MenuItem, type MenuItemInput, type SharedAddon } from '@/domain/entities/menu'
 import { formatRupiah } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
+import { groupRuleText } from './addon-group-text'
 import { cn } from '@/core/lib/cn'
 import { useT, useTErr } from '../../i18n/useT'
 import { Link } from 'react-router-dom'
@@ -22,6 +23,7 @@ export function MenuPage() {
   const [cats, setCats] = useState<Category[]>([])
   const [items, setItems] = useState<MenuItem[]>([])
   const [shared, setShared] = useState<SharedAddon[]>([])
+  const [groups, setGroups] = useState<AddonGroup[]>([])
   const [error, setError] = useState<string | null>(null)
   const [filter, setFilter] = useState('all')
   const [q, setQ] = useState('')
@@ -33,11 +35,12 @@ export function MenuPage() {
 
   const load = useCallback(() => {
     const a = container().admin
-    Promise.all([a.categories(), a.menuItems(), a.sharedAddons()])
-      .then(([c, m, sh]) => {
+    Promise.all([a.categories(), a.menuItems(), a.sharedAddons(), a.addonGroups()])
+      .then(([c, m, sh, gr]) => {
         setCats(c)
         setItems(m)
         setShared(sh)
+        setGroups(gr)
       })
       .catch((e) => setError(errorMessage(e)))
   }, [])
@@ -196,7 +199,7 @@ export function MenuPage() {
               <tr key={m.id} className="border-t border-line-soft">
                 <td className="px-3.5 py-2 lg:px-[18px] lg:py-3">
                   <span className="block font-bold">{m.name}</span>
-                  {addonNames(m, shared).length > 0 && <span className="text-[11px] text-ink-muted lg:text-[13px]">{t('menu.addons', { list: addonNames(m, shared).join(', ') })}</span>}
+                  {addonNames(m, shared, groups).length > 0 && <span className="text-[11px] text-ink-muted lg:text-[13px]">{t('menu.addons', { list: addonNames(m, shared, groups).join(', ') })}</span>}
                 </td>
                 <td className="px-3 py-2 text-ink-soft lg:px-[18px] lg:py-3">{catName(m.categoryId)}</td>
                 <td className="px-3 py-2 text-right font-semibold whitespace-nowrap lg:px-[18px] lg:py-3">{formatRupiah(m.price)}</td>
@@ -233,7 +236,7 @@ export function MenuPage() {
         </table>
       </Card>
 
-      <ItemDialog target={itemDialog} cats={cats} shared={shared} defaultCat={filter !== 'all' ? filter : cats[0]?.id} onClose={() => setItemDialog(null)} onDone={after} />
+      <ItemDialog target={itemDialog} cats={cats} shared={shared} groups={groups} defaultCat={filter !== 'all' ? filter : cats[0]?.id} onClose={() => setItemDialog(null)} onDone={after} />
       <CategoryDialog target={catDialog} onClose={() => setCatDialog(null)} onDone={after} />
       <Dialog
         open={!!del}
@@ -265,10 +268,11 @@ export function MenuPage() {
   )
 }
 
-/** Nama add-on bersama (urut master) lalu add-on khusus menu. */
-function addonNames(m: MenuItem, shared: SharedAddon[]) {
+/** Nama kategori add-on, add-on bersama (urut master) lalu add-on khusus menu. */
+function addonNames(m: MenuItem, shared: SharedAddon[], groups: AddonGroup[]) {
+  const gids = new Set(m.addonGroupIds ?? [])
   const ids = new Set(m.addonIds ?? [])
-  return [...shared.filter((a) => ids.has(a.id)).map((a) => a.name), ...m.addons.map((a) => a.name)]
+  return [...groups.filter((g) => gids.has(g.id)).map((g) => g.name), ...shared.filter((a) => ids.has(a.id)).map((a) => a.name), ...m.addons.map((a) => a.name)]
 }
 
 function IconButton({ label, icon, onClick, disabled, danger }: { label: string; icon: 'edit' | 'trash' | 'back'; onClick: () => void; disabled?: boolean; danger?: boolean }) {
@@ -328,22 +332,22 @@ function CategoryForm({ target, onClose, onDone }: { target: CatTarget; onClose:
   )
 }
 
-function ItemDialog({ target, cats, shared, defaultCat, onClose, onDone }: { target: ItemTarget | null; cats: Category[]; shared: SharedAddon[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
+function ItemDialog({ target, cats, shared, groups, defaultCat, onClose, onDone }: { target: ItemTarget | null; cats: Category[]; shared: SharedAddon[]; groups: AddonGroup[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
   const t = useT()
   return (
     <Dialog open={!!target} onClose={onClose} title={target?.mode === 'edit' ? t('menu.item.editTitle', { name: target.item.name }) : t('menu.add')} className="max-w-[560px]">
-      {target && <ItemForm key={target.mode === 'edit' ? target.item.id : 'new'} target={target} cats={cats} shared={shared} defaultCat={defaultCat} onClose={onClose} onDone={onDone} />}
+      {target && <ItemForm key={target.mode === 'edit' ? target.item.id : 'new'} target={target} cats={cats} shared={shared} groups={groups} defaultCat={defaultCat} onClose={onClose} onDone={onDone} />}
     </Dialog>
   )
 }
 
-function ItemForm({ target, cats, shared, defaultCat, onClose, onDone }: { target: ItemTarget; cats: Category[]; shared: SharedAddon[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
+function ItemForm({ target, cats, shared, groups, defaultCat, onClose, onDone }: { target: ItemTarget; cats: Category[]; shared: SharedAddon[]; groups: AddonGroup[]; defaultCat?: string; onClose: () => void; onDone: () => void }) {
   const t = useT()
   const te = useTErr()
   const init: MenuItemInput =
     target.mode === 'edit'
-      ? { categoryId: target.item.categoryId, name: target.item.name, price: target.item.price, onlinePrice: target.item.onlinePrice, available: target.item.available, addons: target.item.addons, addonIds: (target.item.addonIds ?? []).filter((id) => shared.some((a) => a.id === id)) }
-      : { categoryId: defaultCat ?? '', name: '', price: 0, onlinePrice: null, available: true, addons: [], addonIds: [] }
+      ? { categoryId: target.item.categoryId, name: target.item.name, price: target.item.price, onlinePrice: target.item.onlinePrice, available: target.item.available, addons: target.item.addons, addonIds: (target.item.addonIds ?? []).filter((id) => shared.some((a) => a.id === id)), addonGroupIds: (target.item.addonGroupIds ?? []).filter((id) => groups.some((g) => g.id === id)) }
+      : { categoryId: defaultCat ?? '', name: '', price: 0, onlinePrice: null, available: true, addons: [], addonIds: [], addonGroupIds: [] }
   const [v, setV] = useState<MenuItemInput>(init)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [err, setErr] = useState<string | null>(null)
@@ -400,6 +404,42 @@ function ItemForm({ target, cats, shared, defaultCat, onClose, onDone }: { targe
       />
       {v.onlinePrice !== null && <MoneyField label={t('menu.col.online')} value={v.onlinePrice} onValueChange={(n) => set('onlinePrice', n)} error={te(errors.onlinePrice)} />}
       <Switch label={t('menu.available')} hint={t('menu.item.availableHint')} checked={v.available} onChange={(on) => set('available', on)} />
+
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold">{t('menu.item.groups')}</span>
+        {groups.length === 0 ? (
+          <span className="text-[13px] text-ink-muted">
+            <Link to="/admin/addon" className="font-semibold text-brand">
+              {t('menu.item.groupsEmpty')}
+            </Link>
+          </span>
+        ) : (
+          <>
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('menu.item.groups')}>
+              {groups.map((g) => {
+                const on = v.addonGroupIds.includes(g.id)
+                return (
+                  <button
+                    key={g.id}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => set('addonGroupIds', on ? v.addonGroupIds.filter((id) => id !== g.id) : [...v.addonGroupIds, g.id])}
+                    className={cn(
+                      'flex min-h-11 cursor-pointer items-center gap-1.5 rounded-control border-2 px-3 text-sm font-bold select-none',
+                      on ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-card text-ink-soft hover:bg-sunken active:bg-sunken',
+                    )}
+                  >
+                    {on && <Icon name="check" size={16} />}
+                    {g.name}
+                    <span className="text-xs font-semibold text-ink-muted">{groupRuleText(t, g)}</span>
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-[13px] text-ink-muted">{t('menu.item.groupsHint')}</span>
+          </>
+        )}
+      </div>
 
       <div className="flex flex-col gap-2">
         <span className="text-sm font-semibold">{t('menu.item.shared')}</span>

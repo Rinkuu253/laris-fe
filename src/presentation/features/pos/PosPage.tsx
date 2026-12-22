@@ -20,6 +20,7 @@ import { container } from '@/di/container'
 import { calculateTotalsWithTaxes, isPriceChanged, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
 import { channelLabel, orderTypeLabel, type OrderLine, type OrderType } from '@/domain/entities/order'
+import { groupsForItem } from '@/domain/usecases/addon-groups'
 import { addonsForItem, type MenuItem } from '@/domain/entities/menu'
 import { memberOnlyIds, pickableDiscounts } from '@/domain/entities/discount'
 import { activeChannels, defaultPaymentSettings } from '@/domain/entities/payment-settings'
@@ -69,6 +70,7 @@ export function PosPage() {
   const payment = useLiveQuery(() => c.catalog.paymentSettings(), []) ?? defaultPaymentSettings
   const tables = useLiveQuery(() => c.catalog.tables(), []) ?? []
   const sharedAddons = useLiveQuery(() => c.catalog.sharedAddons(), []) ?? []
+  const addonGroups = useLiveQuery(() => c.catalog.addonGroups(), []) ?? []
   const discountsRaw = useLiveQuery(() => c.catalog.discounts(), [])
   const discounts = useMemo(() => discountsRaw ?? [], [discountsRaw])
   const members = useLiveQuery(() => c.members.list(), []) ?? []
@@ -171,6 +173,7 @@ export function PosPage() {
       item: m,
       basePrice: priceFor(m, cart.orderType),
       availableAddons: addonsForItem(m, sharedAddons),
+      groups: groupsForItem(m, addonGroups),
     })
   }
 
@@ -182,6 +185,7 @@ export function PosPage() {
       line,
       basePrice,
       availableAddons: addonsForItem(menuItem, sharedAddons),
+      groups: groupsForItem(menuItem, addonGroups, line.addons),
     })
   }
 

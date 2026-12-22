@@ -632,6 +632,7 @@ function MenuSection() {
         available: true,
         addons: [],
         addonIds: [],
+        addonGroupIds: [],
       })
       setItems((xs) => [...xs, item])
       setName('')
