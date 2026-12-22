@@ -3,7 +3,7 @@ import { addCustomItem, addMenuItem, changeQty, setUnitPrice } from './cart'
 import { isPriceChanged } from './calculate-totals'
 import type { MenuItem } from '../entities/menu'
 
-const latte: MenuItem = { id: 'm3', categoryId: 'kopi', name: 'Cafe Latte', price: 25000, onlinePrice: 30000, available: true, deleted: false, addons: [], addonIds: [] }
+const latte: MenuItem = { id: 'm3', categoryId: 'kopi', name: 'Cafe Latte', price: 25000, onlinePrice: 30000, available: true, deleted: false, addons: [], addonIds: [], addonGroupIds: [] }
 
 describe('keranjang', () => {
   it('menggabungkan item menu yang sama', () => {

@@ -62,6 +62,7 @@ export async function clearWorkingData(opts: { keepTransactions?: boolean } = {}
     db.menuItems,
     db.diningTables,
     db.sharedAddons,
+    db.addonGroups,
     db.discounts,
     db.members,
   ]

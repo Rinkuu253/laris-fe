@@ -1,6 +1,6 @@
 import { MAX_ACTIVE_DEVICES, MAX_ACTIVE_EMPLOYEES } from '@/domain/entities/employee-session'
 import { db } from '../db/database'
-import { demoCategories, demoDiscounts, demoMembers, demoEmployees, demoMenu, demoOutletProfile, demoOwner, demoPaymentSettings, demoReceiptSettings, demoSharedAddons, demoTables, demoTenant } from './seed'
+import { demoAddonGroups, demoCategories, demoDiscounts, demoMembers, demoEmployees, demoMenu, demoOutletProfile, demoOwner, demoPaymentSettings, demoReceiptSettings, demoSharedAddons, demoTables, demoTenant } from './seed'
 import { summarize } from '@/domain/usecases/dashboard'
 import { isoDate } from '@/core/lib/date'
 import { randomSaltHex, hashPin, safeEqual } from '@/core/lib/crypto'
@@ -9,7 +9,7 @@ import type { AdminRepository, AuthRepository, DeviceRepository, SyncGateway } f
 import type { AuthSession, LoginInput, RegisterInput, Owner, Tenant, OnboardingStatus } from '@/domain/entities/auth'
 import type { Employee, EmployeeInput, OwnerSetupInput } from '@/domain/entities/employee'
 import type { ReceiptSettings } from '@/domain/entities/receipt-settings'
-import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '@/domain/entities/menu'
+import type { AddonGroup, AddonGroupInput, Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '@/domain/entities/menu'
 import type { Discount, DiscountInput } from '@/domain/entities/discount'
 import { defaultOutletProfile, normalizeOutletProfile, type OutletProfile } from '@/domain/entities/outlet-profile'
 import type { OutboxEntry } from '@/domain/entities/sync'
@@ -60,7 +60,7 @@ async function activeAccount(): Promise<LocalAccount | undefined> {
 /** Ganti akun aktif. Bila berganti akun, data transaksi akun sebelumnya dihapus dari perangkat. */
 async function setActive(which: 'local' | 'demo') {
   const prev = (await db.kv.get(ACTIVE_KEY))?.value
-  const tables = [db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables, db.sharedAddons, db.discounts, db.members]
+  const tables = [db.orders, db.shifts, db.outbox, db.sequences, db.employees, db.categories, db.menuItems, db.diningTables, db.sharedAddons, db.addonGroups, db.discounts, db.members]
   await db.transaction('rw', [db.kv, ...tables], async () => {
     if (prev !== undefined && prev !== which) {
       await Promise.all(tables.map((t) => t.clear()))
@@ -204,6 +204,7 @@ async function serverSettings(): Promise<ReceiptSettings> {
 // Profil outlet, add-on bersama, dan diskon "server" per akun. Akun lokal baru mulai kosong.
 const outletKey = async () => ((await activeAccount()) ? 'localOutlet' : 'demoOutletStore')
 const addonKey = async () => ((await activeAccount()) ? 'localAddons' : 'demoAddonsStore')
+const addonGroupKey = async () => ((await activeAccount()) ? 'localAddonGroups' : 'demoAddonGroupsStore')
 const discountKey = async () => ((await activeAccount()) ? 'localDiscounts' : 'demoDiscountsStore')
 
 async function serverOutlet(): Promise<OutletProfile> {
@@ -219,6 +220,11 @@ async function serverAddons(): Promise<SharedAddon[]> {
   const row = await db.kv.get(await addonKey())
   if (row) return row.value as SharedAddon[]
   return (await activeAccount()) ? [] : demoSharedAddons
+}
+async function serverAddonGroups(): Promise<AddonGroup[]> {
+  const row = await db.kv.get(await addonGroupKey())
+  if (row) return row.value as AddonGroup[]
+  return (await activeAccount()) ? [] : demoAddonGroups
 }
 async function serverDiscounts(): Promise<Discount[]> {
   const row = await db.kv.get(await discountKey())
@@ -275,6 +281,21 @@ async function liveAddonIds(ids: string[] = []): Promise<string[]> {
   return unique
 }
 
+async function liveAddonGroupIds(ids: string[] = []): Promise<string[]> {
+  const unique = [...new Set(ids)]
+  const alive = new Set((await serverAddonGroups()).filter((g) => !g.deleted).map((g) => g.id))
+  if (unique.some((id) => !alive.has(id))) throw new Error('Kategori add-on tidak ditemukan')
+  return unique
+}
+/** Sama dengan server: pilihan baru diberi id, batas hanya untuk pilih lebih dari satu. */
+const normalizeAddonGroup = (g: AddonGroupInput) => ({
+  name: g.name.trim(),
+  required: g.required,
+  multiple: g.multiple,
+  maxSelect: g.multiple ? g.maxSelect : null,
+  options: g.options.map((o) => ({ id: o.id ?? uuidv7(), name: o.name.trim(), price: o.price, available: o.available })),
+})
+
 // Member: di mode lokal kasir dan dashboard satu perangkat, jadi tabel members dipakai langsung
 // sebagai data "server". Statistik dihitung dari transaksi seperti server (hanya yang sudah terkirim,
 // karena tarik menambahkan sendiri transaksi yang belum terkirim).
@@ -326,6 +347,7 @@ export class DemoSyncGateway implements SyncGateway {
       paymentSettings: await serverPayment(),
       outletProfile: await serverOutlet(),
       addons: await serverAddons(),
+      addonGroups: await serverAddonGroups(),
       discounts: await serverDiscounts(),
       members: await (async () => {
         await seedDemoMembers()
@@ -487,7 +509,7 @@ export class DemoAdminRepository implements AdminRepository {
   }
   async createMenuItem(input: MenuItemInput) {
     const list = await serverMenu()
-    const item: MenuItem = { id: uuidv7(), ...input, addons: withAddonIds(input.addons), addonIds: await liveAddonIds(input.addonIds), deleted: false }
+    const item: MenuItem = { id: uuidv7(), ...input, addons: withAddonIds(input.addons), addonIds: await liveAddonIds(input.addonIds), addonGroupIds: await liveAddonGroupIds(input.addonGroupIds), deleted: false }
     await db.kv.put({ key: await menuKey(), value: [...list, item] })
     return item
   }
@@ -500,6 +522,7 @@ export class DemoAdminRepository implements AdminRepository {
       ...patch,
       addons: patch.addons ? withAddonIds(patch.addons) : cur.addons,
       addonIds: patch.addonIds ? await liveAddonIds(patch.addonIds) : (cur.addonIds ?? []),
+      addonGroupIds: patch.addonGroupIds ? await liveAddonGroupIds(patch.addonGroupIds) : (cur.addonGroupIds ?? []),
     }
     await db.kv.put({ key: await menuKey(), value: list.map((m) => (m.id === id ? next : m)) })
     return next
@@ -578,6 +601,27 @@ export class DemoAdminRepository implements AdminRepository {
   async deleteSharedAddon(id: string) {
     const list = await serverAddons()
     await db.kv.put({ key: await addonKey(), value: list.map((a) => (a.id === id ? { ...a, deleted: true } : a)) })
+  }
+  async addonGroups() {
+    return (await serverAddonGroups()).filter((g) => !g.deleted).sort((a, b) => a.sort - b.sort)
+  }
+  async createAddonGroup(input: AddonGroupInput) {
+    const list = await serverAddonGroups()
+    const g: AddonGroup = { id: uuidv7(), ...normalizeAddonGroup(input), sort: nextSort(list), deleted: false }
+    await db.kv.put({ key: await addonGroupKey(), value: [...list, g] })
+    return g
+  }
+  async updateAddonGroup(id: string, patch: Partial<AddonGroupInput> & { sort?: number }) {
+    const list = await serverAddonGroups()
+    const cur = list.find((g) => g.id === id && !g.deleted)
+    if (!cur) throw new Error('Kategori add-on tidak ditemukan')
+    const next: AddonGroup = { ...cur, ...normalizeAddonGroup({ ...cur, ...patch }), sort: patch.sort ?? cur.sort }
+    await db.kv.put({ key: await addonGroupKey(), value: list.map((g) => (g.id === id ? next : g)) })
+    return next
+  }
+  async deleteAddonGroup(id: string) {
+    const list = await serverAddonGroups()
+    await db.kv.put({ key: await addonGroupKey(), value: list.map((g) => (g.id === id ? { ...g, deleted: true } : g)) })
   }
   async discounts() {
     return (await serverDiscounts()).filter((d) => !d.deleted).sort((a, b) => a.sort - b.sort)

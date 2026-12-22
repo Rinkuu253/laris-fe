@@ -1,14 +1,15 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Button, Dialog, Icon } from '../../components/ui'
-import type { Addon, MenuItem } from '@/domain/entities/menu'
+import type { Addon, AddonGroup, MenuItem } from '@/domain/entities/menu'
 import type { LineAddon, OrderLine } from '@/domain/entities/order'
+import { isGroupFull, missingGroups, selectedCount, toggleGroupOption } from '@/domain/usecases/addon-groups'
 import { discountAmount, fromMaster, type AppliedDiscount, type Discount } from '@/domain/entities/discount'
 import { formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
 
 export type ProductOptionsTarget =
-  | { mode: 'add'; item: MenuItem; basePrice: number; availableAddons: Addon[] }
-  | { mode: 'edit'; line: OrderLine; basePrice: number; availableAddons: Addon[] }
+  | { mode: 'add'; item: MenuItem; basePrice: number; availableAddons: Addon[]; groups: AddonGroup[] }
+  | { mode: 'edit'; line: OrderLine; basePrice: number; availableAddons: Addon[]; groups: AddonGroup[] }
 
 interface Props {
   target: ProductOptionsTarget | null
@@ -37,6 +38,7 @@ interface Props {
 
 /**
  * Pop-up Opsi Produk (saat memilih menu di grid ATAU saat mengetuk item di keranjang untuk ubah ulang):
+ * - Kategori add-on (wajib/opsional, pilih satu/lebih); yang wajib harus dipilih sebelum masuk keranjang
  * - Add-on (multi-pilih dari pengaturan Add-on)
  * - Diskon produk (terpisah dari diskon pesanan, dari pengaturan Diskon cakupan item)
  * - Harga nego (ubah harga satuan langsung + reset harga normal)
@@ -87,14 +89,22 @@ function Body({
   const [selectedDiscount, setSelectedDiscount] = useState<AppliedDiscount | null>(initLine?.discount ?? null)
   const [note, setNote] = useState(initLine?.note ?? '')
 
-  const hasAddon = (a: Addon) =>
-    selectedAddons.some((x) => (x.addonId && x.addonId === a.id) || (x.name === a.name && x.price === a.price))
+  /** Kategori wajib yang ditandai karena kasir menekan Tambah sebelum memilih. */
+  const [showMissing, setShowMissing] = useState(false)
+  const groupRefs = useRef<Record<string, HTMLElement | null>>({})
+
+  // Cocokkan lewat id: dua kategori boleh punya pilihan bernama sama. Nama+harga hanya untuk add-on ketikan kasir.
+  const sameAddon = (x: LineAddon, a: Addon) => (x.addonId ? x.addonId === a.id : x.name === a.name && x.price === a.price)
+  const hasAddon = (a: Addon) => selectedAddons.some((x) => sameAddon(x, a))
+  const missing = missingGroups(target.groups, selectedAddons)
+  /** Terpilih di baris ini tetapi tidak lagi ditawarkan (dihapus/dilepas pemilik, atau add-on custom). */
+  const others = selectedAddons.filter(
+    (x) => !target.availableAddons.some((a) => sameAddon(x, a)) && !target.groups.some((g) => g.options.some((o) => o.id === x.addonId)),
+  )
 
   const toggleAddon = (a: Addon) => {
     if (hasAddon(a)) {
-      setSelectedAddons((prev) =>
-        prev.filter((x) => !((x.addonId && x.addonId === a.id) || (x.name === a.name && x.price === a.price))),
-      )
+      setSelectedAddons((prev) => prev.filter((x) => !sameAddon(x, a)))
     } else {
       setSelectedAddons((prev) => [...prev, { addonId: a.id, name: a.name, price: a.price, isCustom: false }])
     }
@@ -107,6 +117,11 @@ function Body({
   const isNego = unitPrice !== target.basePrice
 
   const submit = () => {
+    if (missing.length > 0) {
+      setShowMissing(true)
+      groupRefs.current[missing[0].id]?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      return
+    }
     const cleanNote = note.trim() || null
     if (target.mode === 'add') {
       onAdd({
@@ -132,6 +147,76 @@ function Body({
   return (
     <div className="flex flex-col gap-4">
       <div className="scroll-touch flex max-h-[min(56dvh,370px)] flex-col gap-4 pr-0.5">
+        {/* Kategori add-on */}
+        {target.groups.map((g) => {
+          const full = isGroupFull(g, selectedAddons)
+          const count = selectedCount(g, selectedAddons)
+          const isMissing = showMissing && g.required && count === 0
+          return (
+            <section
+              key={g.id}
+              ref={(el) => {
+                groupRefs.current[g.id] = el
+              }}
+              role={g.multiple ? 'group' : 'radiogroup'}
+              aria-label={g.name}
+              className="flex flex-col gap-2 border-b border-line-soft pb-3 last:border-b-0"
+            >
+              <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+                <span className="text-sm font-extrabold text-ink">{g.name}</span>
+                <span className="text-[11px] text-ink-muted">
+                  <span className={cn('font-bold', isMissing ? 'text-danger' : g.required ? 'text-brand' : 'text-ink-muted')}>
+                    {g.required ? 'Harus dipilih' : 'Opsional'}
+                  </span>
+                  {' · '}
+                  {!g.multiple ? 'Pilih 1' : g.maxSelect ? `Maks. ${g.maxSelect} (${count} dipilih)` : 'Bisa lebih dari satu'}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {g.options.map((o) => {
+                  const on = selectedAddons.some((x) => x.addonId === o.id)
+                  return (
+                    <OptionButton
+                      key={o.id}
+                      name={o.name}
+                      price={o.price}
+                      on={on}
+                      radio={!g.multiple}
+                      disabled={full && !on}
+                      onClick={() => setSelectedAddons((prev) => toggleGroupOption(g, o, prev))}
+                    />
+                  )
+                })}
+              </div>
+              {isMissing && (
+                <span role="alert" className="text-xs font-bold text-danger">
+                  Pilih {g.name} dulu
+                </span>
+              )}
+            </section>
+          )
+        })}
+
+        {others.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-extrabold text-ink">Tambahan lain</span>
+              <span className="text-[11px] text-ink-muted">Ketuk untuk melepas</span>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {others.map((x, i) => (
+                <OptionButton
+                  key={`${x.addonId ?? x.name}-${i}`}
+                  name={x.name}
+                  price={x.price}
+                  on
+                  onClick={() => setSelectedAddons((prev) => prev.filter((y) => y !== x))}
+                />
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Add-on */}
         {target.availableAddons.length > 0 && (
           <div className="flex flex-col gap-2">
@@ -143,29 +228,7 @@ function Body({
               {target.availableAddons.map((a) => {
                 const on = hasAddon(a)
                 return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleAddon(a)}
-                    className={cn(
-                      'flex cursor-pointer items-center justify-between gap-2 rounded-control border-2 px-3 py-2 text-left transition select-none active:scale-[0.98]',
-                      on ? 'border-brand bg-brand-soft' : 'border-line bg-card hover:bg-page',
-                    )}
-                  >
-                    <span className="min-w-0">
-                      <span className="block truncate text-xs font-bold text-ink">{a.name}</span>
-                      <span className="block text-[11px] text-ink-muted">{a.price > 0 ? `+${formatRupiah(a.price)}` : 'Gratis'}</span>
-                    </span>
-                    <span
-                      className={cn(
-                        'flex size-5 flex-none items-center justify-center rounded-badge',
-                        on ? 'bg-brand text-white' : 'border border-line bg-card',
-                      )}
-                    >
-                      {on && <Icon name="check" size={12} />}
-                    </span>
-                  </button>
+                  <OptionButton key={a.id} name={a.name} price={a.price} on={on} onClick={() => toggleAddon(a)} />
                 )
               })}
             </div>
@@ -307,5 +370,49 @@ function Body({
         </Button>
       </div>
     </div>
+  )
+}
+
+function OptionButton({
+  name,
+  price,
+  on,
+  radio,
+  disabled,
+  onClick,
+}: {
+  name: string
+  price: number
+  on: boolean
+  /** Pilih satu: tampil sebagai radio (bulat). */
+  radio?: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      {...(radio ? { role: 'radio', 'aria-checked': on } : { 'aria-pressed': on })}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        'flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-control border-2 px-3 py-2 text-left transition select-none active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45',
+        on ? 'border-brand bg-brand-soft' : 'border-line bg-card hover:bg-page',
+      )}
+    >
+      <span className="min-w-0">
+        <span className="block truncate text-xs font-bold text-ink">{name}</span>
+        <span className="block text-[11px] text-ink-muted">{price > 0 ? `+${formatRupiah(price)}` : 'Gratis'}</span>
+      </span>
+      <span
+        className={cn(
+          'flex size-5 flex-none items-center justify-center',
+          radio ? 'rounded-full' : 'rounded-badge',
+          on ? 'bg-brand text-white' : 'border border-line bg-card',
+        )}
+      >
+        {on && <Icon name="check" size={12} />}
+      </span>
+    </button>
   )
 }

@@ -6,7 +6,7 @@ import type { AuthSession, LoginInput, OnboardingStatus, RegisterInput } from '.
 import type { Device, DeviceRegistration, RegisterDeviceInput } from '../entities/device'
 import type { EmployeeSession, PublicConfig } from '../entities/employee-session'
 import type { Employee, EmployeeInput, OwnerSetupInput } from '../entities/employee'
-import type { Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '../entities/menu'
+import type { AddonGroup, AddonGroupInput, Category, CategoryInput, MenuItem, MenuItemInput, SharedAddon, SharedAddonInput } from '../entities/menu'
 import type { Discount, DiscountInput } from '../entities/discount'
 import type { OutletProfile } from '../entities/outlet-profile'
 import type { PaidOrder } from '../entities/order'
@@ -64,6 +64,7 @@ export interface CatalogRepository {
   paymentSettings(): Promise<PaymentSettings>
   outletProfile(): Promise<OutletProfile>
   sharedAddons(): Promise<SharedAddon[]>
+  addonGroups(): Promise<AddonGroup[]>
   discounts(): Promise<Discount[]>
   /** Menimpa salinan lokal dengan hasil tarik dari server. */
   applyPull(result: PullResult): Promise<void>
@@ -149,6 +150,11 @@ export interface AdminRepository {
   createSharedAddon(input: SharedAddonInput): Promise<SharedAddon>
   updateSharedAddon(id: string, patch: Partial<SharedAddonInput> & { sort?: number }): Promise<SharedAddon>
   deleteSharedAddon(id: string): Promise<void>
+  /** Kategori add-on (wajib/opsional, pilih satu/lebih), dipasang lewat MenuItemInput.addonGroupIds. */
+  addonGroups(): Promise<AddonGroup[]>
+  createAddonGroup(input: AddonGroupInput): Promise<AddonGroup>
+  updateAddonGroup(id: string, patch: Partial<AddonGroupInput> & { sort?: number }): Promise<AddonGroup>
+  deleteAddonGroup(id: string): Promise<void>
   /** Master diskon yang bisa dipilih kasir. */
   discounts(): Promise<Discount[]>
   createDiscount(input: DiscountInput): Promise<Discount>
