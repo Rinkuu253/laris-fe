@@ -52,7 +52,7 @@ export const usePrinterStore = create<PrinterState>()(
       return {
         kind: 'browser',
         connectedName: null,
-        autoPrint: true,
+        autoPrint: false,
         bridgeUrl: DEFAULT_BRIDGE_URL,
         windowsPrinter: null,
         windowsMode: 'driver',
@@ -132,6 +132,9 @@ export const usePrinterStore = create<PrinterState>()(
     },
     {
       name: 'laris.printer',
+      // v1 (2026-12-22): bayar tidak lagi langsung mencetak; yang lama ikut dimatikan sekali.
+      version: 1,
+      migrate: (persisted) => ({ ...(persisted as Partial<PrinterState>), autoPrint: false }) as PrinterState,
       storage: createJSONStorage(() => localStorage),
       partialize: (s) => ({
         kind: s.kind,

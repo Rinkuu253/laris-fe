@@ -34,7 +34,7 @@ const methodInfo: Record<Exclude<PaymentMethod, 'ojol'>, { label: string; sub: s
 /** Pesanan ojol dibayar lewat aplikasi mitra. */
 const ojolMethods: Array<{ id: PaymentMethod; label: string; sub: string }> = [{ id: 'ojol', label: 'Ojol', sub: 'Dibayar lewat aplikasi' }]
 
-/** Pembayaran: tulis lokal dulu (atomik), cetak struk, lalu sinkron saat online. */
+/** Pembayaran: tulis lokal dulu (atomik), tampilkan detail pesanan (cetak di sana), lalu sinkron saat online. */
 export function PaymentPage() {
   useKasirTouchMode()
   const navigate = useNavigate()
@@ -154,9 +154,9 @@ export function PaymentPage() {
             <Icon name="check" size={32} strokeWidth={2.4} />
           </span>
           <div className="flex flex-col gap-1.5">
-            <h1 className="m-0 text-[30px] font-extrabold tracking-tight">Lunas</h1>
+            <h1 className="m-0 text-[30px] font-extrabold tracking-tight">Detail pesanan</h1>
             <p className="m-0 text-base text-ink-soft">
-              {paymentMethodLabel[p.method]} {formatRupiah(p.received ?? p.amount)}
+              Lunas · {paymentMethodLabel[p.method]} {formatRupiah(p.received ?? p.amount)}
               {p.method === 'cash' ? ` · kembalian ${formatRupiah(p.change ?? 0)}` : ''}. Tersimpan di perangkat, menunggu sinkron.
             </p>
             <p className="m-0 font-mono text-sm text-ink-muted">{paid.number}</p>
@@ -361,11 +361,11 @@ export function PaymentPage() {
           )}
 
           {error && <ErrorBox text={error} />}
-          <p className="m-0 text-[13px] text-ink-muted">Transaksi disimpan di perangkat dulu, struk langsung dicetak, lalu dikirim ke server saat online.</p>
+          <p className="m-0 text-[13px] text-ink-muted">{printer.autoPrint ? 'Transaksi disimpan di perangkat dulu, struk langsung dicetak, lalu dikirim ke server saat online.' : 'Transaksi disimpan di perangkat dulu lalu dikirim ke server saat online. Cetak dari detail pesanan setelah bayar.'}</p>
           {/* Tombol bayar menempel di bawah layar saat halaman digulir (tablet landscape pendek / portrait). */}
           <div className="sticky bottom-0 z-10 -mx-6 -mb-6 rounded-b-card border-t border-line-soft bg-card px-6 pt-3 pb-[max(24px,env(safe-area-inset-bottom))]">
             <Button size="xl" block disabled={!check.ok} loading={paying} onClick={pay}>
-              {method === 'cash' ? 'Bayar dan cetak struk' : 'Konfirmasi lunas dan cetak'}
+              {method === 'cash' ? (printer.autoPrint ? 'Bayar dan cetak struk' : 'Bayar') : printer.autoPrint ? 'Konfirmasi lunas dan cetak' : 'Konfirmasi lunas'}
             </Button>
           </div>
         </Card>
