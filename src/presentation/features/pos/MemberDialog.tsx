@@ -3,6 +3,7 @@ import { Button, Dialog, Icon, TextField } from '../../components/ui'
 import { container } from '@/di/container'
 import { formatPhone, searchMembers, toOrderMember, type Member, type MemberSettings, type OrderMember } from '@/domain/entities/member'
 import { registerMember } from '@/domain/usecases/register-member'
+import { formatPlain } from '@/core/lib/money'
 import { errorMessage } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 
@@ -107,7 +108,7 @@ function Body({ members, settings, current, onClose, onPick }: Omit<Props, 'open
               </span>
               {(settings.pointsOn || m.points !== 0) && (
                 <span className="flex flex-none flex-col items-end text-[13px] font-semibold text-ink-soft">
-                  {m.points} poin
+                  {formatPlain(m.points)} poin
                   {!settings.pointsOn && <span className="text-[11px] font-medium text-ink-muted">dibekukan</span>}
                 </span>
               )}

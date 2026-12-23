@@ -57,7 +57,7 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
   const pointsCut = order.pointsDiscount ?? 0
   r.pair('Subtotal', formatPlain(order.subtotal + orderCut + pointsCut))
   if (orderCut) r.pair(`Diskon ${order.orderDiscount?.name ?? ''}`.trim(), `-${formatPlain(orderCut)}`)
-  if (pointsCut) r.pair(`Tukar ${order.pointsRedeemed} poin`, `-${formatPlain(pointsCut)}`)
+  if (pointsCut) r.pair(`Tukar ${formatPlain(order.pointsRedeemed ?? 0)} poin`, `-${formatPlain(pointsCut)}`)
   if (order.taxBreakdown && order.taxBreakdown.length > 0) {
     for (const tb of order.taxBreakdown) {
       if (!tb.included && tb.amount > 0) r.pair(`${tb.name} ${tb.pct}%`, formatPlain(tb.amount))
@@ -76,8 +76,8 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
   if (order.member) {
     r.divider()
     r.pair('Member', order.member.name.slice(0, width - 8))
-    if (order.pointsEarned) r.pair('Poin didapat', `+${order.pointsEarned}`)
-    if (order.memberPointsTotal !== undefined) r.pair('Total poin', String(order.memberPointsTotal))
+    if (order.pointsEarned) r.pair('Poin didapat', `+${formatPlain(order.pointsEarned)}`)
+    if (order.memberPointsTotal !== undefined) r.pair('Total poin', formatPlain(order.memberPointsTotal))
   }
   const included = order.taxBreakdown?.filter((t) => t.included && t.amount > 0) ?? []
   if (included.length > 0) {

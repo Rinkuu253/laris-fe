@@ -24,16 +24,25 @@ const base = {
   startedAt: '2026-12-02T10:00:00+07:00',
 }
 
+const rate10k = { ...defaultMemberSettings, pointsPerAmount: 10000 }
+
 describe('aturan member', () => {
+  it('bawaan setara 1%: belanja Rp50.000 = 500 poin = potongan Rp500', () => {
+    const s = { ...defaultMemberSettings, redeemOn: true }
+    const earned = pointsFor(50000, 1, s)
+    expect(earned).toBe(500)
+    expect(maxRedeemable(earned, 50000, s) * s.pointValue).toBe(500)
+  })
   it('no HP dinormalisasi sama dengan backend', () => {
     expect(normalizePhone('+62 812-3456-7890')).toBe('081234567890')
     expect(normalizePhone('812 3456 7890')).toBe('081234567890')
     expect(normalizePhone('0812')).toBeNull()
   })
   it('poin dari subtotal, dibulatkan ke bawah', () => {
-    expect(pointsFor(45500, { ...defaultMemberSettings, pointsOn: true })).toBe(4)
-    expect(pointsFor(9999, { ...defaultMemberSettings, pointsOn: true })).toBe(0)
-    expect(pointsFor(45500, { ...defaultMemberSettings, pointsOn: false })).toBe(0)
+    expect(pointsFor(45500, 1, { ...rate10k, pointsOn: true })).toBe(4)
+    expect(pointsFor(45500, 1, { ...rate10k, earnPoints: 5 })).toBe(20)
+    expect(pointsFor(9999, 1, { ...rate10k, pointsOn: true })).toBe(0)
+    expect(pointsFor(45500, 1, { ...rate10k, pointsOn: false })).toBe(0)
   })
   it('diskon khusus member hanya muncul bila ada member', () => {
     const list = [
@@ -68,7 +77,7 @@ describe('member di kasir', () => {
     const members = new MemberLocalRepository()
     const m = await registerMember(members, { name: 'Sari', phone: '085700001111', email: '', birthDate: '', note: '' })
     const lines = addCustomItem([], { name: 'Latte', price: 45500, qty: 1 })
-    const settings = { ...defaultMemberSettings, pointsOn: true }
+    const settings = { ...rate10k, pointsOn: true }
     const order = await payOrder(new OrderLocalRepository(), { ...base, lines, method: 'qris', received: 0, member: toOrderMember(m), memberSettings: settings, memberPointsBefore: 0 })
     expect(order.pointsEarned).toBe(4)
     expect(toPaidPayload(order).order).toMatchObject({ memberId: m.id, memberName: 'Sari', pointsEarned: 4 })
@@ -90,7 +99,7 @@ describe('member di kasir', () => {
     const created = await admin.createMember({ name: 'Budi', phone: '081211112222', email: null, birthDate: null, note: null })
     await expect(admin.createMember({ name: 'Budi 2', phone: '081211112222', email: null, birthDate: null, note: null })).rejects.toThrow('sudah terdaftar')
     const lines = addCustomItem([], { name: 'Kopi', price: 20000, qty: 1 })
-    await payOrder(new OrderLocalRepository(), { ...base, lines, method: 'qris', received: 0, member: toOrderMember(created), memberSettings: { ...defaultMemberSettings, pointsOn: true } })
+    await payOrder(new OrderLocalRepository(), { ...base, lines, method: 'qris', received: 0, member: toOrderMember(created), memberSettings: { ...rate10k, pointsOn: true } })
     await catalog.applyPull(await new DemoSyncGateway().pull())
     expect((await db.members.get(created.id))?.points).toBe(2)
     const detail = await admin.memberDetail(created.id)
@@ -102,7 +111,7 @@ describe('member di kasir', () => {
     const members = new MemberLocalRepository()
     const m = await registerMember(members, { name: 'Sari', phone: '085700001111', email: '', birthDate: '', note: '' })
     await db.members.update(m.id, { points: 120 })
-    const memberSettings = { ...defaultMemberSettings, redeemOn: true, pointValue: 100 }
+    const memberSettings = { ...rate10k, redeemOn: true, pointValue: 100 }
     const order = await payOrder(new OrderLocalRepository(), {
       ...base,
       settings: { ...base.settings, taxOn: true, taxPct: 10, priceIncludesTax: false },
@@ -118,7 +127,7 @@ describe('member di kasir', () => {
   })
 
   it('tukar poin ditolak bila melebihi saldo, tagihan, dibekukan, atau pesanan ojol', async () => {
-    const on = { ...defaultMemberSettings, redeemOn: true, pointValue: 100 }
+    const on = { ...rate10k, redeemOn: true, pointValue: 100 }
     expect(maxRedeemable(120, 5050, on)).toBe(50)
     expect(maxRedeemable(20, 5050, on)).toBe(20)
     expect(maxRedeemable(-5, 5050, on)).toBe(0)
@@ -138,10 +147,20 @@ describe('member di kasir', () => {
     await db.members.update(m.id, { points: 40 })
     const order = await payOrder(new OrderLocalRepository(), {
       ...base, lines: addCustomItem([], { name: 'Latte', price: 50000, qty: 1 }), method: 'qris', received: 0,
-      member: toOrderMember(m), memberSettings: { ...defaultMemberSettings, pointsOn: false }, memberPointsBefore: 40,
+      member: toOrderMember(m), memberSettings: { ...rate10k, pointsOn: false }, memberPointsBefore: 40,
     })
     expect(order.pointsEarned).toBe(0)
     expect(order.memberPointsTotal).toBeUndefined()
     expect((await db.members.get(m.id))?.points).toBe(40)
+  })
+
+  it('1 poin per item: dihitung per jumlah, add-on tidak, gratis tidak dapat poin', async () => {
+    const m = await registerMember(new MemberLocalRepository(), { name: 'Sari', phone: '085700001111', email: '', birthDate: '', note: '' })
+    const perItem = { ...rate10k, earnMode: 'item' as const }
+    const lines = addCustomItem(addCustomItem([], { name: 'Latte', price: 25000, qty: 2 }), { name: 'Roti', price: 5000, qty: 1 })
+    lines[0]!.addons = [{ addonId: null, name: 'Shot', price: 5000, isCustom: true }]
+    const input = { ...base, method: 'qris' as const, received: 0, member: toOrderMember(m), memberSettings: perItem }
+    expect((await payOrder(new OrderLocalRepository(), { ...input, lines })).pointsEarned).toBe(3)
+    expect((await payOrder(new OrderLocalRepository(), { ...input, lines: addCustomItem([], { name: 'Bonus', price: 0, qty: 2 }) })).pointsEarned).toBe(0)
   })
 })

@@ -72,7 +72,8 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
   const check = checkPayment(input.method, totals.total, input.received)
   if (!check.ok) throw new AppError('CASH_SHORT', 'Uang yang diterima kurang dari total.')
 
-  const pointsEarned = input.member && input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0
+  const itemCount = input.lines.reduce((s, l) => s + l.qty, 0)
+  const pointsEarned = input.member && input.memberSettings ? pointsFor(totals.subtotal, itemCount, input.memberSettings) : 0
 
   const seq = await repo.nextSequence(input.device.code, isoDate(now))
   const paidAt = toLocalIso(now)

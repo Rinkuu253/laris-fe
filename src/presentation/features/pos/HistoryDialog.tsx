@@ -144,7 +144,7 @@ export function HistoryDialog({ open, settings, outlet, onClose, onToast }: Prop
               )}
               {!!selected.pointsDiscount && (
                 <div className="flex justify-between font-semibold text-success">
-                  <span>Tukar {selected.pointsRedeemed} poin</span>
+                  <span>Tukar {selected.pointsRedeemed?.toLocaleString('id-ID')} poin</span>
                   <span>−{formatRupiah(selected.pointsDiscount)}</span>
                 </div>
               )}

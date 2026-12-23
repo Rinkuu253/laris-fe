@@ -259,7 +259,7 @@ export function PaymentPage() {
           )}
           {!!totals.pointsDiscount && (
             <div className="flex justify-between font-semibold text-success">
-              <span>Tukar {redeemPoints} poin</span>
+              <span>Tukar {formatPlain(redeemPoints)} poin</span>
               <span>−{formatRupiah(totals.pointsDiscount)}</span>
             </div>
           )}
@@ -292,12 +292,12 @@ export function PaymentPage() {
               {maxPoints > 0 ? (
                 <Switch
                   label="Tukar poin"
-                  hint={`${cart.member!.name} punya ${memberPoints} poin. Bisa ditukar ${maxPoints} poin = ${formatRupiah(maxPoints * memberSettings.pointValue)}.`}
+                  hint={`${cart.member!.name} punya ${formatPlain(memberPoints)} poin. Bisa ditukar ${formatPlain(maxPoints)} poin = ${formatRupiah(maxPoints * memberSettings.pointValue)}.`}
                   checked={redeemInput !== null}
                   onChange={(on) => changeRedeem(on ? maxPoints : null)}
                 />
               ) : (
-                <span className="text-[13px] text-ink-soft">{cart.member!.name} punya {memberPoints} poin, belum ada yang bisa ditukar untuk pesanan ini.</span>
+                <span className="text-[13px] text-ink-soft">{cart.member!.name} punya {formatPlain(memberPoints)} poin, belum ada yang bisa ditukar untuk pesanan ini.</span>
               )}
               {maxPoints > 0 && redeemInput !== null && (
                 <TextField

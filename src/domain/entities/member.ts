@@ -23,23 +23,30 @@ export const memberSchema = z.object({
 export type Member = z.infer<typeof memberSchema>
 
 /**
- * Poin = floor(subtotal / pointsPerAmount). Subtotal = setelah diskon dan tukar poin, sebelum service dan pajak.
+ * Cara mendapat poin: per nominal belanja, atau 1 poin per item (dihitung per jumlah). Subtotal = setelah diskon dan tukar poin, sebelum service dan pajak.
  * pointsOn false = poin dibekukan: tidak bertambah dan tidak bisa ditukar, saldo tetap tersimpan.
  */
 export const memberSettingsSchema = z.object({
   pointsOn: z.boolean(),
-  pointsPerAmount: z.number().int().min(100, 'Belanja per poin minimal Rp100'),
+  /** Server lama tidak mengirimnya. */
+  earnMode: z.enum(['amount', 'item']).default('amount'),
+  /** earnMode amount: tiap belanja `pointsPerAmount` rupiah mendapat `earnPoints` poin. */
+  pointsPerAmount: z.number().int().min(100, 'Nominal belanja minimal Rp100'),
+  earnPoints: z.number().int().min(1, 'Jumlah poin minimal 1').max(1000, 'Jumlah poin maksimal 1.000').default(1),
   /** Poin boleh ditukar jadi potongan di kasir (hanya berlaku saat pointsOn). Server lama tidak mengirimnya. */
   redeemOn: z.boolean().default(false),
   /** Rupiah potongan untuk 1 poin yang ditukar. */
-  pointValue: z.number().int().min(1, 'Nilai 1 poin minimal Rp1').max(1_000_000, 'Nilai 1 poin maksimal Rp1.000.000').default(100),
+  pointValue: z.number().int().min(1, 'Nilai 1 poin minimal Rp1').max(1_000_000, 'Nilai 1 poin maksimal Rp1.000.000').default(1),
 })
 export type MemberSettings = z.infer<typeof memberSettingsSchema>
-export const defaultMemberSettings: MemberSettings = { pointsOn: true, pointsPerAmount: 10_000, redeemOn: false, pointValue: 100 }
+/** Bawaan: belanja Rp100 = 1 poin, 1 poin = Rp1 saat ditukar (setara 1%). Sama dengan backend. */
+export const defaultMemberSettings: MemberSettings = { pointsOn: true, earnMode: 'amount', pointsPerAmount: 100, earnPoints: 1, redeemOn: false, pointValue: 1 }
 
 /** Poin satu transaksi. Sama persis dengan lairs-be src/modules/members/domain/member.ts. */
-export function pointsFor(subtotal: number, s: MemberSettings): number {
-  return s.pointsOn && s.pointsPerAmount > 0 && subtotal > 0 ? Math.floor(subtotal / s.pointsPerAmount) : 0
+export function pointsFor(subtotal: number, itemCount: number, s: MemberSettings): number {
+  if (!s.pointsOn || subtotal <= 0) return 0
+  if (s.earnMode === 'item') return itemCount
+  return s.pointsPerAmount > 0 ? Math.floor(subtotal / s.pointsPerAmount) * s.earnPoints : 0
 }
 
 /** Poin terbanyak yang bisa ditukar: dibatasi saldo dan `base` (jumlah setelah diskon). Hanya kelipatan utuh, jadi poin tidak terbuang. */

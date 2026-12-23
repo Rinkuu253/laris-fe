@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Badge, Button, Card, Dialog, Icon, InsetCard, MoneyField, Switch, TextField } from '../../components/ui'
+import { Badge, Button, Card, Dialog, Icon, InsetCard, MoneyField, Segmented, Switch, TextField } from '../../components/ui'
 import { ErrorBox } from '../auth/LoginPage'
 import { ConfirmDialog, FormButtons, PageHeader, SearchBox } from './shared'
 import { useSyncStore } from '../../stores/sync-store'
@@ -9,6 +9,7 @@ import {
   formatPhone,
   memberInputSchema,
   memberSettingsSchema,
+  pointsFor,
   searchMembers,
   type Member,
   type MemberDetail,
@@ -47,7 +48,7 @@ export function MembersPage() {
   const date = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' }) : '–')
 
   return (
-    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-hidden lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
+    <div className="mx-auto flex max-w-[1160px] flex-col gap-3 md:h-[calc(100dvh-56px-28px)] md:overflow-y-auto lg:h-[calc(100dvh-64px-48px)] lg:gap-4">
       <PageHeader
         title={t('mem.title')}
         sub={t('mem.sub')}
@@ -63,7 +64,7 @@ export function MembersPage() {
         <SearchBox value={q} onChange={setQ} label={t('mem.search')} />
         <span className="text-xs font-semibold text-ink-muted lg:text-sm">{t('mem.count', { n: list.length })}</span>
       </div>
-      <Card className="scroll-touch min-h-0 flex-1 overflow-auto p-0">
+      <Card className="scroll-touch min-h-[260px] flex-1 overflow-auto p-0">
         <table className="w-full min-w-[680px] border-collapse text-xs md:text-[13px] lg:text-sm">
           <thead className="sticky top-0 z-10 bg-page">
             <tr className="border-b border-line text-left text-xs text-ink-muted">
@@ -162,7 +163,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
       .catch((e) => setErr(errorMessage(e)))
   }, [])
 
-  const dirty = saved !== null && (['pointsOn', 'pointsPerAmount', 'redeemOn', 'pointValue'] as const).some((k) => saved[k] !== s[k])
+  const dirty = saved !== null && (['pointsOn', 'earnMode', 'pointsPerAmount', 'earnPoints', 'redeemOn', 'pointValue'] as const).some((k) => saved[k] !== s[k])
   // Mematikan poin yang sebelumnya menyala: jelaskan dulu bahwa poin dibekukan.
   const [confirmOff, setConfirmOff] = useState(false)
   const save = async () => {
@@ -187,18 +188,45 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
         <div className="min-w-0 flex-1">
           <Switch label={t('mem.pointsOn')} hint={t('mem.pointsOnHint')} checked={s.pointsOn} onChange={(pointsOn) => setS({ ...s, pointsOn })} />
         </div>
-        {s.pointsOn && (
-          <div className="flex flex-wrap items-end gap-2.5">
-            <div className="w-48 lg:w-56">
-              <MoneyField label={t('mem.perPoint')} value={s.pointsPerAmount} onValueChange={(n) => setS({ ...s, pointsPerAmount: n })} />
-            </div>
-            <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.perPointExample', { amount: formatRupiah(s.pointsPerAmount * 5), n: 5 })}</span>
-          </div>
-        )}
         <Button size="md" disabled={!dirty} loading={busy} onClick={() => (saved?.pointsOn && !s.pointsOn ? setConfirmOff(true) : void save())}>
           {t('common.save')}
         </Button>
       </div>
+      {s.pointsOn && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-2.5">
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[15px] font-semibold">{t('mem.earnMode')}</span>
+            <Segmented
+              size="sm"
+              label={t('mem.earnMode')}
+              value={s.earnMode}
+              onChange={(earnMode) => setS({ ...s, earnMode })}
+              options={[
+                { value: 'amount', label: t('mem.earnAmount') },
+                { value: 'item', label: t('mem.earnItem') },
+              ]}
+            />
+          </div>
+          {s.earnMode === 'amount' ? (
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div className="w-48 lg:w-56">
+                <MoneyField label={t('mem.perPoint')} value={s.pointsPerAmount} onValueChange={(n) => setS({ ...s, pointsPerAmount: n })} />
+              </div>
+              <TextField
+                wrapperClassName="w-28"
+                label={t('mem.earnPoints')}
+                inputMode="numeric"
+                value={s.earnPoints ? String(s.earnPoints) : ''}
+                maxLength={4}
+                onChange={(e) => setS({ ...s, earnPoints: Number(e.target.value.replace(/\D/g, '')) || 0 })}
+              />
+              <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.perPointExample', { amount: formatRupiah(50_000), n: pointsFor(50_000, 1, s).toLocaleString('id-ID') })}</span>
+            </div>
+          ) : (
+            <span className="text-[13px] text-ink-muted">{t('mem.earnItemHint')}{s.redeemOn && ` ${t('mem.earnItemValue', { amount: formatRupiah(s.pointValue * 3) })}`}</span>
+          )}
+        </div>
+      )}
       {s.pointsOn && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-2.5">
           <div className="min-w-0 flex-1">
@@ -209,7 +237,7 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
               <div className="w-48 lg:w-56">
                 <MoneyField label={t('mem.pointValue')} value={s.pointValue} onValueChange={(n) => setS({ ...s, pointValue: n })} />
               </div>
-              <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.pointValueExample', { n: 50, amount: formatRupiah(s.pointValue * 50) })}</span>
+              <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.pointValueExample', { n: '1.000', amount: formatRupiah(s.pointValue * 1000) })}</span>
             </div>
           )}
         </div>
