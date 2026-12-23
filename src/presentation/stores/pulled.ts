@@ -1,6 +1,7 @@
 import { container } from '@/di/container'
 import type { PullResult } from '@/domain/entities/sync'
 import { useAttendanceStore } from './attendance-store'
+import { useBillsStore } from './bills-store'
 import { useSavedOrdersStore } from './saved-orders-store'
 import { applyServerTaxRules } from './tax-sync'
 import { uploadLocalData } from './upload-local'
@@ -23,6 +24,16 @@ export async function applyPulledExtras(result: PullResult, since: string | null
       unsentSaved: idsOf('saved_order.saved'),
       unsentClosed: idsOf('saved_order.closed'),
     })
+  }
+  if (result.bills) {
+    if (!useBillsStore.persist.hasHydrated()) await useBillsStore.persist.rehydrate()
+    const billsUnsent = idsOf('bill.saved', 'bill.cancelled')
+    // Bill yang sudah dibayar di sini tetapi order-nya belum sampai di server masih terlihat terbuka di sana.
+    for (const e of unsent) {
+      const billId = e.type === 'order.paid' ? (e.payload as { order?: { billId?: string } }).order?.billId : undefined
+      if (billId) billsUnsent.add(billId)
+    }
+    useBillsStore.getState().merge(result.bills, { full: since === null, unsent: billsUnsent })
   }
   useAttendanceStore.getState().merge(result.attendances, idsOf('attendance.clock_in', 'attendance.clock_out'))
 }

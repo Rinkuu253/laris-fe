@@ -282,6 +282,12 @@ const id = {
   'pm.ojol': "Pesanan ojol",
   'pm.ojolOn': "Terima pesanan ojol",
   'pm.ojolHint': "Kasir mencatat pesanan GoFood, GrabFood, atau ShopeeFood secara manual.",
+  'pm.openBill': "Open bill",
+  'pm.openBillOn': "Boleh bayar di akhir",
+  'pm.openBillHint': "Kasir bisa membuka bill per meja, menambah pesanan, lalu menagih saat tamu selesai. Bila mati, semua pesanan dibayar di depan.",
+  'pm.openBillOffTitle': "Masih ada {count} bill belum dibayar",
+  'pm.openBillOffBody': "Bill itu tidak hilang. Kasir tetap bisa membuka, membayar, atau membatalkannya, tetapi tidak bisa membuka bill baru. Tekan Simpan setelah ini agar berlaku.",
+  'pm.openBillOffConfirm': "Tetap matikan",
   'pm.ojolPriceNote': "Harga ojol per menu diatur di halaman Menu.",
   'dev.title': "Perangkat kasir",
   'dev.sub': "Tablet, HP, atau komputer tempat akun kafe ini masuk. Maksimal 5 perangkat aktif per akun.",
@@ -862,6 +868,12 @@ const en: Record<MessageKey, string> = {
   'pm.ojol': "Delivery app orders",
   'pm.ojolOn': "Accept delivery app orders",
   'pm.ojolHint': "The cashier enters GoFood, GrabFood or ShopeeFood orders manually.",
+  'pm.openBill': "Open bill",
+  'pm.openBillOn': "Allow paying at the end",
+  'pm.openBillHint': "The cashier can open a bill per table, add orders, and charge when guests are done. When off, every order is paid upfront.",
+  'pm.openBillOffTitle': "{count} bills are still unpaid",
+  'pm.openBillOffBody': "They will not disappear. The cashier can still open, charge, or cancel them, but cannot open new bills. Press Save afterwards to apply.",
+  'pm.openBillOffConfirm': "Turn off anyway",
   'pm.ojolPriceNote': "Delivery prices per item are set on the Menu page.",
   'dev.title': "Cashier devices",
   'dev.sub': "Tablets, phones or computers signed in to this café account. Up to 5 active devices per account.",
@@ -1173,6 +1185,7 @@ export const messages = { id, en }
  * Pesan yang tidak ada di sini tampil apa adanya.
  */
 export const enErrors: Record<string, string> = {
+  'Open bill belum bisa dinyalakan karena server belum diperbarui. Pengaturan lain sudah tersimpan.': 'Open bill cannot be turned on yet because the server has not been updated. Other settings were saved.',
   'Batal dan refund hanya boleh disetujui pemilik atau supervisor aktif': 'Voids and refunds can only be approved by an active owner or supervisor',
   'Order sudah dibatalkan': 'This transaction is already voided',
   'Alasan minimal 3 huruf': 'Reason must be at least 3 characters',

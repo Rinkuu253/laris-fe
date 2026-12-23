@@ -23,7 +23,7 @@ data (order, rekap, ...)                      src/domain/receipt
 |---|---|---|
 | Aturan kertas | `src/domain/receipt/layout.ts` | `PAPER_58` (32 kolom, 16 kolom big), `wrapText`, `pairLine` |
 | Penyusun | `src/domain/receipt/builder.ts` | `ReceiptBuilder`: `title`, `center`, `text`, `hanging`, `pair`, `total`, `divider`, `feed` |
-| Dokumen | `src/domain/receipt/sales-receipt.ts`, `kitchen-ticket.ts`, `cash-recap.ts` | `buildReceipt`, `receiptHeader`, `buildKitchenTicket` (pesanan dapur, tanpa harga), `buildCashRecap` |
+| Dokumen | `src/domain/receipt/sales-receipt.ts`, `kitchen-ticket.ts`, `cash-recap.ts` | `buildReceipt`, `receiptHeader`, `buildKitchenTicket` (pesanan dapur, tanpa harga), `buildBillTicket` (item baru open bill), `buildCashRecap` |
 | Bentuk baris | `src/domain/services/printer.ts` | `ReceiptLine` (`text`, `pair`, `divider`, `feed`) |
 | ESC/POS | `src/data/printer/escpos.ts` | Ubah `ReceiptLine[]` jadi byte untuk printer |
 | Printer | `src/data/printer/*-printer.ts` | Bluetooth (SPP/BLE), Windows bridge, dialog browser |

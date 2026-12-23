@@ -71,6 +71,8 @@ export type TransactionDetail = z.infer<typeof transactionDetailSchema>
 
 /** Penanda server yang perlu ditinjau pemilik. */
 export const FLAG_SAVED_ORDER_TWICE = 'saved_order_paid_twice'
+export const FLAG_BILL_TWICE = 'bill_paid_twice'
+export const isPaidTwice = (flag: string) => flag === FLAG_SAVED_ORDER_TWICE || flag === FLAG_BILL_TWICE
 
 export const voidInputSchema = z.object({
   reason: z.string().trim().min(3, 'Alasan minimal 3 huruf').max(200, 'Maksimal 200 karakter'),

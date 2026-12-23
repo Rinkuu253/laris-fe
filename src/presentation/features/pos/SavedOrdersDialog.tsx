@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, Dialog, Icon, TextField } from '../../components/ui'
+import { BillList } from './BillDialogs'
+import type { Bill } from '@/domain/entities/bill'
 import type { SavedOrder } from '../../stores/saved-orders-store'
 import { calculateTotalsWithTaxes } from '@/domain/usecases/calculate-totals'
 import { useTaxStore } from '../../stores/tax-store'
@@ -11,11 +13,14 @@ import { clock } from '@/core/lib/date'
 
 export function SaveOrderDialog({
   open,
+  asBill = false,
   defaultName,
   onClose,
   onConfirm,
 }: {
   open: boolean
+  /** true = buka open bill, bukan menahan keranjang. */
+  asBill?: boolean
   defaultName: string
   onClose: () => void
   onConfirm: (customerName: string) => void
@@ -24,20 +29,22 @@ export function SaveOrderDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Simpan transaksi"
-      description="Masukkan nama pelanggan agar mudah dicari saat akan membayar di akhir."
+      title={asBill ? 'Buka bill' : 'Simpan transaksi'}
+      description={asBill ? 'Pesanan dibayar di akhir dan masih bisa ditambah. Beri nama agar mudah dicari.' : 'Masukkan nama pelanggan agar mudah dicari saat akan membayar di akhir.'}
       className="max-w-[420px]"
     >
-      {open && <SaveOrderForm key={defaultName} defaultName={defaultName} onClose={onClose} onConfirm={onConfirm} />}
+      {open && <SaveOrderForm key={defaultName} asBill={asBill} defaultName={defaultName} onClose={onClose} onConfirm={onConfirm} />}
     </Dialog>
   )
 }
 
 function SaveOrderForm({
+  asBill,
   defaultName,
   onClose,
   onConfirm,
 }: {
+  asBill: boolean
   defaultName: string
   onClose: () => void
   onConfirm: (customerName: string) => void
@@ -76,7 +83,7 @@ function SaveOrderForm({
           Batal
         </Button>
         <Button type="submit" size="lg" className="flex-[2]" disabled={!name.trim()}>
-          Simpan pesanan
+          {asBill ? 'Buka bill' : 'Simpan pesanan'}
         </Button>
       </div>
     </form>
@@ -85,16 +92,25 @@ function SaveOrderForm({
 
 export function SavedOrdersDialog({
   open,
+  openBillOn,
+  bills,
   orders,
   settings,
   onClose,
+  onOpenBill,
+  onCancelBill,
   onLoad,
   onDelete,
 }: {
   open: boolean
+  openBillOn: boolean
+  /** Bill lama tetap tampil walau open bill sudah dimatikan. */
+  bills: Bill[]
   orders: SavedOrder[]
   settings: ReceiptSettings
   onClose: () => void
+  onOpenBill: (bill: Bill) => void
+  onCancelBill: (bill: Bill) => void
   onLoad: (order: SavedOrder) => void
   onDelete: (id: string) => void
 }) {
@@ -107,14 +123,17 @@ export function SavedOrdersDialog({
     <Dialog
       open={open}
       onClose={onClose}
-      title="Transaksi tersimpan"
+      title={openBillOn || bills.length ? 'Bill dan transaksi tersimpan' : 'Transaksi tersimpan'}
       description="Pilih nama pelanggan untuk melanjutkan pesanan ke pembayaran."
       className="max-w-[500px]"
     >
       <div className="scroll-touch flex max-h-[min(58dvh,380px)] flex-col gap-2.5">
-        {orders.length === 0 ? (
+        <BillList bills={bills} settings={settings} onOpen={onOpenBill} onCancel={onCancelBill} />
+        {orders.length === 0 && bills.length === 0 ? (
           <p className="m-0 py-8 text-center text-sm text-ink-muted">
-            Belum ada transaksi tersimpan. Tekan <strong>Simpan</strong> di kanan bawah untuk menahan pesanan.
+            {openBillOn ? 'Belum ada bill yang terbuka. Tekan ' : 'Belum ada transaksi tersimpan. Tekan '}
+            <strong>{openBillOn ? 'Buka bill' : 'Simpan'}</strong>
+            {openBillOn ? ' di kanan bawah untuk membuka bill.' : ' di kanan bawah untuk menahan pesanan.'}
           </p>
         ) : (
           orders.map((o) => {

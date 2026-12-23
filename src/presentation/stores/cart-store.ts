@@ -1,6 +1,8 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import type { Channel, LineAddon, OrderLine, OrderType } from '@/domain/entities/order'
+import type { Bill } from '@/domain/entities/bill'
+import type { BillContent } from '@/domain/usecases/bill'
 import type { MenuItem } from '@/domain/entities/menu'
 import type { AppliedDiscount } from '@/domain/entities/discount'
 import type { OrderMember } from '@/domain/entities/member'
@@ -20,6 +22,11 @@ interface CartState {
   member: OrderMember | null
   /** Pesanan tersimpan asal keranjang ini (bila dimuat dari Simpan pesanan); ikut ke order.paid. */
   savedOrderId: string | null
+  /** Open bill yang sedang dibuka, seperti saat dimuat; dipakai untuk menghitung perubahannya. */
+  bill: Bill | null
+  loadBill: (bill: Bill) => void
+  /** Ganti isi keranjang dengan hasil gabungan; `bill` null = bill sudah ditutup di perangkat lain. */
+  applyBill: (content: BillContent, bill: Bill | null) => void
   /** Pasang/lepas member. Saat dilepas, diskon khusus member (id di `memberOnly`) ikut dilepas. */
   setMember: (m: OrderMember | null, memberOnly?: Set<string>) => void
   addMenuItem: (item: MenuItem) => void
@@ -57,6 +64,19 @@ interface CartState {
 
 const touch = (s: CartState) => s.startedAt ?? toLocalIso()
 
+const EMPTY = {
+  lines: [],
+  table: null,
+  startedAt: null,
+  orderType: 'dine_in' as const,
+  channel: null,
+  orderDiscount: null,
+  member: null,
+  savedOrderId: null,
+  bill: null,
+}
+const contentOf = ({ lines, table, orderType, orderDiscount, member }: BillContent) => ({ lines, table, orderType, orderDiscount, member })
+
 /** Keranjang aktif. Disimpan ke IndexedDB setiap berubah. Logikanya ada di domain/usecases/cart. */
 export const useCartStore = create<CartState>()(
   persist(
@@ -69,6 +89,9 @@ export const useCartStore = create<CartState>()(
       orderDiscount: null,
       member: null,
       savedOrderId: null,
+      bill: null,
+      loadBill: (bill) => set({ ...contentOf(bill), channel: null, savedOrderId: null, bill, startedAt: toLocalIso() }),
+      applyBill: (content, bill) => set(bill || content.lines.length ? { ...contentOf(content), bill } : EMPTY),
       setMember: (member, memberOnly) =>
         set((s) => {
           if (member || !memberOnly?.size) return { member }
@@ -98,6 +121,7 @@ export const useCartStore = create<CartState>()(
           orderDiscount: draft.orderDiscount,
           member: draft.member,
           savedOrderId: draft.savedOrderId ?? null,
+          bill: null,
           startedAt: toLocalIso(),
         }),
       changeQty: (id, d) => set((s) => ({ lines: cart.changeQty(s.lines, id, d) })),
@@ -109,7 +133,7 @@ export const useCartStore = create<CartState>()(
       setOrderType: (orderType, menu) =>
         set((s) => ({ orderType, channel: orderType === 'online' ? s.channel : null, table: orderType === 'dine_in' ? s.table : null, lines: cart.repriceForOrderType(s.lines, menu, orderType) })),
       setTable: (table) => set({ table }),
-      clear: () => set({ lines: [], table: null, startedAt: null, orderType: 'dine_in', channel: null, orderDiscount: null, member: null, savedOrderId: null }),
+      clear: () => set(EMPTY),
     }),
     { name: 'laris.cart', storage: createJSONStorage(() => indexedDbStorage) },
   ),

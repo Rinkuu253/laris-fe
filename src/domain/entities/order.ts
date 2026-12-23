@@ -106,6 +106,8 @@ export interface PaidOrder extends Totals {
   syncStatus: SyncStatus
   /** Pesanan tersimpan asal order ini (opsional). Server menandai bila terbayar dua kali. */
   savedOrderId?: string | null
+  /** Open bill yang dibayar lewat order ini dan baris bill yang tercakup. */
+  bill?: { id: string; lineIds: string[] } | null
   /** Diisi saat order dibatalkan (void) dari area kelola; order batal tidak dihitung di laporan lokal. */
   voidedAt?: string | null
   voidReason?: string | null

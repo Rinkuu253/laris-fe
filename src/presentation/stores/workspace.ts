@@ -3,6 +3,7 @@ import { AppError } from '@/core/lib/result'
 import { container, type AppMode } from '@/di/container'
 import { useCartStore } from './cart-store'
 import { useCashierStore } from './cashier-store'
+import { useBillsStore } from './bills-store'
 import { useSavedOrdersStore } from './saved-orders-store'
 import { useTaxStore } from './tax-store'
 import { useAttendanceStore } from './attendance-store'
@@ -49,6 +50,7 @@ function resetAccountStores(opts: { keepDevice: boolean; keepTransactions: boole
   useCashierStore.getState().lock()
   if (!opts.keepTransactions) {
     useSavedOrdersStore.getState().clear()
+    useBillsStore.getState().clear()
     useTaxStore.getState().reset()
     useAttendanceStore.setState({ records: [] })
     useCashRecapStore.setState({ entries: [] })

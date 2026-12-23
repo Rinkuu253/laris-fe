@@ -1,4 +1,5 @@
 import type { AddonGroup, Category, MenuItem, SharedAddon } from './menu'
+import type { PulledBill } from './bill'
 import type { Discount } from './discount'
 import type { OutletProfile } from './outlet-profile'
 import type { Employee } from './employee'
@@ -25,6 +26,8 @@ export type OutboxType =
   | 'attendance.clock_out'
   | 'saved_order.saved'
   | 'saved_order.closed'
+  | 'bill.saved'
+  | 'bill.cancelled'
   | 'member.created'
 export type OutboxStatus = 'pending' | 'sent' | 'failed'
 
@@ -73,6 +76,8 @@ export interface PullResult {
   taxRules?: TaxRule[]
   /** Tanpa cursor hanya yang open; dengan cursor yang berubah. */
   savedOrders?: PulledSavedOrder[]
+  /** Open bill: tanpa cursor hanya yang belum dibayar; dengan cursor yang berubah. Tidak ada di server lama. */
+  bills?: PulledBill[]
   /** Absensi hari bisnis ini + yang belum pulang, semua perangkat. */
   attendances?: PulledAttendance[]
   /** Urutan struk tertinggi per tanggal untuk kode perangkat ini. */

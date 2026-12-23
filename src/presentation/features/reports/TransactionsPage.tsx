@@ -5,7 +5,9 @@ import { AdminPageHeader } from '../../components/layout/AdminHeaderContext'
 import { ErrorBox } from '../auth/LoginPage'
 import { container } from '@/di/container'
 import {
+  FLAG_BILL_TWICE,
   FLAG_SAVED_ORDER_TWICE,
+  isPaidTwice,
   voidInputSchema,
   type TransactionDetail,
   type TransactionRow,
@@ -35,7 +37,9 @@ const flagText = (f: string, bi: (id: string, en: string) => string) =>
             ? bi('Poin ditukar saat poin member dibekukan', 'Points redeemed while member points were frozen')
             : f === 'points_insufficient'
               ? bi('Poin yang ditukar melebihi saldo member', 'Redeemed more points than the member had')
-              : f
+              : f === FLAG_BILL_TWICE
+                ? bi('Item open bill yang sama sudah dibayar di transaksi lain', 'The same open bill items were already paid in another transaction')
+                : f
 
 /**
  * Area kelola > Transaksi: daftar transaksi di server, detail, dan void (batal).
@@ -137,8 +141,8 @@ export function TransactionsPage() {
                       ) : (
                         <Badge tone="neutral">{bi('Lunas', 'Paid')}</Badge>
                       )}
-                      {!voided && r.flags.includes(FLAG_SAVED_ORDER_TWICE) && <Badge tone="danger">{bi('Kemungkinan dobel', 'Possible duplicate')}</Badge>}
-                      {!voided && r.flags.some((f) => f !== FLAG_SAVED_ORDER_TWICE) && <Badge tone="core">{bi('Tinjau', 'Review')}</Badge>}
+                      {!voided && r.flags.some(isPaidTwice) && <Badge tone="danger">{bi('Kemungkinan dobel', 'Possible duplicate')}</Badge>}
+                      {!voided && r.flags.some((f) => !isPaidTwice(f)) && <Badge tone="core">{bi('Tinjau', 'Review')}</Badge>}
                     </span>
                   </td>
                   <td className="px-4 py-2 text-right">

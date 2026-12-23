@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Badge, Button, Card, CardTitle, Icon, InsetCard, Switch, TextField } from '../../components/ui'
+import { Badge, Button, Card, CardTitle, Dialog, Icon, InsetCard, Switch, TextField } from '../../components/ui'
 import { ErrorBox } from '../auth/LoginPage'
 import { PageHeader } from './shared'
+import { useBillsStore } from '../../stores/bills-store'
 import { useSyncStore } from '../../stores/sync-store'
 import { useTaxStore } from '../../stores/tax-store'
 import { container } from '@/di/container'
@@ -22,6 +23,8 @@ export function PaymentSettingsPage() {
   const [s, setS] = useState<PaymentSettings>(defaultPaymentSettings)
   const [rcp, setRcp] = useState<ReceiptSettings>(defaultReceiptSettings)
   const [bank, setBank] = useState('')
+  const [unpaidBills, setUnpaidBills] = useState(0)
+  const [checkingBills, setCheckingBills] = useState(false)
   const [saving, setSaving] = useState(false)
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const taxRules = useTaxStore((st) => st.rules)
@@ -53,6 +56,21 @@ export function PaymentSettingsPage() {
     setBank('')
   }
 
+  const toggleOpenBill = async (on: boolean) => {
+    if (checkingBills) return
+    if (on) return set('openBillOn', true)
+    // Server tahu bill dari semua perangkat; saat offline pakai salinan di perangkat ini.
+    const local = useBillsStore.getState().bills.length
+    setCheckingBills(true)
+    const count = await container()
+      .admin.openBillCount()
+      .then((n) => n ?? local)
+      .catch(() => local)
+    setCheckingBills(false)
+    if (count > 0) setUnpaidBills(count)
+    else set('openBillOn', false)
+  }
+
   const save = async () => {
     const r = paymentSettingsSchema.safeParse(normalizePaymentSettings(s))
     if (!r.success) return setMsg({ ok: false, text: r.error.issues[0].message })
@@ -66,7 +84,8 @@ export function PaymentSettingsPage() {
       ])
       setS(savedPay)
       setRcp(savedRcp)
-      setMsg({ ok: true, text: t('pm.saved') })
+      if (r.data.openBillOn && !savedPay.openBillOn) setMsg({ ok: false, text: 'Open bill belum bisa dinyalakan karena server belum diperbarui. Pengaturan lain sudah tersimpan.' })
+      else setMsg({ ok: true, text: t('pm.saved') })
       void useSyncStore.getState().syncNow({ pull: true })
     } catch (e) {
       setMsg({ ok: false, text: errorMessage(e) })
@@ -199,22 +218,46 @@ export function PaymentSettingsPage() {
           </Card>
         </div>
 
-        {/* Kolom Kanan (5/12 sticky): Pesanan Ojek Online */}
-        <Card className="flex flex-col gap-3.5 p-4 md:sticky md:top-[68px] md:col-span-5 lg:top-6 lg:p-5">
-          <CardTitle className="text-sm lg:text-base">{t('pm.ojol')}</CardTitle>
-          <Switch label={t('pm.ojolOn')} hint={t('pm.ojolHint')} checked={s.ojolOn} onChange={(on) => set('ojolOn', on)} />
-          {s.ojolOn && (
-            <div className="flex flex-col gap-2">
-              {channelSchema.options.map((c) => (
-                <InsetCard key={c} className="px-3.5 py-2.5">
-                  <Switch label={channelLabel[c]} checked={s.channels[c]} onChange={(on) => set('channels', { ...s.channels, [c]: on })} />
-                </InsetCard>
-              ))}
-            </div>
-          )}
-          <span className="text-xs text-ink-muted">{t('pm.ojolPriceNote')}</span>
-        </Card>
+        {/* Kolom Kanan (5/12 sticky): Open bill + Pesanan Ojek Online */}
+        <div className="flex flex-col gap-3.5 md:sticky md:top-[68px] md:col-span-5 lg:top-6 lg:gap-4">
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <CardTitle className="text-sm lg:text-base">{t('pm.openBill')}</CardTitle>
+            <Switch label={t('pm.openBillOn')} hint={t('pm.openBillHint')} checked={s.openBillOn} onChange={(on) => void toggleOpenBill(on)} />
+          </Card>
+          <Card className="flex flex-col gap-3.5 p-4 lg:p-5">
+            <CardTitle className="text-sm lg:text-base">{t('pm.ojol')}</CardTitle>
+            <Switch label={t('pm.ojolOn')} hint={t('pm.ojolHint')} checked={s.ojolOn} onChange={(on) => set('ojolOn', on)} />
+            {s.ojolOn && (
+              <div className="flex flex-col gap-2">
+                {channelSchema.options.map((c) => (
+                  <InsetCard key={c} className="px-3.5 py-2.5">
+                    <Switch label={channelLabel[c]} checked={s.channels[c]} onChange={(on) => set('channels', { ...s.channels, [c]: on })} />
+                  </InsetCard>
+                ))}
+              </div>
+            )}
+            <span className="text-xs text-ink-muted">{t('pm.ojolPriceNote')}</span>
+          </Card>
+        </div>
       </div>
+
+      <Dialog open={unpaidBills > 0} onClose={() => setUnpaidBills(0)} title={t('pm.openBillOffTitle', { count: unpaidBills })} description={t('pm.openBillOffBody')}>
+        <div className="flex gap-2">
+          <Button variant="secondary" size="lg" className="flex-1" onClick={() => setUnpaidBills(0)}>
+            {t('common.cancel')}
+          </Button>
+          <Button
+            size="lg"
+            className="flex-1"
+            onClick={() => {
+              set('openBillOn', false)
+              setUnpaidBills(0)
+            }}
+          >
+            {t('pm.openBillOffConfirm')}
+          </Button>
+        </div>
+      </Dialog>
     </div>
   )
 }

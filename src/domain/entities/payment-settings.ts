@@ -11,6 +11,8 @@ export const paymentSettingsSchema = z.object({
   channels: z
     .object({ gofood: z.boolean(), grabfood: z.boolean(), shopeefood: z.boolean() })
     .default({ gofood: true, grabfood: true, shopeefood: true }),
+  /** Open bill (bayar di akhir) tersedia di kasir. Bawaannya mati. */
+  openBillOn: z.boolean().default(false),
 })
 export type PaymentSettings = z.infer<typeof paymentSettingsSchema>
 

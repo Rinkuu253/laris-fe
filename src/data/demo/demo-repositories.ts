@@ -580,6 +580,9 @@ export class DemoAdminRepository implements AdminRepository {
   async paymentSettings() {
     return serverPayment()
   }
+  async openBillCount() {
+    return null
+  }
   async savePaymentSettings(s: PaymentSettings) {
     const clean = normalizePaymentSettings(s)
     await db.kv.put({ key: await paymentKey(), value: clean })

@@ -5,6 +5,7 @@ import { Button, Card, CardTitle, Icon, InsetCard, MoneyField, MoneyKeypad, Swit
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { useCartStore } from '../../stores/cart-store'
+import { useBillsStore } from '../../stores/bills-store'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { usePrinterStore } from '../../stores/printer-store'
@@ -25,6 +26,7 @@ import { errorMessage, isAppError } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
 import { usePrintReceipt } from '../../hooks/usePrintReceipt'
 import { useNumpadKeys } from '../../hooks/useNumpadKeys'
+import { useCartBill } from '../../hooks/useCartBill'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 
 const methodInfo: Record<Exclude<PaymentMethod, 'ojol'>, { label: string; sub: string }> = {
@@ -45,6 +47,8 @@ export function PaymentPage() {
   const members = useLiveQuery(() => c.members.list(), []) ?? []
   const outlet = useLiveQuery(() => c.catalog.outletProfile(), []) ?? defaultOutletProfile()
   const cart = useCartStore()
+  const [notice, setNotice] = useState<string | null>(null)
+  useCartBill(setNotice)
   const taxRules = useTaxStore((s) => s.rules)
   const { cashier, shiftId } = useCashierStore()
   const device = useSessionStore((s) => s.device)
@@ -107,7 +111,7 @@ export function PaymentPage() {
   }
   const receipt = useMemo(() => (paid ? buildReceipt(paid, settings, outlet) : []), [paid, settings, outlet])
 
-  if (!paid && cart.lines.length === 0) return <Navigate to="/kasir" replace />
+  if (!paid && cart.lines.length === 0) return <Navigate to="/kasir" replace state={notice ? { notice } : undefined} />
 
   const doPrint = async (order: PaidOrder) => {
     try {
@@ -151,9 +155,12 @@ export function PaymentPage() {
         employee: cashier,
         startedAt: cart.startedAt ?? new Date().toISOString(),
         savedOrderId: cart.savedOrderId,
+        // Termasuk baris yang dihapus kasir sebelum bayar, supaya bill tertutup seluruhnya.
+        bill: cart.bill && { id: cart.bill.id, lineIds: [...new Set([...cart.bill.lines, ...cart.lines].map((l) => l.id))] },
       })
       setPaid(order)
       cart.clear()
+      if (order.bill) useBillsStore.getState().settle(order.bill.id)
       void useSyncStore.getState().syncNow()
       if (printer.autoPrint) setTimeout(() => void doPrint(order), 50)
     } catch (e) {
@@ -221,12 +228,17 @@ export function PaymentPage() {
           <Icon name="back" size={18} /> Kembali ke pesanan
         </Link>
         <span className="text-sm text-ink-muted">
-          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]}{cart.table ? ` · Meja ${cart.table}` : ''}{cart.member ? ` · Member ${cart.member.name}` : ''} · {cashier?.name}
+          {cart.channel ? channelLabel[cart.channel] : orderTypeLabel[cart.orderType]}{cart.table ? ` · Meja ${cart.table}` : ''}{cart.bill ? ` · Bill ${cart.bill.customerName}` : ''}{cart.member ? ` · Member ${cart.member.name}` : ''} · {cashier?.name}
         </span>
       </header>
       <div className="flex flex-1 flex-wrap items-start gap-4 p-4 md:gap-5 md:p-5">
         <Card className="flex min-w-0 flex-[1_1_300px] flex-col gap-2.5 text-sm">
           <CardTitle className="mb-1.5">Ringkasan</CardTitle>
+          {notice && (
+            <InsetCard className="text-sm font-semibold text-warning" role="status">
+              {notice}. Periksa lagi total tagihannya.
+            </InsetCard>
+          )}
           {cart.lines.map((l) => (
             <div key={l.id} className="flex justify-between gap-3">
               <span>

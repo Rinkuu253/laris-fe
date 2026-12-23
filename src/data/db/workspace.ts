@@ -44,6 +44,7 @@ const WORKING_KV_KEYS = [
   'tenant',
   'laris.cart',
   'laris.savedOrders',
+  'laris.bills',
 ]
 
 /** Antrean yang belum terkirim ke server (akan hilang bila data kerja dikosongkan). */

@@ -58,6 +58,22 @@ const pullSchema = z.object({
       }),
     )
     .optional(),
+  // Open bill (backend migrasi 0011).
+  bills: z
+    .array(
+      z.object({
+        id: z.string(),
+        customerName: z.string(),
+        openedAt: z.string(),
+        orderType: z.enum(['dine_in', 'take_away']),
+        table: z.string().nullable().default(null),
+        lines: z.array(orderLineSchema),
+        orderDiscount: appliedDiscountSchema.nullable().default(null),
+        member: z.object({ id: z.string(), name: z.string(), phone: z.string() }).nullable().default(null),
+        status: z.enum(['open', 'paid', 'cancelled']),
+      }),
+    )
+    .optional(),
   attendances: z
     .array(
       z.object({

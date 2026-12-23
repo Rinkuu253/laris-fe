@@ -144,6 +144,10 @@ export class AdminApiRepository implements AdminRepository {
     const { data } = await http.get('/settings/payment')
     return parseResponse(paymentSettingsSchema, data, 'pengaturan pembayaran')
   }
+  async openBillCount() {
+    const { data } = await http.get('/bills', { params: { status: 'open' } })
+    return parseResponse(z.array(z.object({ id: z.string() })), data, 'open bill').length
+  }
   async savePaymentSettings(s: PaymentSettings) {
     const { data } = await http.put('/settings/payment', s)
     return parseResponse(paymentSettingsSchema, data, 'pengaturan pembayaran')

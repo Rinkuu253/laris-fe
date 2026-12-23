@@ -38,6 +38,8 @@ export interface PayOrderInput {
   startedAt: string
   /** Pesanan tersimpan yang dibayar lewat order ini (opsional). */
   savedOrderId?: string | null
+  /** Open bill yang dibayar lewat order ini (opsional). */
+  bill?: { id: string; lineIds: string[] } | null
 }
 
 /**
@@ -84,11 +86,13 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
     orderType: input.orderType,
     channel: online ? input.channel : null,
     table: input.table,
-    lines: input.lines,
+    // Bill dan pesanan tersimpan bisa terbayar di dua perangkat: id item harus unik per order di server.
+    lines: input.bill || input.savedOrderId ? input.lines.map((l) => ({ ...l, id: uuidv7(now.getTime()) })) : input.lines,
     // Diskon yang potongannya 0 (mis. pesanan berubah jadi gratis) tidak dicatat.
     orderDiscount: totals.discount > 0 ? orderDiscount : null,
     member: input.member ?? null,
     savedOrderId: input.savedOrderId ?? null,
+    bill: input.bill ?? null,
     pointsEarned,
     pointsRedeemed: redeemed,
     // Poin dibekukan: saldo tidak dicetak di struk.
@@ -146,6 +150,7 @@ export function toPaidPayload(o: PaidOrder) {
       pointsRedeemed: o.member ? (o.pointsRedeemed ?? 0) : 0,
       pointsDiscount: o.member ? (o.pointsDiscount ?? 0) : 0,
       savedOrderId: o.savedOrderId ?? null,
+      ...(o.bill ? { billId: o.bill.id } : {}),
       serviceCharge: o.serviceCharge,
       tax: o.tax,
       rounding: o.rounding,
@@ -174,6 +179,7 @@ export function toPaidPayload(o: PaidOrder) {
       }
     }),
     payments: o.payments,
+    ...(o.bill ? { billLineIds: o.bill.lineIds } : {}),
     ...(o.taxBreakdown ? { taxBreakdown: o.taxBreakdown } : {}),
   }
 }

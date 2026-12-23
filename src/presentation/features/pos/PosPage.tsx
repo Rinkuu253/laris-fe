@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { PosDrawer } from './PosDrawer'
 import { ThemeMenu } from '../../components/layout/ThemeMenu'
 import { ProfileAttendanceDialog } from './ProfileAttendanceDialog'
 import { ProductOptionsDialog, type ProductOptionsTarget } from './ProductOptionsDialog'
 import { SaveOrderDialog, SavedOrdersDialog } from './SavedOrdersDialog'
+import { BillSavedDialog, CancelBillDialog } from './BillDialogs'
 import { HistoryDialog } from './HistoryDialog'
 import { ManualKeypad } from './ManualKeypad'
 import { DiscountDialog, type DiscountTarget } from './DiscountDialog'
@@ -16,7 +17,11 @@ import { useCartStore } from '../../stores/cart-store'
 import { useCashierStore } from '../../stores/cashier-store'
 import { useSessionStore } from '../../stores/session-store'
 import { useSavedOrdersStore, type SavedOrder } from '../../stores/saved-orders-store'
+import { useBillsStore } from '../../stores/bills-store'
 import { useTaxStore } from '../../stores/tax-store'
+import { addedItems, isBillChanged, type BillContent } from '@/domain/usecases/bill'
+import type { Bill } from '@/domain/entities/bill'
+import type { BillTicketInput } from '@/domain/receipt'
 import { container } from '@/di/container'
 import { calculateTotalsWithTaxes, isPriceChanged, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { priceFor, qtyOfMenuItem } from '@/domain/usecases/cart'
@@ -30,6 +35,7 @@ import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
 import { formatRupiah } from '@/core/lib/money'
 import { cn } from '@/core/lib/cn'
+import { useCartBill } from '../../hooks/useCartBill'
 import { useKasirTouchMode } from '../../hooks/useKasirTouchMode'
 import { useBilingual, useT } from '../../i18n/useT'
 
@@ -60,6 +66,7 @@ export function PosPage() {
   const t = useT()
   const bi = useBilingual()
   const navigate = useNavigate()
+  const arrivalNotice = (useLocation().state as { notice?: string } | null)?.notice ?? null
   const orderTypeText = (v: OrderType) =>
     v === 'dine_in' ? bi('Makan di sini', 'Dine-in') : v === 'take_away' ? bi('Bawa pulang', 'Takeaway') : bi('Ojek online', 'Online delivery')
   const c = container()
@@ -84,10 +91,11 @@ export function PosPage() {
   const cashier = useCashierStore((s) => s.cashier)
   const cart = useCartStore()
   const savedStore = useSavedOrdersStore()
+  const billsStore = useBillsStore()
   const taxRules = useTaxStore((s) => s.rules)
 
   const channels = activeChannels(payment).map((v) => ({ value: v, label: channelLabel[v] }))
-  const orderTypes = allOrderTypes.filter((o) => o.value !== 'online' || channels.length > 0 || cart.orderType === 'online')
+  const orderTypes = allOrderTypes.filter((o) => o.value !== 'online' || (!cart.bill && (channels.length > 0 || cart.orderType === 'online')))
 
   // UI state
   const [tab, setTab] = useState<ModeTab>('produk')
@@ -104,7 +112,9 @@ export function PosPage() {
   const [productTarget, setProductTarget] = useState<ProductOptionsTarget | null>(null)
   const [breakdownOpen, setBreakdownOpen] = useState(false)
   const [orderTypeMenuOpen, setOrderTypeMenuOpen] = useState(false)
-  const [toast, setToast] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(arrivalNotice)
+  const [cancelTarget, setCancelTarget] = useState<Bill | null>(null)
+  const [savedTicket, setSavedTicket] = useState<BillTicketInput | null>(null)
 
   const orderTypeRef = useRef<HTMLDivElement>(null)
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -114,6 +124,15 @@ export function PosPage() {
     if (toastTimer.current) clearTimeout(toastTimer.current)
     toastTimer.current = setTimeout(() => setToast(null), 2400)
   }
+
+  useCartBill(showToast)
+  useEffect(() => {
+    if (!arrivalNotice) return
+    navigate('.', { replace: true, state: null })
+    toastTimer.current = setTimeout(() => setToast(null), 4000)
+    // Hanya sekali saat halaman dibuka.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   useEffect(() => {
     if (!orderTypeMenuOpen) return
@@ -167,6 +186,18 @@ export function PosPage() {
   const online = cart.orderType === 'online'
   const needChannel = online && !cart.channel
 
+  // Pesanan ojol dibayar lewat aplikasi mitra, jadi tetap memakai Simpan biasa.
+  const saveAsBill = !!cart.bill || (payment.openBillOn && !online)
+  const billContent = (): BillContent | null =>
+    cart.orderType === 'online'
+      ? null
+      : { lines: cart.lines, table: cart.table, orderType: cart.orderType, orderDiscount: cart.orderDiscount, member: cart.member }
+  const billChanged = () => {
+    const content = billContent()
+    return !!cart.bill && !!content && isBillChanged(cart.bill, content)
+  }
+  const waitingCount = billsStore.bills.length + savedStore.orders.length
+
   const itemDiscounts = useMemo(() => pickableDiscounts(discounts, 'item', !!cart.member), [discounts, cart.member])
 
   const openAddProduct = (m: MenuItem) => {
@@ -208,8 +239,48 @@ export function PosPage() {
     showToast(`Tersimpan atas nama "${customerName}"`)
   }
 
+  const saveBill = (customerName: string) => {
+    const content = billContent()
+    if (!content) return
+    const base = cart.bill
+    const added = addedItems(base?.lines ?? [], content.lines)
+    const bill = base
+      ? billsStore.update(base, content, cashier?.id ?? null)
+      : billsStore.open({ ...content, customerName }, cashier?.id ?? null)
+    cart.clear()
+    setBreakdownOpen(false)
+    if (added.length) {
+      setSavedTicket({ customerName: bill.customerName, table: bill.table, orderType: bill.orderType, lines: added, addition: !!base })
+    } else showToast(`Bill "${bill.customerName}" tersimpan`)
+  }
+
+  const handleOpenBill = (bill: Bill) => {
+    if (cart.bill?.id === bill.id) return setSavedListOpen(false)
+    if (cart.bill ? billChanged() : cart.lines.length > 0) {
+      setSavedListOpen(false)
+      return showToast('Simpan atau hapus dulu pesanan yang ada di keranjang')
+    }
+    cart.loadBill(bill)
+    setSavedListOpen(false)
+    showToast(`Bill "${bill.customerName}" dibuka`)
+  }
+
+  const handleCancelBill = (bill: Bill, reason: string) => {
+    if (cart.bill?.id === bill.id) cart.clear()
+    billsStore.cancel(bill, reason, cashier?.id ?? null)
+    setCancelTarget(null)
+    showToast(`Bill "${bill.customerName}" dibatalkan`)
+  }
+
+  const closeBill = () => {
+    cart.clear()
+    setBreakdownOpen(false)
+  }
+
   const handleSaveClick = () => {
     if (cart.lines.length === 0) return
+    if (cart.bill) return saveBill(cart.bill.customerName)
+    if (saveAsBill) return setSaveDialogOpen(true)
     if (cart.member) {
       commitSaveOrder(cart.member.name, true)
     } else {
@@ -218,6 +289,10 @@ export function PosPage() {
   }
 
   const handleLoadSaved = (order: SavedOrder) => {
+    if (billChanged()) {
+      setSavedListOpen(false)
+      return showToast('Simpan dulu perubahan bill yang sedang dibuka')
+    }
     cart.loadDraft({
       lines: order.lines,
       orderType: order.orderType,
@@ -232,7 +307,7 @@ export function PosPage() {
     showToast(`Pesanan "${order.customerName}" dimuat ke keranjang`)
   }
 
-  const activeMetaCount = (cart.table ? 1 : 0) + (cart.member ? 1 : 0) + (cart.orderDiscount ? 1 : 0) + (online ? 1 : 0)
+  const activeMetaCount = (cart.bill ? 1 : 0) + (cart.table ? 1 : 0) + (cart.member ? 1 : 0) + (cart.orderDiscount ? 1 : 0) + (online ? 1 : 0)
 
   return (
     <div className="flex min-h-dvh flex-col bg-card md:h-dvh md:flex-row md:overflow-hidden">
@@ -309,15 +384,15 @@ export function PosPage() {
           {/* Transaksi Tersimpan (icon-only + badge count) */}
           <button
             type="button"
-            aria-label="Transaksi tersimpan"
-            title="Transaksi tersimpan"
+            aria-label={payment.openBillOn ? 'Bill dan transaksi tersimpan' : 'Transaksi tersimpan'}
+            title={payment.openBillOn ? 'Bill dan transaksi tersimpan' : 'Transaksi tersimpan'}
             onClick={() => setSavedListOpen(true)}
             className="relative flex size-10 flex-none cursor-pointer items-center justify-center rounded-control border border-line bg-card text-ink hover:bg-page active:bg-sunken"
           >
             <Icon name="receipt" size={18} />
-            {savedStore.orders.length > 0 && (
+            {waitingCount > 0 && (
               <span className="absolute -top-1.5 -right-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-core px-1 text-[11px] font-extrabold text-white ring-2 ring-card">
-                {savedStore.orders.length}
+                {waitingCount}
               </span>
             )}
           </button>
@@ -531,17 +606,20 @@ export function PosPage() {
           {/* Hapus button (opens confirmation warning pop-up) */}
           <button
             type="button"
-            disabled={cart.lines.length === 0}
-            onClick={() => setClearConfirmOpen(true)}
+            disabled={cart.lines.length === 0 && !cart.bill}
+            onClick={() => (cart.bill && !billChanged() ? closeBill() : setClearConfirmOpen(true))}
             className="h-9 flex-none cursor-pointer rounded-[9px] border border-line bg-card px-3 text-xs font-bold text-ink-soft transition hover:border-danger hover:bg-danger-soft hover:text-danger disabled:cursor-not-allowed disabled:opacity-40"
           >
-            Hapus
+            {cart.bill ? 'Tutup' : 'Hapus'}
           </button>
         </div>
 
         {/* Slim active badges strip (Meja / Member / Diskon / Kanal Ojol) */}
         {activeMetaCount > 0 && (
           <div className="flex flex-none flex-wrap items-center gap-1.5 border-b border-line-soft bg-page px-3 py-1.5 text-[11px]">
+            {cart.bill && (
+              <span className="max-w-full truncate rounded-badge bg-warning-soft px-2 py-0.5 font-bold text-warning">Bill {cart.bill.customerName}</span>
+            )}
             {cart.table && (
               <span className="rounded-badge bg-brand-soft px-2 py-0.5 font-bold text-brand">Meja {cart.table}</span>
             )}
@@ -740,11 +818,11 @@ export function PosPage() {
             <Button
               variant="secondary"
               size="lg"
-              className="w-[110px] flex-none"
+              className={cn('flex-none', saveAsBill ? 'w-[128px] px-2' : 'w-[110px]')}
               disabled={cart.lines.length === 0}
               onClick={handleSaveClick}
             >
-              {t('common.save')}
+              {cart.bill ? bi('Simpan bill', 'Save bill') : saveAsBill ? bi('Buka bill', 'Open bill') : t('common.save')}
             </Button>
             <Button
               size="lg"
@@ -778,19 +856,30 @@ export function PosPage() {
 
       <SaveOrderDialog
         open={saveDialogOpen}
-        defaultName={cart.table ? `Meja ${cart.table}` : ''}
+        asBill={saveAsBill}
+        defaultName={cart.table ? `Meja ${cart.table}` : saveAsBill ? (cart.member?.name ?? '') : ''}
         onClose={() => setSaveDialogOpen(false)}
-        onConfirm={(name) => commitSaveOrder(name, false)}
+        onConfirm={(name) => (saveAsBill ? saveBill(name) : commitSaveOrder(name, false))}
       />
 
       <SavedOrdersDialog
         open={savedListOpen}
+        openBillOn={payment.openBillOn}
+        bills={billsStore.bills}
+        onOpenBill={handleOpenBill}
+        onCancelBill={(b) => {
+          setSavedListOpen(false)
+          setCancelTarget(b)
+        }}
         orders={savedStore.orders}
         settings={settings}
         onClose={() => setSavedListOpen(false)}
         onLoad={handleLoadSaved}
         onDelete={(id) => savedStore.remove(id, 'deleted')}
       />
+
+      <CancelBillDialog bill={cancelTarget} onClose={() => setCancelTarget(null)} onConfirm={handleCancelBill} />
+      <BillSavedDialog ticket={savedTicket} onClose={() => setSavedTicket(null)} />
 
       <HistoryDialog
         open={historyOpen}
@@ -821,8 +910,12 @@ export function PosPage() {
       <Dialog
         open={clearConfirmOpen}
         onClose={() => setClearConfirmOpen(false)}
-        title="Hapus semua pesanan?"
-        description={`Yakin ingin menghapus ${totalQty} item pesanan dari keranjang? Tindakan ini tidak bisa dibatalkan.`}
+        title={cart.bill ? 'Tutup tanpa menyimpan?' : 'Hapus semua pesanan?'}
+        description={
+          cart.bill
+            ? `Perubahan pada bill "${cart.bill.customerName}" tidak disimpan. Bill-nya sendiri tetap ada dan belum dibayar.`
+            : `Yakin ingin menghapus ${totalQty} item pesanan dari keranjang? Tindakan ini tidak bisa dibatalkan.`
+        }
         className="max-w-[400px]"
       >
         <div className="flex gap-2">
@@ -837,10 +930,10 @@ export function PosPage() {
               cart.clear()
               setBreakdownOpen(false)
               setClearConfirmOpen(false)
-              showToast('Keranjang telah dikosongkan')
+              showToast(cart.bill ? `Bill "${cart.bill.customerName}" ditutup, perubahan tidak disimpan` : 'Keranjang telah dikosongkan')
             }}
           >
-            Ya, hapus
+            {cart.bill ? 'Ya, tutup' : 'Ya, hapus'}
           </Button>
         </div>
       </Dialog>

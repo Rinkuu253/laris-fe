@@ -166,6 +166,8 @@ export interface AdminRepository {
   deleteTable(id: string): Promise<void>
   /** Metode bayar, bank EDC, dan kanal ojol yang tampil di kasir. */
   paymentSettings(): Promise<PaymentSettings>
+  /** Jumlah open bill yang belum dibayar di server; null di mode lokal (hanya ada di perangkat). */
+  openBillCount(): Promise<number | null>
   savePaymentSettings(s: PaymentSettings): Promise<PaymentSettings>
   /** Aturan pajak & biaya layanan. Kasir menerimanya lewat tarik data. */
   taxRules(): Promise<TaxRule[]>
