@@ -13,7 +13,7 @@ export function useSyncLoop() {
   useEffect(() => {
     if (!hasDevice) return
     const { syncNow, setOnline, refreshCounts } = useSyncStore.getState()
-    void syncNow({ pull: true })
+    void syncNow({ pull: true, retryFailed: true })
     void syncEmployeeSession()
     const onOnline = () => {
       setOnline(true)

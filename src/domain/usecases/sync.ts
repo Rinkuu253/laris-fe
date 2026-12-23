@@ -38,6 +38,9 @@ export async function pushOutbox(deps: SyncDeps, now = Date.now()): Promise<{ se
     await deps.outbox.update(updated)
     const sentOrders = updated.filter((e) => e.status === 'sent' && e.type === 'order.paid').map((e) => e.entityId)
     if (sentOrders.length) await deps.orders.markSynced(sentOrders)
+    const entityIds = new Map(due.map((e) => [e.id, e.entityId]))
+    const renumbered = results.flatMap((r) => (r.number && entityIds.has(r.id) ? [{ id: entityIds.get(r.id)!, number: r.number }] : []))
+    if (renumbered.length) await deps.orders.renumber(renumbered)
     return { sent: updated.filter((e) => e.status === 'sent').length, failed: updated.filter((e) => e.status === 'failed').length }
   } catch (e) {
     await deps.outbox.update(markRetry(due, e instanceof Error ? e.message : 'Jaringan gagal', now))
@@ -52,5 +55,9 @@ export async function pullCatalog(deps: SyncDeps, since: string | null): Promise
   await deps.catalog.applyPull(result)
   // Order batal (void) tidak dihitung lagi di laporan, dashboard, dan rekap kas lokal.
   await deps.orders.markVoided(result.voidedOrders ?? [])
+  // Data browser yang pernah terhapus memulai urutan dari 1 lagi: lanjutkan dari urutan terakhir di server.
+  if (result.device) await deps.orders.raiseSequences(result.device.code, result.receiptSequences ?? [])
+  // Versi server lama menjawab "duplicate" untuk transaksi yang ditolak, sehingga di sini tercatat terkirim.
+  await deps.outbox.requeueSent((result.rejectedEntries ?? []).map((e) => e.id))
   return result.cursor
 }

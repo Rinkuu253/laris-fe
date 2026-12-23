@@ -29,7 +29,9 @@ const flagText = (f: string, bi: (id: string, en: string) => string) =>
       ? bi('Jam perangkat tidak cocok', 'Device clock mismatch')
       : f === 'menu_item_missing'
         ? bi('Menu sudah dihapus', 'Menu item deleted')
-        : f
+        : f === 'receipt_number_conflict'
+          ? bi('Nomor struk sudah dipakai, diganti otomatis', 'Receipt number was already used, replaced automatically')
+          : f
 
 /**
  * Area kelola > Transaksi: daftar transaksi di server, detail, dan void (batal).

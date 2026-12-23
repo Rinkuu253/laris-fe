@@ -21,6 +21,7 @@ const pullSchema = z.object({
   cursor: z.string(),
   serverTime: z.string(),
   tenant: tenantSchema,
+  device: z.object({ code: z.string() }).optional(),
   categories: z.array(categorySchema),
   menuItems: z.array(menuItemSchema),
   employees: z.array(employeeSchema),
@@ -70,11 +71,14 @@ const pullSchema = z.object({
       }),
     )
     .optional(),
+  // Lanjutan nomor struk dan transaksi yang ditolak (server sejak 2026-12-23).
+  receiptSequences: z.array(z.object({ date: z.string(), seq: z.number().int() })).default([]),
+  rejectedEntries: z.array(z.object({ id: z.string(), reason: z.string().nullable() })).default([]),
 })
 
 const pushSchema = z.object({
   results: z.array(
-    z.object({ id: z.string(), status: z.enum(['ok', 'duplicate', 'conflict', 'rejected']), reason: z.string().optional() }),
+    z.object({ id: z.string(), status: z.enum(['ok', 'duplicate', 'conflict', 'rejected']), reason: z.string().optional(), number: z.string().optional() }),
   ),
 })
 

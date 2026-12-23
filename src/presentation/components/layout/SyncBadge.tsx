@@ -23,14 +23,14 @@ export function SyncBadge() {
   }
   if (failed) {
     tone = 'danger'
-    text = `${failed} transaksi ditolak server, perlu dicek`
+    text = `${failed} transaksi ditolak server, ketuk untuk kirim ulang`
   }
   if (stale) {
     tone = 'danger'
     text = 'Ada transaksi belum terkirim lebih dari 24 jam'
   }
   return (
-    <button type="button" onClick={() => void syncNow({ pull: true })} className="cursor-pointer border-0 bg-transparent p-0" title="Sinkronkan sekarang">
+    <button type="button" onClick={() => void syncNow({ pull: true, retryFailed: true })} className="cursor-pointer border-0 bg-transparent p-0" title="Sinkronkan sekarang">
       <Pill tone={tone} dot>
         {text}
       </Pill>

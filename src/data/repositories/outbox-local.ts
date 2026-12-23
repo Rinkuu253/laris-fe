@@ -2,6 +2,8 @@ import { db } from '../db/database'
 import type { OutboxEntry } from '@/domain/entities/sync'
 import type { OutboxRepository } from '@/domain/repositories'
 
+const toPending = (e: OutboxEntry): OutboxEntry => ({ ...e, status: 'pending', attempts: 0, nextAttemptAt: 0 })
+
 export class OutboxLocalRepository implements OutboxRepository {
   async due(now: number, limit: number) {
     const rows = await db.outbox.where('status').equals('pending').toArray()
@@ -27,5 +29,19 @@ export class OutboxLocalRepository implements OutboxRepository {
   }
   async update(entries: OutboxEntry[]) {
     await db.outbox.bulkPut(entries)
+  }
+  async requeueSent(ids: string[]) {
+    await db.transaction('rw', db.outbox, db.orders, async () => {
+      const rows = (await db.outbox.bulkGet(ids)).filter((e) => e?.status === 'sent') as OutboxEntry[]
+      if (rows.length === 0) return
+      await db.outbox.bulkPut(rows.map(toPending))
+      const orderIds = rows.filter((e) => e.type === 'order.paid').map((e) => e.entityId)
+      await db.orders.where('id').anyOf(orderIds).modify({ syncStatus: 'local' })
+    })
+  }
+  async requeueFailed() {
+    await db.transaction('rw', db.outbox, async () => {
+      await db.outbox.bulkPut((await db.outbox.where('status').equals('failed').toArray()).map(toPending))
+    })
   }
 }

@@ -88,6 +88,10 @@ export interface OrderRepository {
   all(): Promise<PaidOrder[]>
   byShift(shiftId: string): Promise<PaidOrder[]>
   nextSequence(deviceCode: string, date: string): Promise<number>
+  /** Naikkan penghitung nomor struk ke urutan terakhir di server; tidak pernah menurunkan. */
+  raiseSequences(deviceCode: string, sequences: { date: string; seq: number }[]): Promise<void>
+  /** Samakan nomor struk lokal dengan nomor pengganti dari server. */
+  renumber(orders: { id: string; number: string }[]): Promise<void>
   markSynced(orderIds: string[]): Promise<void>
   /** Tandai order lokal batal (void dari area kelola atau perangkat lain). */
   markVoided(voids: { orderId: string; voidedAt: string; reason: string }[]): Promise<void>
@@ -110,6 +114,10 @@ export interface OutboxRepository {
   pendingCount(): Promise<number>
   oldestPendingAt(): Promise<string | null>
   update(entries: OutboxEntry[]): Promise<void>
+  /** Kembalikan ke antrean entri yang tercatat terkirim padahal ditolak server. */
+  requeueSent(ids: string[]): Promise<void>
+  /** Kembalikan semua entri yang ditolak ke antrean untuk dicoba lagi. */
+  requeueFailed(): Promise<void>
 }
 
 export interface SyncGateway {

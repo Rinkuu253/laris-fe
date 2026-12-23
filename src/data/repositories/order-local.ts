@@ -46,6 +46,20 @@ export class OrderLocalRepository implements OrderRepository {
       return cur + 1
     })
   }
+  async raiseSequences(deviceCode: string, sequences: { date: string; seq: number }[]) {
+    await db.transaction('rw', db.sequences, async () => {
+      for (const { date, seq } of sequences) {
+        const key = `${deviceCode}:${date}`
+        const cur = (await db.sequences.get(key))?.value ?? 0
+        if (seq > cur) await db.sequences.put({ key, value: seq })
+      }
+    })
+  }
+  async renumber(orders: { id: string; number: string }[]) {
+    await db.transaction('rw', db.orders, async () => {
+      for (const o of orders) await db.orders.update(o.id, { number: o.number })
+    })
+  }
   async markSynced(orderIds: string[]) {
     await db.orders.where('id').anyOf(orderIds).modify({ syncStatus: 'sent' })
   }

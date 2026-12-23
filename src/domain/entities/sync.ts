@@ -45,12 +45,16 @@ export interface PushResult {
   id: string
   status: PushResultStatus
   reason?: string
+  /** Nomor struk pengganti dari server, bila nomor yang dikirim sudah dipakai order lain. */
+  number?: string
 }
 
 export interface PullResult {
   cursor: string
   serverTime: string
   tenant: Tenant
+  /** Tidak ada di mode lokal/demo. */
+  device?: { code: string }
   categories: Category[]
   menuItems: MenuItem[]
   employees: Employee[]
@@ -71,6 +75,10 @@ export interface PullResult {
   savedOrders?: PulledSavedOrder[]
   /** Absensi hari bisnis ini + yang belum pulang, semua perangkat. */
   attendances?: PulledAttendance[]
+  /** Urutan struk tertinggi per tanggal untuk kode perangkat ini. */
+  receiptSequences?: { date: string; seq: number }[]
+  /** Transaksi dari perangkat ini yang ditolak server dan belum tersimpan di sana. */
+  rejectedEntries?: { id: string; reason: string | null }[]
 }
 
 export interface PulledSavedOrder {

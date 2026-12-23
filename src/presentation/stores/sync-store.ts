@@ -16,7 +16,8 @@ interface SyncState {
   lastError: string | null
   setOnline: (v: boolean) => void
   refreshCounts: () => Promise<void>
-  syncNow: (opts?: { pull?: boolean }) => Promise<void>
+  /** `retryFailed`: transaksi yang ditolak server ikut dicoba lagi. */
+  syncNow: (opts?: { pull?: boolean; retryFailed?: boolean }) => Promise<void>
 }
 
 /** Status sinkron untuk ikon di pojok layar. Yang menentukan online adalah berhasilnya panggilan server. */
@@ -49,6 +50,7 @@ export const useSyncStore = create<SyncState>()((set, get) => ({
           const since = ((await db.kv.get(CURSOR_KEY))?.value as string | undefined) ?? null
           await pullCatalog(deps, since)
         }
+        if (opts.retryFailed) await c.outbox.requeueFailed()
         await pushOutbox(deps)
         set({ online: true, lastSyncAt: new Date().toISOString(), lastError: null })
       } catch (e) {
