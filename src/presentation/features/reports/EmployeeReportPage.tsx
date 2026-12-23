@@ -346,12 +346,18 @@ export function EmployeeReportPage() {
               <div className="space-y-1">
                 <div className="flex justify-between text-ink-soft">
                   <span>Subtotal</span>
-                  <span>{formatRupiah(pickedOrder.subtotal + pickedOrder.discount)}</span>
+                  <span>{formatRupiah(pickedOrder.subtotal + pickedOrder.discount + (pickedOrder.pointsDiscount ?? 0))}</span>
                 </div>
                 {pickedOrder.discount > 0 && (
                   <div className="flex justify-between font-semibold text-success">
                     <span>Diskon</span>
                     <span>−{formatRupiah(pickedOrder.discount)}</span>
+                  </div>
+                )}
+                {!!pickedOrder.pointsDiscount && (
+                  <div className="flex justify-between font-semibold text-success">
+                    <span>Tukar {pickedOrder.pointsRedeemed} poin</span>
+                    <span>−{formatRupiah(pickedOrder.pointsDiscount)}</span>
                   </div>
                 )}
                 {pickedOrder.serviceCharge + (pickedOrder.taxIncluded ? 0 : pickedOrder.tax) > 0 && (

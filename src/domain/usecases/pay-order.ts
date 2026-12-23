@@ -5,7 +5,7 @@ import type { ReceiptSettings } from '../entities/receipt-settings'
 import type { OutboxEntry } from '../entities/sync'
 import type { AppliedDiscount } from '../entities/discount'
 import type { TaxRule } from '../entities/tax'
-import { pointsFor, type MemberSettings, type OrderMember } from '../entities/member'
+import { maxRedeemable, pointsFor, type MemberSettings, type OrderMember } from '../entities/member'
 import type { OrderRepository } from '../repositories'
 import { calculateTotals, calculateTotalsWithTaxes, isPriceChanged, lineDiscount, lineTotal } from './calculate-totals'
 import { checkPayment } from './payment'
@@ -21,6 +21,8 @@ export interface PayOrderInput {
   memberSettings?: MemberSettings
   /** Poin member sebelum order ini (salinan perangkat), untuk saldo di struk. */
   memberPointsBefore?: number
+  /** Poin yang ditukar jadi potongan. */
+  redeemPoints?: number
   orderType: OrderType
   channel: Channel | null
   table: string | null
@@ -49,16 +51,26 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
   if (input.method === 'ojol' && !online) throw new AppError('OJOL_ONLY_ONLINE', 'Metode Ojol hanya untuk pesanan ojek online.')
   const orderDiscount = input.orderDiscount ?? null
   const withTaxRules = input.taxRules !== undefined
-  const computed = withTaxRules
-    ? calculateTotalsWithTaxes(input.lines, input.settings.roundTo100, input.orderType, orderDiscount, input.taxRules)
-    : {
-        ...calculateTotals(input.lines, input.settings, input.orderType, orderDiscount),
-        taxBreakdown: undefined,
-        taxIncluded: input.settings.taxOn && input.settings.priceIncludesTax,
-      }
+  const totalsFor = (pointsCut: number) =>
+    withTaxRules
+      ? calculateTotalsWithTaxes(input.lines, input.settings.roundTo100, input.orderType, orderDiscount, input.taxRules, pointsCut)
+      : {
+          ...calculateTotals(input.lines, input.settings, input.orderType, orderDiscount, pointsCut),
+          taxBreakdown: undefined,
+          taxIncluded: input.settings.taxOn && input.settings.priceIncludesTax,
+        }
+  const redeemed = input.redeemPoints ?? 0
+  if (redeemed > 0) {
+    // Saldo atau pengaturan bisa berubah (hasil sinkron) sejak layar bayar dibuka.
+    const allowed = input.member && input.memberSettings && !online ? maxRedeemable(input.memberPointsBefore ?? 0, totalsFor(0).subtotal, input.memberSettings) : 0
+    if (redeemed > allowed) throw new AppError('POINTS_CHANGED', 'Saldo atau aturan poin berubah. Periksa lagi poin yang ditukar.')
+  }
+  const computed = totalsFor(redeemed * (input.memberSettings?.pointValue ?? 0))
   const { taxBreakdown, taxIncluded, ...totals } = computed
   const check = checkPayment(input.method, totals.total, input.received)
   if (!check.ok) throw new AppError('CASH_SHORT', 'Uang yang diterima kurang dari total.')
+
+  const pointsEarned = input.member && input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0
 
   const seq = await repo.nextSequence(input.device.code, isoDate(now))
   const paidAt = toLocalIso(now)
@@ -77,8 +89,10 @@ export async function payOrder(repo: OrderRepository, input: PayOrderInput, now 
     orderDiscount: totals.discount > 0 ? orderDiscount : null,
     member: input.member ?? null,
     savedOrderId: input.savedOrderId ?? null,
-    pointsEarned: input.member && input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0,
-    memberPointsTotal: input.member && input.memberPointsBefore !== undefined ? input.memberPointsBefore + (input.memberSettings ? pointsFor(totals.subtotal, input.memberSettings) : 0) : undefined,
+    pointsEarned,
+    pointsRedeemed: redeemed,
+    // Poin dibekukan: saldo tidak dicetak di struk.
+    memberPointsTotal: input.member && input.memberSettings?.pointsOn !== false && input.memberPointsBefore !== undefined ? input.memberPointsBefore + pointsEarned - redeemed : undefined,
     taxBreakdown,
     payments: [
       {
@@ -129,6 +143,8 @@ export function toPaidPayload(o: PaidOrder) {
       memberId: o.member?.id ?? null,
       memberName: o.member?.name ?? null,
       pointsEarned: o.member ? (o.pointsEarned ?? 0) : 0,
+      pointsRedeemed: o.member ? (o.pointsRedeemed ?? 0) : 0,
+      pointsDiscount: o.member ? (o.pointsDiscount ?? 0) : 0,
       savedOrderId: o.savedOrderId ?? null,
       serviceCharge: o.serviceCharge,
       tax: o.tax,

@@ -57,10 +57,12 @@ export const paymentSchema = z.object({
 export type Payment = z.infer<typeof paymentSchema>
 
 export const totalsSchema = z.object({
-  /** Jumlah baris (sudah dipotong diskon item) dikurangi diskon transaksi. Sama dengan order.subtotal di server. */
+  /** Jumlah baris (sudah dipotong diskon item) dikurangi diskon transaksi dan tukar poin. Sama dengan order.subtotal di server. */
   subtotal: nonNegativeRupiah,
   /** Potongan diskon transaksi. */
   discount: nonNegativeRupiah,
+  /** Potongan dari poin member yang ditukar. Order lama tidak punya. */
+  pointsDiscount: nonNegativeRupiah.optional(),
   /** Jumlah potongan diskon item (informasi; sudah termasuk di subtotal). */
   itemDiscount: nonNegativeRupiah,
   serviceCharge: nonNegativeRupiah,
@@ -92,6 +94,8 @@ export interface PaidOrder extends Totals {
   member?: OrderMember | null
   /** Poin yang didapat member dari order ini. */
   pointsEarned?: number
+  /** Poin yang ditukar jadi potongan (`pointsDiscount`). */
+  pointsRedeemed?: number
   /** Saldo poin member setelah order ini (perkiraan perangkat), untuk struk. */
   memberPointsTotal?: number
   /** Rincian pajak/biaya layanan yang diterapkan (dari Produk -> Pajak). */

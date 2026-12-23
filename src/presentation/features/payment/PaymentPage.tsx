@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Button, Card, CardTitle, Icon, InsetCard, MoneyField, MoneyKeypad, TextField } from '../../components/ui'
+import { Button, Card, CardTitle, Icon, InsetCard, MoneyField, MoneyKeypad, Switch, TextField } from '../../components/ui'
 import { ReceiptPreview } from '../receipt/ReceiptPreview'
 import { ErrorBox } from '../auth/LoginPage'
 import { useCartStore } from '../../stores/cart-store'
@@ -14,7 +14,7 @@ import { container } from '@/di/container'
 import { calculateTotalsWithTaxes, lineDiscount, lineTotal } from '@/domain/usecases/calculate-totals'
 import { checkPayment, quickCashOptions } from '@/domain/usecases/payment'
 import { payOrder } from '@/domain/usecases/pay-order'
-import { defaultMemberSettings } from '@/domain/entities/member'
+import { defaultMemberSettings, maxRedeemable } from '@/domain/entities/member'
 import { buildKitchenTicket, buildReceipt } from '@/domain/receipt'
 import { channelLabel, orderTypeLabel, paymentMethodLabel, type PaidOrder, type PaymentMethod } from '@/domain/entities/order'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
@@ -42,6 +42,7 @@ export function PaymentPage() {
   const c = container()
   const settings = useLiveQuery(() => c.catalog.receiptSettings(), []) ?? defaultReceiptSettings
   const memberSettings = useLiveQuery(() => c.members.settings(), []) ?? defaultMemberSettings
+  const members = useLiveQuery(() => c.members.list(), []) ?? []
   const outlet = useLiveQuery(() => c.catalog.outletProfile(), []) ?? defaultOutletProfile()
   const cart = useCartStore()
   const taxRules = useTaxStore((s) => s.rules)
@@ -62,6 +63,8 @@ export function PaymentPage() {
   // true = ketukan keypad berikutnya mengganti angka (setelah uang pas / uang cepat), bukan menyambung.
   const [freshEntry, setFreshEntry] = useState(true)
   const [reference, setReference] = useState('')
+  // null = tidak menukar poin. Angka dibatasi lagi saat hitung karena saldo dan aturan bisa berubah.
+  const [redeemInput, setRedeemInput] = useState<number | null>(null)
   const [paying, setPaying] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paid, setPaid] = useState<PaidOrder | null>(null)
@@ -71,7 +74,12 @@ export function PaymentPage() {
   const ticket = usePrintReceipt()
   const [ticketState, setTicketState] = useState<{ count: number; error?: string }>({ count: 0 })
 
-  const totals = calculateTotalsWithTaxes(cart.lines, settings.roundTo100, cart.orderType, cart.orderDiscount, taxRules)
+  const totalsFor = (pointsCut: number) => calculateTotalsWithTaxes(cart.lines, settings.roundTo100, cart.orderType, cart.orderDiscount, taxRules, pointsCut)
+  const memberPoints = members.find((m) => m.id === cart.member?.id)?.points ?? 0
+  const canRedeem = !!cart.member && !online && memberSettings.pointsOn && memberSettings.redeemOn
+  const maxPoints = canRedeem ? maxRedeemable(memberPoints, totalsFor(0).subtotal, memberSettings) : 0
+  const redeemPoints = Math.min(redeemInput ?? 0, maxPoints)
+  const totals = totalsFor(redeemPoints * memberSettings.pointValue)
   const received = receivedInput ?? totals.total
   const check = checkPayment(method, totals.total, received)
   const quick = useMemo(() => quickCashOptions(totals.total), [totals.total])
@@ -87,6 +95,12 @@ export function PaymentPage() {
   }
   // Tanpa Enter: pembayaran tetap harus lewat tombol Bayar.
   useNumpadKeys({ onDigit: typeDigits, onBackspace: backspace }, !paid && method === 'cash')
+  // Total berubah: uang diterima kembali ikut total supaya kembalian tidak salah.
+  const changeRedeem = (n: number | null) => {
+    setRedeemInput(n)
+    setReceived(null)
+    setFreshEntry(true)
+  }
   const pickQuick = (v: number) => {
     setReceived(v)
     setFreshEntry(true)
@@ -123,6 +137,7 @@ export function PaymentPage() {
         member: cart.member,
         memberSettings,
         memberPointsBefore: cart.member ? ((await c.members.list()).find((m) => m.id === cart.member!.id)?.points ?? 0) : undefined,
+        redeemPoints,
         orderType: cart.orderType,
         channel: cart.channel,
         table: cart.table?.trim() || null,
@@ -223,11 +238,17 @@ export function PaymentPage() {
             </div>
           ))}
           <div className="my-1.5 h-px bg-line-soft" />
-          <SumRow label="Subtotal" value={totals.subtotal + totals.discount} />
+          <SumRow label="Subtotal" value={totals.subtotal + totals.discount + (totals.pointsDiscount ?? 0)} />
           {totals.discount > 0 && (
             <div className="flex justify-between font-semibold text-success">
               <span>Diskon {cart.orderDiscount?.name}</span>
               <span>−{formatRupiah(totals.discount)}</span>
+            </div>
+          )}
+          {!!totals.pointsDiscount && (
+            <div className="flex justify-between font-semibold text-success">
+              <span>Tukar {redeemPoints} poin</span>
+              <span>−{formatRupiah(totals.pointsDiscount)}</span>
             </div>
           )}
           {online ? (
@@ -254,6 +275,29 @@ export function PaymentPage() {
             <span className="text-base font-bold">Total tagihan</span>
             <span className="text-[30px] font-extrabold tracking-tight">{formatRupiah(totals.total)}</span>
           </div>
+          {canRedeem && (
+            <InsetCard className="mt-1.5 flex flex-col gap-2.5">
+              {maxPoints > 0 ? (
+                <Switch
+                  label="Tukar poin"
+                  hint={`${cart.member!.name} punya ${memberPoints} poin. Bisa ditukar ${maxPoints} poin = ${formatRupiah(maxPoints * memberSettings.pointValue)}.`}
+                  checked={redeemInput !== null}
+                  onChange={(on) => changeRedeem(on ? maxPoints : null)}
+                />
+              ) : (
+                <span className="text-[13px] text-ink-soft">{cart.member!.name} punya {memberPoints} poin, belum ada yang bisa ditukar untuk pesanan ini.</span>
+              )}
+              {maxPoints > 0 && redeemInput !== null && (
+                <TextField
+                  label="Poin yang ditukar"
+                  inputMode="numeric"
+                  value={String(redeemPoints)}
+                  hint={`1 poin = ${formatRupiah(memberSettings.pointValue)}`}
+                  onChange={(e) => changeRedeem(Math.min(maxPoints, Number(e.target.value.replace(/\D/g, '')) || 0))}
+                />
+              )}
+            </InsetCard>
+          )}
         </Card>
 
         <Card className="flex min-w-0 flex-[2_1_440px] flex-col gap-4">

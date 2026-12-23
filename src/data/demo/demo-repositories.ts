@@ -336,7 +336,7 @@ function memberStats(m: Member, orders: PaidOrder[]): Member {
   const mine = orders.filter((o) => o.member?.id === m.id && !o.voidedAt)
   return {
     ...m,
-    points: mine.reduce((s, o) => s + (o.pointsEarned ?? 0), 0),
+    points: mine.reduce((s, o) => s + (o.pointsEarned ?? 0) - (o.pointsRedeemed ?? 0), 0),
     visitCount: mine.length,
     totalSpent: mine.reduce((s, o) => s + o.total - o.tax, 0),
     lastVisitAt: mine.map((o) => o.paidAt).sort().at(-1) ?? null,
@@ -399,6 +399,8 @@ function toTransactionDetail(o: PaidOrder): TransactionDetail {
       total: o.total,
       subtotal: o.subtotal,
       discount: o.discount,
+      pointsRedeemed: o.pointsRedeemed ?? 0,
+      pointsDiscount: o.pointsDiscount ?? 0,
       serviceCharge: o.serviceCharge,
       tax: o.tax,
       rounding: o.rounding,
@@ -700,6 +702,7 @@ export class DemoAdminRepository implements AdminRepository {
         paidAt: o.paidAt,
         total: o.total,
         pointsEarned: o.pointsEarned ?? 0,
+        pointsRedeemed: o.pointsRedeemed ?? 0,
         itemCount: o.lines.reduce((s, l) => s + l.qty, 0),
         voided: !!o.voidedAt,
         refunded: 0,

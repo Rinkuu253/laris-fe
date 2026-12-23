@@ -21,7 +21,7 @@ describe('calculateTotals', () => {
   it('cocok dengan contoh kontrak API backend', () => {
     // subtotal 76000, service 3800, PB1 7980, sebelum bulat 87780, total 87800, rounding 20
     const t = calculateTotals([line(38000, 2)], rates)
-    expect(t).toEqual({ subtotal: 76000, discount: 0, itemDiscount: 0, serviceCharge: 3800, tax: 7980, rounding: 20, total: 87800 })
+    expect(t).toEqual({ subtotal: 76000, discount: 0, pointsDiscount: 0, itemDiscount: 0, serviceCharge: 3800, tax: 7980, rounding: 20, total: 87800 })
   })
 
   it('menghitung add-on per qty', () => {
@@ -30,7 +30,7 @@ describe('calculateTotals', () => {
 
   it('tanpa service, pajak, dan pembulatan', () => {
     const t = calculateTotals([line(10000, 3)], { ...rates, serviceOn: false, taxOn: false, roundTo100: false })
-    expect(t).toEqual({ subtotal: 30000, discount: 0, itemDiscount: 0, serviceCharge: 0, tax: 0, rounding: 0, total: 30000 })
+    expect(t).toEqual({ subtotal: 30000, discount: 0, pointsDiscount: 0, itemDiscount: 0, serviceCharge: 0, tax: 0, rounding: 0, total: 30000 })
   })
 
   it('harga sudah termasuk pajak: pajak tidak ditambahkan', () => {

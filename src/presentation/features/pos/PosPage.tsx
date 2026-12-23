@@ -24,6 +24,7 @@ import { channelLabel, orderTypeLabel, type OrderLine, type OrderType } from '@/
 import { groupsForItem } from '@/domain/usecases/addon-groups'
 import { addonsForItem, type MenuItem } from '@/domain/entities/menu'
 import { memberOnlyIds, pickableDiscounts } from '@/domain/entities/discount'
+import { defaultMemberSettings } from '@/domain/entities/member'
 import { activeChannels, defaultPaymentSettings } from '@/domain/entities/payment-settings'
 import { defaultReceiptSettings } from '@/domain/entities/receipt-settings'
 import { defaultOutletProfile } from '@/domain/entities/outlet-profile'
@@ -75,6 +76,7 @@ export function PosPage() {
   const discountsRaw = useLiveQuery(() => c.catalog.discounts(), [])
   const discounts = useMemo(() => discountsRaw ?? [], [discountsRaw])
   const members = useLiveQuery(() => c.members.list(), []) ?? []
+  const memberSettings = useLiveQuery(() => c.members.settings(), []) ?? defaultMemberSettings
   const recentOrdersRaw = useLiveQuery(() => c.orders.recent(80), [])
   const recentOrders = useMemo(() => recentOrdersRaw ?? [], [recentOrdersRaw])
 
@@ -809,6 +811,7 @@ export function PosPage() {
       <MemberDialog
         open={memberOpen}
         members={members}
+        settings={memberSettings}
         current={cart.member}
         onClose={() => setMemberOpen(false)}
         onPick={(m) => cart.setMember(m, memberOnlyIds(discounts))}

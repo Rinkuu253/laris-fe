@@ -24,15 +24,16 @@ type Rates = Pick<ReceiptSettings, 'serviceOn' | 'servicePct' | 'taxOn' | 'taxPc
 
 /**
  * Rumus identik dengan backend (lairs-be src/shared/domain/pricing.ts, kontrak API "Rumus hitung"):
- * jumlah baris (setelah diskon item) → dikurangi diskon transaksi = subtotal → service dari subtotal →
+ * jumlah baris (setelah diskon item) → dikurangi diskon transaksi dan tukar poin = subtotal → service dari subtotal →
  * pajak dari (subtotal + service) → pembulatan Math.round ke Rp100.
  * Bila harga sudah termasuk pajak, pajak adalah bagian di dalam harga dan tidak ditambahkan ke total.
  */
-export function calculateTotals(lines: OrderLine[], rates: Rates, orderType: OrderType = 'dine_in', orderDiscount: AppliedDiscount | null = null): Totals {
+export function calculateTotals(lines: OrderLine[], rates: Rates, orderType: OrderType = 'dine_in', orderDiscount: AppliedDiscount | null = null, pointsCut = 0): Totals {
   const itemsTotal = lines.reduce((s, l) => s + lineTotal(l), 0)
   const itemDiscount = lines.reduce((s, l) => s + lineDiscount(l), 0)
   const discount = orderDiscount ? discountAmount(orderDiscount, itemsTotal) : 0
-  const subtotal = itemsTotal - discount
+  const pointsDiscount = Math.min(Math.max(0, pointsCut), itemsTotal - discount)
+  const subtotal = itemsTotal - discount - pointsDiscount
   // Pesanan ojol tidak dikenai service charge.
   const serviceCharge = rates.serviceOn && orderType !== 'online' ? Math.round((subtotal * rates.servicePct) / 100) : 0
   const base = subtotal + serviceCharge
@@ -43,7 +44,7 @@ export function calculateTotals(lines: OrderLine[], rates: Rates, orderType: Ord
       : Math.round((base * rates.taxPct) / 100)
   const raw = rates.taxOn && rates.priceIncludesTax ? base : base + tax
   const total = rates.roundTo100 ? Math.round(raw / 100) * 100 : raw
-  return { subtotal, discount, itemDiscount, serviceCharge, tax, rounding: total - raw, total }
+  return { subtotal, discount, pointsDiscount, itemDiscount, serviceCharge, tax, rounding: total - raw, total }
 }
 
 /**
@@ -58,11 +59,14 @@ export function calculateTotalsWithTaxes(
   orderType: OrderType = 'dine_in',
   orderDiscount: AppliedDiscount | null = null,
   taxRules: TaxRule[] = [],
+  /** Potongan rupiah dari poin member yang ditukar. */
+  pointsCut = 0,
 ): Totals & { taxBreakdown: TaxLineBreakdown[]; taxIncluded: boolean } {
   const itemsTotal = lines.reduce((s, l) => s + lineTotal(l), 0)
   const itemDiscount = lines.reduce((s, l) => s + lineDiscount(l), 0)
   const discount = orderDiscount ? discountAmount(orderDiscount, itemsTotal) : 0
-  const subtotal = itemsTotal - discount
+  const pointsDiscount = Math.min(Math.max(0, pointsCut), itemsTotal - discount)
+  const subtotal = itemsTotal - discount - pointsDiscount
   const discRatio = itemsTotal > 0 ? subtotal / itemsTotal : 1
 
   const taxBreakdown: TaxLineBreakdown[] = []
@@ -113,6 +117,7 @@ export function calculateTotalsWithTaxes(
   return {
     subtotal,
     discount,
+    pointsDiscount,
     itemDiscount,
     serviceCharge,
     tax,

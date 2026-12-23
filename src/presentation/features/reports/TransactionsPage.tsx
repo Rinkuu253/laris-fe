@@ -31,7 +31,11 @@ const flagText = (f: string, bi: (id: string, en: string) => string) =>
         ? bi('Menu sudah dihapus', 'Menu item deleted')
         : f === 'receipt_number_conflict'
           ? bi('Nomor struk sudah dipakai, diganti otomatis', 'Receipt number was already used, replaced automatically')
-          : f
+          : f === 'points_frozen'
+            ? bi('Poin ditukar saat poin member dibekukan', 'Points redeemed while member points were frozen')
+            : f === 'points_insufficient'
+              ? bi('Poin yang ditukar melebihi saldo member', 'Redeemed more points than the member had')
+              : f
 
 /**
  * Area kelola > Transaksi: daftar transaksi di server, detail, dan void (batal).
@@ -252,6 +256,12 @@ function TransactionDialog({ id, onClose, onChanged }: { id: string; onClose: ()
             ))}
           </div>
           <div className="flex flex-col gap-1 text-xs">
+            {o.pointsDiscount > 0 && (
+              <div className="flex justify-between font-semibold text-success">
+                <span>{bi(`Tukar ${o.pointsRedeemed} poin`, `Redeemed ${o.pointsRedeemed} points`)}</span>
+                <span>−{formatRupiah(o.pointsDiscount)}</span>
+              </div>
+            )}
             {detail.payments.map((p) => (
               <div key={p.id} className="flex justify-between">
                 <span>{paymentMethodLabel[p.method as PaymentMethod] ?? p.method}{p.reference ? ` · ${p.reference}` : ''}</span>

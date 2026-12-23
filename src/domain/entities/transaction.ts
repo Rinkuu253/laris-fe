@@ -49,6 +49,8 @@ export const transactionDetailSchema = z.object({
       total: z.number(),
       subtotal: z.number(),
       discount: z.number().optional(),
+      pointsRedeemed: z.number().default(0),
+      pointsDiscount: z.number().default(0),
       serviceCharge: z.number(),
       tax: z.number(),
       rounding: z.number(),

@@ -12,7 +12,7 @@ export class OrderLocalRepository implements OrderRepository {
       // Statistik member di perangkat ikut naik sampai tarik berikutnya membawa angka server.
       if (order.member) {
         await db.members.where('id').equals(order.member.id).modify((m) => {
-          m.points += order.pointsEarned ?? 0
+          m.points += (order.pointsEarned ?? 0) - (order.pointsRedeemed ?? 0)
           m.visitCount += 1
           m.totalSpent += order.total - order.tax
           m.lastVisitAt = order.paidAt

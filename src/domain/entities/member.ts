@@ -22,17 +22,30 @@ export const memberSchema = z.object({
 })
 export type Member = z.infer<typeof memberSchema>
 
-/** Poin = floor(subtotal / pointsPerAmount). Subtotal = setelah diskon, sebelum service dan pajak. */
+/**
+ * Poin = floor(subtotal / pointsPerAmount). Subtotal = setelah diskon dan tukar poin, sebelum service dan pajak.
+ * pointsOn false = poin dibekukan: tidak bertambah dan tidak bisa ditukar, saldo tetap tersimpan.
+ */
 export const memberSettingsSchema = z.object({
   pointsOn: z.boolean(),
   pointsPerAmount: z.number().int().min(100, 'Belanja per poin minimal Rp100'),
+  /** Poin boleh ditukar jadi potongan di kasir (hanya berlaku saat pointsOn). Server lama tidak mengirimnya. */
+  redeemOn: z.boolean().default(false),
+  /** Rupiah potongan untuk 1 poin yang ditukar. */
+  pointValue: z.number().int().min(1, 'Nilai 1 poin minimal Rp1').max(1_000_000, 'Nilai 1 poin maksimal Rp1.000.000').default(100),
 })
 export type MemberSettings = z.infer<typeof memberSettingsSchema>
-export const defaultMemberSettings: MemberSettings = { pointsOn: true, pointsPerAmount: 10_000 }
+export const defaultMemberSettings: MemberSettings = { pointsOn: true, pointsPerAmount: 10_000, redeemOn: false, pointValue: 100 }
 
 /** Poin satu transaksi. Sama persis dengan lairs-be src/modules/members/domain/member.ts. */
 export function pointsFor(subtotal: number, s: MemberSettings): number {
   return s.pointsOn && s.pointsPerAmount > 0 && subtotal > 0 ? Math.floor(subtotal / s.pointsPerAmount) : 0
+}
+
+/** Poin terbanyak yang bisa ditukar: dibatasi saldo dan `base` (jumlah setelah diskon). Hanya kelipatan utuh, jadi poin tidak terbuang. */
+export function maxRedeemable(balance: number, base: number, s: MemberSettings): number {
+  if (!s.pointsOn || !s.redeemOn || s.pointValue < 1) return 0
+  return Math.max(0, Math.min(balance, Math.floor(base / s.pointValue)))
 }
 
 /** No HP: angka saja, +62/62 jadi 0, awalan 8 jadi 08. Null bila bukan 9-15 digit. Sama dengan backend. */
@@ -109,6 +122,7 @@ export const memberOrderSchema = z.object({
   paidAt: z.string(),
   total: z.number(),
   pointsEarned: z.number(),
+  pointsRedeemed: z.number().default(0),
   itemCount: z.number(),
   voided: z.boolean(),
   refunded: z.number(),

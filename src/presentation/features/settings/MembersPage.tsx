@@ -162,7 +162,9 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
       .catch((e) => setErr(errorMessage(e)))
   }, [])
 
-  const dirty = saved !== null && (saved.pointsOn !== s.pointsOn || saved.pointsPerAmount !== s.pointsPerAmount)
+  const dirty = saved !== null && (['pointsOn', 'pointsPerAmount', 'redeemOn', 'pointValue'] as const).some((k) => saved[k] !== s[k])
+  // Mematikan poin yang sebelumnya menyala: jelaskan dulu bahwa poin dibekukan.
+  const [confirmOff, setConfirmOff] = useState(false)
   const save = async () => {
     const r = memberSettingsSchema.safeParse(s)
     if (!r.success) return setErr(r.error.issues[0].message)
@@ -193,11 +195,39 @@ function SettingsCard({ onSaved }: { onSaved: () => void }) {
             <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.perPointExample', { amount: formatRupiah(s.pointsPerAmount * 5), n: 5 })}</span>
           </div>
         )}
-        <Button size="md" disabled={!dirty} loading={busy} onClick={save}>
+        <Button size="md" disabled={!dirty} loading={busy} onClick={() => (saved?.pointsOn && !s.pointsOn ? setConfirmOff(true) : void save())}>
           {t('common.save')}
         </Button>
       </div>
+      {s.pointsOn && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line-soft pt-2.5">
+          <div className="min-w-0 flex-1">
+            <Switch label={t('mem.redeemOn')} hint={t('mem.redeemOnHint')} checked={s.redeemOn} onChange={(redeemOn) => setS({ ...s, redeemOn })} />
+          </div>
+          {s.redeemOn && (
+            <div className="flex flex-wrap items-end gap-2.5">
+              <div className="w-48 lg:w-56">
+                <MoneyField label={t('mem.pointValue')} value={s.pointValue} onValueChange={(n) => setS({ ...s, pointValue: n })} />
+              </div>
+              <span className="hidden pb-2.5 text-xs text-ink-muted xl:inline">{t('mem.pointValueExample', { n: 50, amount: formatRupiah(s.pointValue * 50) })}</span>
+            </div>
+          )}
+        </div>
+      )}
+      {saved && !saved.pointsOn && !s.pointsOn && (
+        <p className="m-0 rounded-control bg-warning-soft px-3 py-2 text-[13px] font-semibold text-ink" role="status">
+          {t('mem.frozen')}
+        </p>
+      )}
       {err && <ErrorBox text={te(err)!} />}
+      <ConfirmDialog
+        open={confirmOff}
+        title={t('mem.offTitle')}
+        description={t('mem.offDesc')}
+        confirmLabel={t('mem.offConfirm')}
+        onClose={() => setConfirmOff(false)}
+        onConfirm={() => void save()}
+      />
     </Card>
   )
 }
@@ -244,6 +274,7 @@ function DetailView({ id, date }: { id: string; date: (iso: string | null) => st
             <div className="flex flex-col items-end">
               <span className={o.voided ? 'font-semibold text-ink-muted line-through' : 'font-semibold'}>{formatRupiah(o.total)}</span>
               {o.pointsEarned > 0 && <span className="text-[13px] text-success">+{o.pointsEarned} {t('mem.pointsUnit')}</span>}
+              {o.pointsRedeemed > 0 && <span className="text-[13px] text-core">−{o.pointsRedeemed} {t('mem.pointsUnit')}</span>}
             </div>
           </div>
         ))}

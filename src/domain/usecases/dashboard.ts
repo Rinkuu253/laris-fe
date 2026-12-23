@@ -38,7 +38,7 @@ export function summarize(orders: PaidOrder[], from: string, to: string, previou
     const key = isoDate(d)
     days.add(key)
     daily.set(key, (daily.get(key) ?? 0) + netRevenue(o))
-    discountTotal += o.discount ?? 0
+    discountTotal += (o.discount ?? 0) + (o.pointsDiscount ?? 0)
     const hour = hours.get(d.getHours()) ?? { omzet: 0, count: 0 }
     hours.set(d.getHours(), { omzet: hour.omzet + netRevenue(o), count: hour.count + 1 })
     itemsSold += o.lines.reduce((s, l) => s + l.qty, 0)

@@ -74,7 +74,7 @@ export class CatalogLocalRepository implements CatalogRepository {
       if (!mine.length) return m
       return {
         ...m,
-        points: m.points + mine.reduce((s, o) => s + (o.pointsEarned ?? 0), 0),
+        points: m.points + mine.reduce((s, o) => s + (o.pointsEarned ?? 0) - (o.pointsRedeemed ?? 0), 0),
         visitCount: m.visitCount + mine.length,
         totalSpent: m.totalSpent + mine.reduce((s, o) => s + o.total - o.tax, 0),
         lastVisitAt: mine.map((o) => o.paidAt).sort().at(-1) ?? m.lastVisitAt,

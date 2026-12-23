@@ -54,8 +54,10 @@ export function buildReceipt(order: PaidOrder, s: ReceiptSettings, outlet: Outle
   r.divider()
 
   const orderCut = order.discount ?? 0
-  r.pair('Subtotal', formatPlain(order.subtotal + orderCut))
+  const pointsCut = order.pointsDiscount ?? 0
+  r.pair('Subtotal', formatPlain(order.subtotal + orderCut + pointsCut))
   if (orderCut) r.pair(`Diskon ${order.orderDiscount?.name ?? ''}`.trim(), `-${formatPlain(orderCut)}`)
+  if (pointsCut) r.pair(`Tukar ${order.pointsRedeemed} poin`, `-${formatPlain(pointsCut)}`)
   if (order.taxBreakdown && order.taxBreakdown.length > 0) {
     for (const tb of order.taxBreakdown) {
       if (!tb.included && tb.amount > 0) r.pair(`${tb.name} ${tb.pct}%`, formatPlain(tb.amount))

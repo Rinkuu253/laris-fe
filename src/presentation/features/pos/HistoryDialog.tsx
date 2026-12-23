@@ -134,12 +134,18 @@ export function HistoryDialog({ open, settings, outlet, onClose, onToast }: Prop
             <div className="space-y-1.5 rounded-control bg-page p-3.5 text-xs">
               <div className="flex justify-between text-ink-soft">
                 <span>Subtotal</span>
-                <span className="font-semibold">{formatRupiah(selected.subtotal + selected.discount)}</span>
+                <span className="font-semibold">{formatRupiah(selected.subtotal + selected.discount + (selected.pointsDiscount ?? 0))}</span>
               </div>
               {selected.discount > 0 && (
                 <div className="flex justify-between font-semibold text-success">
                   <span>Diskon {selected.orderDiscount?.name ?? ''}</span>
                   <span>−{formatRupiah(selected.discount)}</span>
+                </div>
+              )}
+              {!!selected.pointsDiscount && (
+                <div className="flex justify-between font-semibold text-success">
+                  <span>Tukar {selected.pointsRedeemed} poin</span>
+                  <span>−{formatRupiah(selected.pointsDiscount)}</span>
                 </div>
               )}
               {selected.serviceCharge > 0 && (

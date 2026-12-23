@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Button, Dialog, Icon, TextField } from '../../components/ui'
 import { container } from '@/di/container'
-import { formatPhone, searchMembers, toOrderMember, type Member, type OrderMember } from '@/domain/entities/member'
+import { formatPhone, searchMembers, toOrderMember, type Member, type MemberSettings, type OrderMember } from '@/domain/entities/member'
 import { registerMember } from '@/domain/usecases/register-member'
 import { errorMessage } from '@/core/lib/result'
 import { cn } from '@/core/lib/cn'
@@ -9,6 +9,7 @@ import { cn } from '@/core/lib/cn'
 interface Props {
   open: boolean
   members: Member[]
+  settings: MemberSettings
   current: OrderMember | null
   onClose: () => void
   onPick: (m: OrderMember | null) => void
@@ -18,15 +19,15 @@ interface Props {
  * Pasang member ke pesanan (opsional). Cari nama/no HP dari salinan di perangkat,
  * atau daftar member baru dengan nama + no HP. Jalan juga saat offline.
  */
-export function MemberDialog({ open, members, current, onClose, onPick }: Props) {
+export function MemberDialog({ open, members, settings, current, onClose, onPick }: Props) {
   return (
     <Dialog open={open} onClose={onClose} title="Member" description="Opsional. Pesanan tetap bisa dibayar tanpa member." className="max-w-[520px]">
-      {open && <Body members={members} current={current} onClose={onClose} onPick={onPick} />}
+      {open && <Body members={members} settings={settings} current={current} onClose={onClose} onPick={onPick} />}
     </Dialog>
   )
 }
 
-function Body({ members, current, onClose, onPick }: Omit<Props, 'open'>) {
+function Body({ members, settings, current, onClose, onPick }: Omit<Props, 'open'>) {
   const [q, setQ] = useState('')
   const [form, setForm] = useState<{ name: string; phone: string } | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -104,7 +105,12 @@ function Body({ members, current, onClose, onPick }: Omit<Props, 'open'>) {
                 <span className="text-[15px] font-extrabold text-ink">{m.name}</span>
                 <span className="text-[13px] text-ink-soft">{formatPhone(m.phone)}</span>
               </span>
-              <span className="flex-none text-[13px] font-semibold text-ink-soft">{m.points} poin</span>
+              {(settings.pointsOn || m.points !== 0) && (
+                <span className="flex flex-none flex-col items-end text-[13px] font-semibold text-ink-soft">
+                  {m.points} poin
+                  {!settings.pointsOn && <span className="text-[11px] font-medium text-ink-muted">dibekukan</span>}
+                </span>
+              )}
             </button>
           )
         })}
